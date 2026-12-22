@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.2.0",
+    "@supabase/supabase-js": "^2.121.0",
     "expo": "~58.1.4",
     "expo-constants": "~58.0.16",
     "expo-device": "~58.0.5",
@@ -56,11 +57,13 @@
     "test:watch": "jest --watch",
     "test:db": "supabase test db",
     "test:functions": "deno test --permit-no-files --allow-env supabase/functions",
-    "db:start": "supabase start",
+    "db:start": "supabase start -x realtime,storage-api,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor",
     "db:stop": "supabase stop",
-    "seed": "node scripts/not-built-yet.mts seed 1",
+    "seed": "node scripts/seed.mts",
     "evals": "node scripts/not-built-yet.mts evals 3",
-    "check": "npm run typecheck && npm run lint && npm test && npm run test:db && npm run test:functions"
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:db && npm run test:functions",
+    "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts && prettier --write src/lib/database.types.ts"
   },
   "private": true,
   "allowScripts": {
