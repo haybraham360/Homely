@@ -1,7 +1,7 @@
 -- cancel_booking(): who may cancel, and how much comes back. docs/08 and docs/11.
 -- Each booking is 1 night: ₦50,000 + ₦10,000 cleaning + ₦6,000 fee = ₦66,000 (6,600,000 kobo).
 begin;
-select plan(17);
+select plan(19);
 
 create temp table t as
 select tests.create_user('host@test.homely', 'Host') as host,
@@ -46,6 +46,8 @@ select is((select count(*)::int from refunds r join payments p on p.id = r.payme
   'cancelling twice still makes one refund');
 
 -- Who may cancel.
+select throws_ok(format('select cancel_booking(%L, null)', (select id from b where days = 9)),
+  'booking_not_found', 'a cancel with no person attached is refused');
 select throws_ok(format('select cancel_booking(%L, %L)', (select id from b where days = 8), (select stranger from t)),
   'booking_not_found', 'someone unrelated cannot cancel, and is not told the booking exists');
 select is(cancel_booking((select id from b where days = 8), (select host from t)), 6600000::bigint,
@@ -54,6 +56,14 @@ select is(cancel_booking((select id from b where days = 9), (select operator fro
   'when an operator cancels, the guest gets everything back');
 select is(cancel_booking((select id from b where days = 0), (select host from t)), 6600000::bigint,
   'the host can still cancel on check-in day, with everything back to the guest (docs/08)');
+
+-- A confirmed booking whose payment was already refunded by hand: a named error, not a raw one.
+create temp table c as select tests.confirmed_booking((select listing from t), (select guest from t),
+                                                     tests.today() + 30, tests.today() + 31) as id;
+insert into refunds (payment_id, amount_kobo, reason)
+select p.id, p.amount_kobo, 'refunded by an operator' from payments p where p.booking_id = (select id from c);
+select throws_ok(format('select cancel_booking(%L, %L)', (select id from c), (select guest from t)),
+  'payment_not_found', 'a cancel with no refundable payment says so, for an operator to handle');
 
 -- A hold that was never paid.
 select is(cancel_booking((create_booking((select guest from t), (select listing from t),

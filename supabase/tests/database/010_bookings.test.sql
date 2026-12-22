@@ -1,6 +1,6 @@
 -- Bookings: dates, holds, blocks, prices. docs/08 and docs/11, "Database".
 begin;
-select plan(20);
+select plan(22);
 
 create temp table t as
 select tests.create_user('host@test.homely', 'Host') as host,
@@ -107,6 +107,16 @@ select throws_ok(
   $$ select create_booking((select guest_a from t), tests.create_listing((select host from t), 'draft'),
                            tests.today() + 30, tests.today() + 31, 1) $$,
   'listing_unavailable', 'a draft stay cannot be booked');
+
+-- A guest asking again for a hold on a stay that has since been paused gets no hold back.
+select lives_ok(
+  $$ select create_booking((select guest_a from t), (select listing from t), tests.today() + 70, tests.today() + 71, 1) $$,
+  'a guest holds dates on a published stay');
+update listings set status = 'paused' where id = (select listing from t);
+select throws_ok(
+  $$ select create_booking((select guest_a from t), (select listing from t), tests.today() + 70, tests.today() + 71, 1) $$,
+  'listing_unavailable', 'asking again after the stay was paused does not hand back the old hold');
+update listings set status = 'published' where id = (select listing from t);
 
 update app_settings set bookings_enabled = false;
 select throws_ok(

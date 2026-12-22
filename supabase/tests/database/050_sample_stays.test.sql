@@ -1,12 +1,19 @@
 -- The 26 sample stays from `npm run seed`. Run the seed before these tests.
 -- docs/11: totals in search equal quote_booking(), and samples vanish when the setting is off.
 begin;
-select plan(16);
+select plan(17);
 
 select is((select count(*)::int from listings where is_sample), 26,
   'the 26 sample stays are loaded (run `npm run seed` if this fails)');
 select is((select count(*)::int from places where slug not like 'test-%'), 52, 'all 52 places from data/ are loaded');
-select is((select count(*)::int from tags where slug not like 'test_%'), 30, 'all 30 tags from data/ are loaded');
+-- The exact tag lists. src/lib/tags-contract.test.ts checks these lists against the search contract,
+-- so the contract, data/tags.json and this table must all agree.
+select is((select array_agg(slug order by slug) from tags where kind = 'amenity'),
+  array['air_conditioning', 'balcony', 'elevator', 'gated_estate', 'generator', 'ground_floor', 'gym', 'hot_water', 'inverter_solar', 'kitchen', 'parking', 'pool', 'power_24_7', 'private_garden', 'security', 'smart_tv', 'snooker_games', 'washing_machine', 'wifi', 'workspace']::text[],
+  'the amenity tags in the database are exactly the contract''s');
+select is((select array_agg(slug order by slug) from tags where kind = 'vibe'),
+  array['family_friendly', 'group_hangout', 'luxury', 'near_beach', 'near_nightlife', 'quiet', 'romantic', 'sea_view', 'simple_budget', 'work_ready']::text[],
+  'the vibe tags in the database are exactly the contract''s');
 
 -- The same stay priced by search and by quote, for every sample, at each stay's minimum nights.
 create temp table priced as

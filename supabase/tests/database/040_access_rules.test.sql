@@ -183,5 +183,133 @@ select throws_ok($$ insert into user_roles (user_id, role) select guest_b, 'oper
   '42501', null, 'an operator cannot hand out roles from the app');
 
 select tests.as_admin();
+
+-- ───────────── More refusals (Phase 1 database review) ─────────────
+select tests.as_user((select guest_b from t));
+select throws_ok($$ insert into reports (reporter_id, conversation_id, reason) select guest_b, conversation, 'Not my chat' from t $$,
+  '42501', null, 'a guest cannot report a conversation they are not in');
+select throws_ok($$ insert into reports (reporter_id, listing_id, reason) select guest_b, draft_a, 'Hidden stay' from t $$,
+  '42501', null, 'a guest cannot report a stay they cannot see');
+select throws_ok($$ insert into reports (reporter_id, listing_id, reason) select guest_a, listing_a, 'As someone else' from t $$,
+  '42501', null, 'a guest cannot file a report as someone else');
+select lives_ok($$ insert into reports (reporter_id, listing_id, reason) select guest_b, listing_a, 'Photos look wrong' from t $$,
+  'a guest can report a stay they can see');
+select throws_ok($$ insert into push_tokens (token, user_id) select 'ExponentPushToken[other]', guest_a from t $$,
+  '42501', null, 'a guest cannot register a phone token for someone else');
+select throws_ok($$ insert into user_blocks (blocker_id, blocked_id) select guest_a, guest_b from t $$,
+  '42501', null, 'a guest cannot block people on someone else''s behalf');
+select is(can_message((select conversation from t)), false, 'a guest cannot message in a conversation they are not in');
+select throws_ok(format('insert into %I (place_slug, name, rate_bps) values (''test-area'', ''x'', 1)', 'tax_rules'),
+  '42501', null, 'a signed-in person cannot add tax rules');
+select throws_ok(format('insert into %I (slug, name, kind, lat, lng) values (''x'', ''x'', ''area'', 0, 0)', 'places'),
+  '42501', null, 'a signed-in person cannot add places');
+select throws_ok(format('insert into %I (slug, label, kind) values (''x'', ''x'', ''amenity'')', 'tags'),
+  '42501', null, 'a signed-in person cannot add tags');
+select throws_ok(format('insert into %I (slug, year, name, starts_on, ends_on) values (''x'', 2030, ''x'', ''2030-01-01'', ''2030-01-02'')', 'calendar_events'),
+  '42501', null, 'a signed-in person cannot add holidays');
+select mark_read((select conversation from t));
+select tests.as_admin();
+select is((select guest_read_at = (select created_at from messages where conversation_id = t.conversation)
+             from conversations c, t where c.id = t.conversation), true,
+  'a guest cannot mark someone else''s conversation as read');
+
+select tests.as_user((select host_b from t));
+select throws_ok($$ insert into messages (conversation_id, sender_id, body) select conversation, host_b, 'hi' from t $$,
+  '42501', null, 'another host cannot write into my conversation');
+select is((select count(*)::int from listing_blocks), 0, 'another host cannot see my blocked dates');
+select is((select count(*)::int from messages), 0, 'another host cannot read my messages');
+delete from listing_blocks;
+select tests.as_admin();
+select ok((select count(*) from listing_blocks where listing_id = (select listing_a from t)) > 0,
+  'another host cannot remove my blocked dates');
+
+select tests.as_user((select host_a from t));
+select is((select count(*)::int from profiles where id = (select guest_a from t)), 0,
+  'a host cannot read a guest''s profile or phone number');
+select throws_ok($$ select block_dates((select listing_a from t), tests.today() + 80, tests.today() + 79) $$,
+  'invalid_dates', 'blocking with the end before the start gives a clear error');
+select throws_ok($$ select block_dates((select listing_a from t), tests.today() + 80, tests.today() + 81, repeat('x', 501)) $$,
+  'invalid_note', 'a block note longer than 500 characters is refused');
+
+select tests.as_user((select operator from t));
+select is((select count(*)::int from conversations), 0, 'an operator cannot list private conversations');
+select tests.as_admin();
+
+-- Blocking stops messages.
+insert into user_blocks (blocker_id, blocked_id) select host_a, guest_a from t;
+select tests.as_user((select guest_a from t));
+select throws_ok($$ insert into messages (conversation_id, sender_id, body) select conversation, guest_a, 'hello?' from t $$,
+  '42501', null, 'someone who is blocked cannot send a message');
+select tests.as_admin();
+delete from user_blocks where blocker_id = (select host_a from t);
+
+-- Hosts only see bookings that were paid, even after they are cancelled.
+select cancel_booking((select held_b from t), (select guest_b from t));
+select tests.as_user((select host_a from t));
+select is((select count(*)::int from bookings where id = (select held_b from t)), 0,
+  'a host does not see an unpaid hold that was cancelled');
+select tests.as_admin();
+
+-- Cancelling a booking takes the exact address away again.
+delete from refunds where reason = 'test';
+select cancel_booking((select booking_a from t), (select guest_a from t));
+select tests.as_user((select guest_a from t));
+select is((select count(*)::int from listing_private), 0, 'after cancelling, the guest no longer sees the address');
+select tests.as_user((select host_a from t));
+select is((select count(*)::int from bookings where id = (select booking_a from t)), 1,
+  'the host still sees a paid booking after it is cancelled');
+
+-- ───────────── Public names (decided 22 Dec 2026: hosts, plus people you talk to) ─────────────
+select tests.as_admin();
+update profiles set deleted_at = now() where id = (select host_b from t);
+select tests.as_anon();
+select is((select count(*)::int from public_profiles where id = (select host_a from t)), 1, 'signed out can see a host''s first name');
+select is((select count(*)::int from public_profiles where id = (select guest_a from t)), 0, 'signed out cannot list guests');
+select is((select count(*)::int from public_profiles where id = (select host_b from t)), 0, 'deleted people are not listed');
+select tests.as_user((select host_a from t));
+select is((select count(*)::int from public_profiles where id = (select guest_a from t)), 1,
+  'a host can see the name of a guest they are talking to');
+select tests.as_user((select guest_b from t));
+select is((select count(*)::int from public_profiles where id = (select guest_a from t)), 0,
+  'a guest cannot see another guest''s name');
+select is((select count(*)::int from public_profiles where id = (select guest_b from t)), 1, 'a person can see their own name');
+select tests.as_admin();
+
+-- ───────────── Whole-database checks, so a future table or function can't slip through ─────────────
+select is((select array_agg(c.relname::text order by c.relname) from pg_class c
+            where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
+  null, 'every table has row level security');
+
+select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
+            where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')),
+  array['can_message', 'is_available', 'is_operator', 'quote_booking', 'sample_ok', 'search_listings'],
+  'signed out can run exactly the expected functions');
+select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
+            where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')),
+  array['block_dates', 'can_message', 'is_available', 'is_operator', 'mark_read', 'quote_booking', 'sample_ok',
+        'search_listings', 'start_conversation'],
+  'signed in can run exactly the expected functions');
+
+select is((select array_agg(table_name || ':' || privilege_type order by table_name, privilege_type)
+             from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'),
+  array['calendar_events:SELECT', 'listing_photos:SELECT', 'listings:SELECT', 'places:SELECT',
+        'public_profiles:SELECT', 'tags:SELECT']::text[],
+  'signed out has exactly the expected table rights');
+select is((select array_agg(table_name || ':' || privilege_type order by table_name, privilege_type)
+             from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
+  array['bookings:SELECT', 'calendar_events:SELECT', 'conversations:SELECT', 'listing_blocks:DELETE',
+        'listing_blocks:SELECT', 'listing_photos:SELECT', 'listing_private:SELECT', 'listings:SELECT',
+        'messages:SELECT', 'payments:SELECT', 'payouts:SELECT', 'places:SELECT', 'profiles:SELECT',
+        'public_profiles:SELECT', 'push_tokens:DELETE', 'push_tokens:INSERT', 'push_tokens:SELECT',
+        'push_tokens:UPDATE', 'refunds:SELECT', 'saved_listings:DELETE', 'saved_listings:INSERT',
+        'saved_listings:SELECT', 'tags:SELECT', 'user_blocks:DELETE', 'user_blocks:INSERT',
+        'user_blocks:SELECT', 'user_roles:SELECT']::text[],
+  'signed in has exactly the expected table rights');
+select is((select count(*)::int from pg_default_acl d
+            where d.defaclnamespace = 'public'::regnamespace and d.defaclrole = 'postgres'::regrole
+              and exists (select 1 from aclexplode(d.defaclacl) a
+                           where a.grantee in ('anon'::regrole, 'authenticated'::regrole))),
+  0, 'tables, sequences and functions our migrations create start with no rights for app users');
+
 select * from finish();
 rollback;

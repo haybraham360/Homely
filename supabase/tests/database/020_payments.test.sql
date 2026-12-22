@@ -1,7 +1,7 @@
 -- confirm_payment(): the only way a booking becomes confirmed. docs/08 and docs/11.
 -- It is called only after the amount and currency were read back from Paystack.
 begin;
-select plan(21);
+select plan(24);
 
 create temp table t as
 select tests.create_user('host@test.homely', 'Host') as host,
@@ -21,6 +21,12 @@ select is(confirm_payment('ref_one', 12000000, 'NGN', 'tx_1', 'card'), 'amount_m
   'a smaller amount than the booking total does not confirm');
 select is(confirm_payment('ref_one', 12100000, 'USD', 'tx_1', 'card'), 'amount_mismatch',
   'the right number in another currency does not confirm');
+select is(confirm_payment('ref_one', 12200000, 'NGN', 'tx_1', 'card'), 'amount_mismatch',
+  'a larger amount than the booking total does not confirm');
+select is(confirm_payment('ref_one', null, 'NGN', 'tx_1', 'card'), 'amount_mismatch',
+  'a missing amount never confirms');
+select is(confirm_payment('ref_one', 12100000, null, 'tx_1', 'card'), 'amount_mismatch',
+  'a missing currency never confirms');
 select is((select status::text from bookings where id = (select booking from t)), 'held',
   'after a mismatch the booking is still only held');
 select is((select status::text from payments where reference = 'ref_one'), 'initialized',

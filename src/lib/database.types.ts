@@ -1191,6 +1191,31 @@ export type Database = {
           total_kobo: number;
         }[];
       };
+      search_listings_unchecked: {
+        Args: { p: Json; p_limit?: number; p_offset?: number };
+        Returns: {
+          area_name: string;
+          area_slug: string;
+          bathrooms: number;
+          bedrooms: number;
+          beds: number;
+          cleaning_fee_kobo: number;
+          distance_km: number;
+          id: string;
+          matched_vibes: number;
+          max_guests: number;
+          nightly_price_kobo: number;
+          photo_alt: string;
+          photo_path: string;
+          property_type: Database['public']['Enums']['property_type'];
+          public_lat: number;
+          public_lng: number;
+          tags: string[];
+          title: string;
+          total_count: number;
+          total_kobo: number;
+        }[];
+      };
       start_conversation: { Args: { p_listing: string }; Returns: string };
       tax_rate_bps: { Args: { p_area: string }; Returns: number };
     };

@@ -49,4 +49,4 @@ Apple requires apps with accounts to let people start deletion inside the app: h
 
 ## Before every release
 
-Run `security-reviewer`. Check for secrets in the built app, run a dependency audit, run Supabase's security advisor, and rerun the access tests. The advisor may flag the `public_profiles` view. That is deliberate: it exposes only first name and photo.
+Run `security-reviewer`. Check for secrets in the built app, run a dependency audit, run Supabase's security advisor, and rerun the access tests. The advisor may flag the `public_profiles` view. That is deliberate: it exposes only first name and photo, and only of hosts, the person asking, and people they are talking to.
