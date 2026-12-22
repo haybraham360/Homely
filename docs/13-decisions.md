@@ -1,0 +1,46 @@
+# 13. Decisions
+
+Add new ones at the top of the list, with a date and a reason. Don't delete old ones, mark them replaced.
+
+## Decided by the owner (22 December 2026)
+
+- This is a real product to launch.
+- Version one has booking and payment, map, messages, accounts and saved stays.
+- Stays are in Nigeria.
+- The interface should be similar to Airbnb, but better. See docs/06, "The idea", for what is kept and what is improved. This replaced an earlier design whose home screen was only a request box.
+- Stays are loaded in by our team, starting with samples.
+
+## Decided while writing these docs
+
+The owner can change any of these. Cheapest to change before the phase shown.
+
+| Choice | Why | Instead of | Before phase |
+|---|---|---|---|
+| Real stays replace samples before launch | Taking money for invented stays would be fraud | Launching with samples | 12 |
+| Hosts can reply, see bookings and block dates, but not create stays | Messages and bookings need a real person on the other side | Full host tools | 10 |
+| Expo | One codebase for iPhone and Android | Swift and Kotlin, Flutter | 0 |
+| Supabase | Database, sign-in, live chat and functions in one | Firebase, own server | 0 |
+| Claude fills in filters, SQL finds stays | Nothing can be made up, and it is easy to test | A chatbot that recommends stays | 3 |
+| Fixed tags and text matching, no vector search | Clear reasons for each match. Enough for hundreds of stays | Embeddings | 3 |
+| Claude Haiku 5.5 | Cheapest current model, and guarantees the answer format | Sonnet 5.6 | 3 |
+| Plain latitude and longitude | Enough for "near X" at this size | PostGIS | 1 |
+| Paystack | Built for naira cards, transfers and USSD | Flutterwave, Stripe | 7 |
+| Instant booking | Simpler, and the guest knows at once | Host approves each request | 7 |
+| Hosts paid by hand | Few hosts at first, and mistakes are easier to catch | Automatic split payments | 10 |
+| Email code, not SMS code | Cheaper and more dependable to start | Phone sign-in | 6 |
+
+## Still for the owner to decide
+
+| Question | Assumed for now | Needed by phase |
+|---|---|---|
+| Service fee | 10%, paid by the guest | 7 |
+| Cancellation rules | As in docs/08 | 7 |
+| Host's share when a guest cancels late | An operator decides each time | 8 |
+| Caution fees | Not supported. Hosts may not ask for them outside the app | 10 |
+| First city | Lagos | 12 |
+| Support channel | WhatsApp line | 12 |
+
+## Changes during the build
+
+- **22 December 2026: the app is called Homely.** Decided by the owner. Replaces the working name "Duro", so the link scheme is `homely://` and payment references start `homely_`. The name still has to be cleared for business, domain and store use before launch (docs/12).
+- **22 December 2026: built inside the existing `homely` Expo SDK 58 project** instead of a fresh scaffold in a temporary folder. Same SDK, so the outcome is the same. The starter demo screens are removed in Phase 0.

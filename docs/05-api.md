@@ -1,0 +1,58 @@
+# 5. Server functions
+
+All are Supabase Edge Functions. Each checks its input with Zod.
+
+**Errors** always look like `{ "error": { "code": "dates_unavailable", "message": "…" } }`. The app shows its own wording for each code from docs/06, never the server's message.
+
+| Function | Who calls it | `verify_jwt` |
+|---|---|---|
+| `search` | Anyone | off, checks the publishable key itself |
+| `create-booking` | Signed in | on |
+| `cancel-booking` | Signed in | on |
+| `delete-account` | Signed in | on |
+| `payment-return` | Browser, after Paystack | off, public |
+| `paystack-webhook` | Paystack | off, checks the signature |
+| `jobs` | Scheduler | off, checks a named secret key |
+
+The person's id always comes from their verified session, never from the request body.
+
+## search
+Request and response: `SearchRequest` and `SearchResponse` in the contract. Uses the caller's session if there is one, only for rate limits.
+Errors: `rate_limited`, `invalid_request`.
+
+## create-booking
+**In:** `{ listing_id, check_in, check_out, guests, expected_total_kobo }`
+1. Rate limit: 10 per hour per person.
+2. `create_booking()` holds the dates for 15 minutes.
+3. If the total differs from `expected_total_kobo`, return `price_changed` with the new total. The hold stays.
+4. Insert a `payments` row with a new reference like `homely_<uuid>`.
+5. Start the Paystack transaction. See docs/08.
+
+**Out:** `{ booking_id, hold_expires_at, total_kobo, authorization_url }`
+**Errors:** `dates_unavailable`, `price_changed`, `invalid_dates`, `invalid_nights`, `too_many_guests`, `own_listing`, `listing_unavailable`, `bookings_paused`, `payment_unavailable`, `rate_limited`
+
+## paystack-webhook
+See docs/08. Returns 200 once the event is handled or was already handled, 401 for a bad signature, 500 if handling failed so Paystack tries again.
+
+## payment-return
+A plain page that sends the browser to `homely://trip/{booking_id}?from=payment`, with a button if that doesn't happen by itself. It changes nothing.
+
+## cancel-booking
+**In:** `{ booking_id, preview: boolean }`. With `preview`, return the refund without cancelling. Put that calculation in one SQL function that `cancel_booking()` also uses, so the two can't disagree.
+**Out:** `{ refund_kobo, status }`. **Errors:** `cannot_cancel`, `booking_not_found`
+
+## delete-account
+See docs/10. **Errors:** `has_upcoming_booking`, `host_contact_support`
+
+## jobs
+Called with `{ job }` by `pg_cron` and `pg_net`, with the key kept in Supabase Vault.
+
+| Job | How often | What it does |
+|---|---|---|
+| `expire-holds` | 1 minute | `expire_holds()`. Can run directly in SQL |
+| `reconcile-payments` | 5 minutes | Verify payments still `initialized` after 10 minutes, for up to 3 days |
+| `send-refunds` | 5 minutes | Send refunds still `requested` |
+| `complete-stays` | Daily, 12:00 Lagos | `complete_stays()` |
+| `clean-up` | Daily | Delete search logs over 90 days, old rate limits, stale push tokens |
+
+Every job must be safe to run twice at once.

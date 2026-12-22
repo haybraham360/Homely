@@ -1,0 +1,286 @@
+[
+ {
+  "slug": "power_24_7",
+  "label": "24-hour power",
+  "kind": "amenity",
+  "synonyms": [
+   "constant light",
+   "24/7 light",
+   "steady light",
+   "steady power",
+   "no nepa wahala",
+   "light no dey go"
+  ]
+ },
+ {
+  "slug": "generator",
+  "label": "Generator",
+  "kind": "amenity",
+  "synonyms": [
+   "gen",
+   "standby gen"
+  ]
+ },
+ {
+  "slug": "inverter_solar",
+  "label": "Inverter or solar",
+  "kind": "amenity",
+  "synonyms": [
+   "inverter",
+   "solar"
+  ]
+ },
+ {
+  "slug": "wifi",
+  "label": "Wi-Fi",
+  "kind": "amenity",
+  "synonyms": [
+   "internet",
+   "starlink",
+   "fast internet"
+  ]
+ },
+ {
+  "slug": "air_conditioning",
+  "label": "Air conditioning",
+  "kind": "amenity",
+  "synonyms": [
+   "ac",
+   "a.c",
+   "air con"
+  ]
+ },
+ {
+  "slug": "pool",
+  "label": "Swimming pool",
+  "kind": "amenity",
+  "synonyms": [
+   "pool",
+   "swimming"
+  ]
+ },
+ {
+  "slug": "gym",
+  "label": "Gym",
+  "kind": "amenity",
+  "synonyms": [
+   "fitness room"
+  ]
+ },
+ {
+  "slug": "kitchen",
+  "label": "Kitchen",
+  "kind": "amenity",
+  "synonyms": [
+   "where i can cook",
+   "self catering"
+  ]
+ },
+ {
+  "slug": "washing_machine",
+  "label": "Washing machine",
+  "kind": "amenity",
+  "synonyms": [
+   "laundry",
+   "washer"
+  ]
+ },
+ {
+  "slug": "parking",
+  "label": "Parking",
+  "kind": "amenity",
+  "synonyms": [
+   "car park",
+   "space for my car"
+  ]
+ },
+ {
+  "slug": "security",
+  "label": "24-hour security",
+  "kind": "amenity",
+  "synonyms": [
+   "security guard",
+   "secure compound"
+  ]
+ },
+ {
+  "slug": "gated_estate",
+  "label": "Gated estate",
+  "kind": "amenity",
+  "synonyms": [
+   "estate",
+   "serviced estate"
+  ]
+ },
+ {
+  "slug": "elevator",
+  "label": "Lift",
+  "kind": "amenity",
+  "synonyms": [
+   "elevator"
+  ]
+ },
+ {
+  "slug": "ground_floor",
+  "label": "Ground floor",
+  "kind": "amenity",
+  "synonyms": [
+   "no stairs",
+   "downstairs"
+  ]
+ },
+ {
+  "slug": "smart_tv",
+  "label": "Smart TV",
+  "kind": "amenity",
+  "synonyms": [
+   "netflix",
+   "dstv"
+  ]
+ },
+ {
+  "slug": "workspace",
+  "label": "Desk and chair",
+  "kind": "amenity",
+  "synonyms": [
+   "work desk",
+   "somewhere to work"
+  ]
+ },
+ {
+  "slug": "hot_water",
+  "label": "Hot water",
+  "kind": "amenity",
+  "synonyms": [
+   "water heater"
+  ]
+ },
+ {
+  "slug": "balcony",
+  "label": "Balcony",
+  "kind": "amenity",
+  "synonyms": [
+   "terrace"
+  ]
+ },
+ {
+  "slug": "private_garden",
+  "label": "Private garden",
+  "kind": "amenity",
+  "synonyms": [
+   "compound",
+   "outdoor space"
+  ]
+ },
+ {
+  "slug": "snooker_games",
+  "label": "Games room",
+  "kind": "amenity",
+  "synonyms": [
+   "snooker",
+   "ps5",
+   "playstation"
+  ]
+ },
+ {
+  "slug": "quiet",
+  "label": "Quiet",
+  "kind": "vibe",
+  "synonyms": [
+   "peaceful",
+   "calm",
+   "no noise",
+   "serene"
+  ]
+ },
+ {
+  "slug": "romantic",
+  "label": "Romantic",
+  "kind": "vibe",
+  "synonyms": [
+   "couple",
+   "anniversary",
+   "honeymoon",
+   "baecation"
+  ]
+ },
+ {
+  "slug": "family_friendly",
+  "label": "Good for families",
+  "kind": "vibe",
+  "synonyms": [
+   "with kids",
+   "with my children"
+  ]
+ },
+ {
+  "slug": "luxury",
+  "label": "High-end",
+  "kind": "vibe",
+  "synonyms": [
+   "luxury",
+   "premium",
+   "classy",
+   "big girl"
+  ]
+ },
+ {
+  "slug": "simple_budget",
+  "label": "Simple and affordable",
+  "kind": "vibe",
+  "synonyms": [
+   "cheap",
+   "budget",
+   "affordable",
+   "no too cost"
+  ]
+ },
+ {
+  "slug": "near_nightlife",
+  "label": "Close to nightlife",
+  "kind": "vibe",
+  "synonyms": [
+   "clubs",
+   "outside",
+   "lounges"
+  ]
+ },
+ {
+  "slug": "near_beach",
+  "label": "Close to the beach",
+  "kind": "vibe",
+  "synonyms": [
+   "beachside",
+   "by the beach"
+  ]
+ },
+ {
+  "slug": "sea_view",
+  "label": "Water view",
+  "kind": "vibe",
+  "synonyms": [
+   "ocean view",
+   "lagoon view"
+  ]
+ },
+ {
+  "slug": "work_ready",
+  "label": "Good for remote work",
+  "kind": "vibe",
+  "synonyms": [
+   "remote work",
+   "business trip"
+  ]
+ },
+ {
+  "slug": "group_hangout",
+  "label": "Good for groups",
+  "kind": "vibe",
+  "synonyms": [
+   "squad",
+   "friends trip",
+   "guys trip",
+   "girls trip"
+  ]
+ }
+]

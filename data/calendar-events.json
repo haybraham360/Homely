@@ -1,0 +1,96 @@
+[
+ {
+  "slug": "christmas",
+  "year": 2026,
+  "name": "Christmas",
+  "aliases": [
+   "xmas"
+  ],
+  "starts_on": "2026-12-24",
+  "ends_on": "2026-12-27",
+  "is_tentative": false
+ },
+ {
+  "slug": "new-year",
+  "year": 2027,
+  "name": "New Year",
+  "aliases": [
+   "crossover",
+   "new year eve"
+  ],
+  "starts_on": "2026-12-31",
+  "ends_on": "2027-01-03",
+  "is_tentative": false
+ },
+ {
+  "slug": "valentine",
+  "year": 2027,
+  "name": "Valentine's Day",
+  "aliases": [
+   "val",
+   "vals day"
+  ],
+  "starts_on": "2027-02-13",
+  "ends_on": "2027-02-15",
+  "is_tentative": false
+ },
+ {
+  "slug": "eid-al-fitr",
+  "year": 2027,
+  "name": "Eid al-Fitr",
+  "aliases": [
+   "small sallah",
+   "eid",
+   "sallah"
+  ],
+  "starts_on": "2027-03-09",
+  "ends_on": "2027-03-12",
+  "is_tentative": true
+ },
+ {
+  "slug": "easter",
+  "year": 2027,
+  "name": "Easter",
+  "aliases": [
+   "easter weekend"
+  ],
+  "starts_on": "2027-03-26",
+  "ends_on": "2027-03-30",
+  "is_tentative": false
+ },
+ {
+  "slug": "eid-al-adha",
+  "year": 2027,
+  "name": "Eid al-Adha",
+  "aliases": [
+   "big sallah",
+   "ileya"
+  ],
+  "starts_on": "2027-05-16",
+  "ends_on": "2027-05-19",
+  "is_tentative": true
+ },
+ {
+  "slug": "independence",
+  "year": 2027,
+  "name": "Independence Day",
+  "aliases": [
+   "october 1",
+   "oct 1st"
+  ],
+  "starts_on": "2027-10-01",
+  "ends_on": "2027-10-04",
+  "is_tentative": false
+ },
+ {
+  "slug": "christmas",
+  "year": 2027,
+  "name": "Christmas",
+  "aliases": [
+   "xmas"
+  ],
+  "starts_on": "2027-12-24",
+  "ends_on": "2027-12-27",
+  "is_tentative": false
+ }
+]

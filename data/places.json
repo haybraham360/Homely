@@ -1,0 +1,616 @@
+[
+ {
+  "slug": "lagos-state",
+  "name": "Lagos State",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [],
+  "lat": 6.52,
+  "lng": 3.38,
+  "radius_km": 60
+ },
+ {
+  "slug": "lagos",
+  "name": "Lagos",
+  "kind": "city",
+  "parent_slug": "lagos-state",
+  "aliases": [
+   "lag",
+   "eko",
+   "gidi",
+   "lasgidi",
+   "las gidi"
+  ],
+  "lat": 6.5244,
+  "lng": 3.3792,
+  "radius_km": 40
+ },
+ {
+  "slug": "lagos-island",
+  "name": "Lagos Island side",
+  "kind": "zone",
+  "parent_slug": "lagos",
+  "aliases": [
+   "the island",
+   "island",
+   "lagos island"
+  ],
+  "lat": 6.44,
+  "lng": 3.45,
+  "radius_km": 25
+ },
+ {
+  "slug": "lagos-mainland",
+  "name": "Lagos Mainland",
+  "kind": "zone",
+  "parent_slug": "lagos",
+  "aliases": [
+   "the mainland",
+   "mainland"
+  ],
+  "lat": 6.55,
+  "lng": 3.36,
+  "radius_km": 20
+ },
+ {
+  "slug": "victoria-island",
+  "name": "Victoria Island",
+  "kind": "area",
+  "parent_slug": "lagos-island",
+  "aliases": [
+   "vi",
+   "v.i",
+   "v.i.",
+   "v i"
+  ],
+  "lat": 6.4281,
+  "lng": 3.4219,
+  "radius_km": 4
+ },
+ {
+  "slug": "ikoyi",
+  "name": "Ikoyi",
+  "kind": "area",
+  "parent_slug": "lagos-island",
+  "aliases": [
+   "old ikoyi",
+   "banana island"
+  ],
+  "lat": 6.4549,
+  "lng": 3.4346,
+  "radius_km": 4
+ },
+ {
+  "slug": "lekki",
+  "name": "Lekki",
+  "kind": "zone",
+  "parent_slug": "lagos-island",
+  "aliases": [
+   "lekki side",
+   "lekki axis"
+  ],
+  "lat": 6.445,
+  "lng": 3.5,
+  "radius_km": 12
+ },
+ {
+  "slug": "lekki-phase-1",
+  "name": "Lekki Phase 1",
+  "kind": "area",
+  "parent_slug": "lekki",
+  "aliases": [
+   "lekki 1",
+   "lekki phase one",
+   "lekki ph1"
+  ],
+  "lat": 6.4478,
+  "lng": 3.4723,
+  "radius_km": 4
+ },
+ {
+  "slug": "oniru",
+  "name": "Oniru",
+  "kind": "area",
+  "parent_slug": "lagos-island",
+  "aliases": [
+   "oniru estate"
+  ],
+  "lat": 6.4308,
+  "lng": 3.446,
+  "radius_km": 3
+ },
+ {
+  "slug": "ikate",
+  "name": "Ikate",
+  "kind": "area",
+  "parent_slug": "lekki",
+  "aliases": [
+   "ikate elegushi",
+   "elegushi"
+  ],
+  "lat": 6.439,
+  "lng": 3.49,
+  "radius_km": 3
+ },
+ {
+  "slug": "chevron",
+  "name": "Chevron",
+  "kind": "area",
+  "parent_slug": "lekki",
+  "aliases": [
+   "chevron drive",
+   "lekki chevron"
+  ],
+  "lat": 6.442,
+  "lng": 3.53,
+  "radius_km": 4
+ },
+ {
+  "slug": "ajah",
+  "name": "Ajah",
+  "kind": "area",
+  "parent_slug": "lekki",
+  "aliases": [
+   "lekki ajah"
+  ],
+  "lat": 6.4698,
+  "lng": 3.5852,
+  "radius_km": 6
+ },
+ {
+  "slug": "ikeja",
+  "name": "Ikeja",
+  "kind": "area",
+  "parent_slug": "lagos-mainland",
+  "aliases": [],
+  "lat": 6.6018,
+  "lng": 3.3515,
+  "radius_km": 6
+ },
+ {
+  "slug": "yaba",
+  "name": "Yaba",
+  "kind": "area",
+  "parent_slug": "lagos-mainland",
+  "aliases": [],
+  "lat": 6.5158,
+  "lng": 3.371,
+  "radius_km": 4
+ },
+ {
+  "slug": "surulere",
+  "name": "Surulere",
+  "kind": "area",
+  "parent_slug": "lagos-mainland",
+  "aliases": [
+   "suru lere"
+  ],
+  "lat": 6.4969,
+  "lng": 3.3535,
+  "radius_km": 5
+ },
+ {
+  "slug": "maryland",
+  "name": "Maryland",
+  "kind": "area",
+  "parent_slug": "lagos-mainland",
+  "aliases": [],
+  "lat": 6.572,
+  "lng": 3.367,
+  "radius_km": 3
+ },
+ {
+  "slug": "gbagada",
+  "name": "Gbagada",
+  "kind": "area",
+  "parent_slug": "lagos-mainland",
+  "aliases": [],
+  "lat": 6.556,
+  "lng": 3.39,
+  "radius_km": 4
+ },
+ {
+  "slug": "festac",
+  "name": "Festac Town",
+  "kind": "area",
+  "parent_slug": "lagos-mainland",
+  "aliases": [
+   "festac"
+  ],
+  "lat": 6.466,
+  "lng": 3.283,
+  "radius_km": 4
+ },
+ {
+  "slug": "ikeja-gra",
+  "name": "Ikeja GRA",
+  "kind": "area",
+  "parent_slug": "ikeja",
+  "aliases": [
+   "gra ikeja"
+  ],
+  "lat": 6.583,
+  "lng": 3.356,
+  "radius_km": 3
+ },
+ {
+  "slug": "fct",
+  "name": "Federal Capital Territory",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [
+   "fct"
+  ],
+  "lat": 9.0,
+  "lng": 7.4,
+  "radius_km": 60
+ },
+ {
+  "slug": "abuja",
+  "name": "Abuja",
+  "kind": "city",
+  "parent_slug": "fct",
+  "aliases": [
+   "abj",
+   "the capital"
+  ],
+  "lat": 9.0765,
+  "lng": 7.3986,
+  "radius_km": 30
+ },
+ {
+  "slug": "maitama",
+  "name": "Maitama",
+  "kind": "area",
+  "parent_slug": "abuja",
+  "aliases": [],
+  "lat": 9.088,
+  "lng": 7.493,
+  "radius_km": 4
+ },
+ {
+  "slug": "wuse-2",
+  "name": "Wuse 2",
+  "kind": "area",
+  "parent_slug": "abuja",
+  "aliases": [
+   "wuse",
+   "wuse ii",
+   "wuse two"
+  ],
+  "lat": 9.079,
+  "lng": 7.47,
+  "radius_km": 4
+ },
+ {
+  "slug": "asokoro",
+  "name": "Asokoro",
+  "kind": "area",
+  "parent_slug": "abuja",
+  "aliases": [],
+  "lat": 9.043,
+  "lng": 7.524,
+  "radius_km": 4
+ },
+ {
+  "slug": "garki",
+  "name": "Garki",
+  "kind": "area",
+  "parent_slug": "abuja",
+  "aliases": [],
+  "lat": 9.03,
+  "lng": 7.488,
+  "radius_km": 4
+ },
+ {
+  "slug": "jabi",
+  "name": "Jabi",
+  "kind": "area",
+  "parent_slug": "abuja",
+  "aliases": [
+   "jabi lake"
+  ],
+  "lat": 9.064,
+  "lng": 7.425,
+  "radius_km": 4
+ },
+ {
+  "slug": "gwarinpa",
+  "name": "Gwarinpa",
+  "kind": "area",
+  "parent_slug": "abuja",
+  "aliases": [],
+  "lat": 9.108,
+  "lng": 7.405,
+  "radius_km": 4
+ },
+ {
+  "slug": "utako",
+  "name": "Utako",
+  "kind": "area",
+  "parent_slug": "abuja",
+  "aliases": [],
+  "lat": 9.069,
+  "lng": 7.444,
+  "radius_km": 4
+ },
+ {
+  "slug": "rivers",
+  "name": "Rivers State",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [],
+  "lat": 4.85,
+  "lng": 6.95,
+  "radius_km": 60
+ },
+ {
+  "slug": "port-harcourt",
+  "name": "Port Harcourt",
+  "kind": "city",
+  "parent_slug": "rivers",
+  "aliases": [
+   "ph",
+   "p.h",
+   "phc",
+   "ph city",
+   "portharcourt"
+  ],
+  "lat": 4.8156,
+  "lng": 7.0498,
+  "radius_km": 20
+ },
+ {
+  "slug": "ph-gra",
+  "name": "Port Harcourt GRA",
+  "kind": "area",
+  "parent_slug": "port-harcourt",
+  "aliases": [
+   "gra phase 2",
+   "ph gra",
+   "new gra"
+  ],
+  "lat": 4.824,
+  "lng": 6.999,
+  "radius_km": 4
+ },
+ {
+  "slug": "oyo",
+  "name": "Oyo State",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [],
+  "lat": 7.85,
+  "lng": 3.93,
+  "radius_km": 90
+ },
+ {
+  "slug": "ibadan",
+  "name": "Ibadan",
+  "kind": "city",
+  "parent_slug": "oyo",
+  "aliases": [
+   "ib"
+  ],
+  "lat": 7.3775,
+  "lng": 3.947,
+  "radius_km": 20
+ },
+ {
+  "slug": "bodija",
+  "name": "Bodija",
+  "kind": "area",
+  "parent_slug": "ibadan",
+  "aliases": [],
+  "lat": 7.435,
+  "lng": 3.914,
+  "radius_km": 4
+ },
+ {
+  "slug": "enugu-state",
+  "name": "Enugu State",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [],
+  "lat": 6.45,
+  "lng": 7.5,
+  "radius_km": 60
+ },
+ {
+  "slug": "enugu",
+  "name": "Enugu",
+  "kind": "city",
+  "parent_slug": "enugu-state",
+  "aliases": [
+   "coal city"
+  ],
+  "lat": 6.4584,
+  "lng": 7.5464,
+  "radius_km": 15
+ },
+ {
+  "slug": "independence-layout",
+  "name": "Independence Layout",
+  "kind": "area",
+  "parent_slug": "enugu",
+  "aliases": [],
+  "lat": 6.44,
+  "lng": 7.52,
+  "radius_km": 4
+ },
+ {
+  "slug": "cross-river",
+  "name": "Cross River State",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [],
+  "lat": 5.87,
+  "lng": 8.6,
+  "radius_km": 100
+ },
+ {
+  "slug": "calabar",
+  "name": "Calabar",
+  "kind": "city",
+  "parent_slug": "cross-river",
+  "aliases": [
+   "canaan city"
+  ],
+  "lat": 4.9757,
+  "lng": 8.3417,
+  "radius_km": 15
+ },
+ {
+  "slug": "state-housing-calabar",
+  "name": "State Housing, Calabar",
+  "kind": "area",
+  "parent_slug": "calabar",
+  "aliases": [
+   "state housing"
+  ],
+  "lat": 4.99,
+  "lng": 8.34,
+  "radius_km": 4
+ },
+ {
+  "slug": "edo",
+  "name": "Edo State",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [],
+  "lat": 6.63,
+  "lng": 5.93,
+  "radius_km": 80
+ },
+ {
+  "slug": "benin-city",
+  "name": "Benin City",
+  "kind": "city",
+  "parent_slug": "edo",
+  "aliases": [
+   "benin"
+  ],
+  "lat": 6.335,
+  "lng": 5.6037,
+  "radius_km": 15
+ },
+ {
+  "slug": "benin-gra",
+  "name": "Benin GRA",
+  "kind": "area",
+  "parent_slug": "benin-city",
+  "aliases": [],
+  "lat": 6.318,
+  "lng": 5.62,
+  "radius_km": 4
+ },
+ {
+  "slug": "kano-state",
+  "name": "Kano State",
+  "kind": "state",
+  "parent_slug": null,
+  "aliases": [],
+  "lat": 11.75,
+  "lng": 8.52,
+  "radius_km": 80
+ },
+ {
+  "slug": "kano",
+  "name": "Kano",
+  "kind": "city",
+  "parent_slug": "kano-state",
+  "aliases": [],
+  "lat": 12.0022,
+  "lng": 8.592,
+  "radius_km": 15
+ },
+ {
+  "slug": "nassarawa-gra",
+  "name": "Nassarawa GRA",
+  "kind": "area",
+  "parent_slug": "kano",
+  "aliases": [
+   "kano gra"
+  ],
+  "lat": 11.983,
+  "lng": 8.55,
+  "radius_km": 4
+ },
+ {
+  "slug": "murtala-muhammed-airport",
+  "name": "Murtala Muhammed Airport",
+  "kind": "landmark",
+  "parent_slug": "ikeja",
+  "aliases": [
+   "lagos airport",
+   "mmia",
+   "mma2",
+   "mm2",
+   "ikeja airport"
+  ],
+  "lat": 6.5774,
+  "lng": 3.3212,
+  "radius_km": 10
+ },
+ {
+  "slug": "landmark-beach-area",
+  "name": "Landmark area, Victoria Island",
+  "kind": "landmark",
+  "parent_slug": "victoria-island",
+  "aliases": [
+   "landmark",
+   "landmark beach"
+  ],
+  "lat": 6.4225,
+  "lng": 3.446,
+  "radius_km": 4
+ },
+ {
+  "slug": "eko-convention-centre",
+  "name": "Eko Convention Centre",
+  "kind": "landmark",
+  "parent_slug": "victoria-island",
+  "aliases": [
+   "eko hotel",
+   "eko hotels"
+  ],
+  "lat": 6.4265,
+  "lng": 3.43,
+  "radius_km": 4
+ },
+ {
+  "slug": "computer-village",
+  "name": "Computer Village",
+  "kind": "landmark",
+  "parent_slug": "ikeja",
+  "aliases": [],
+  "lat": 6.5945,
+  "lng": 3.3425,
+  "radius_km": 5
+ },
+ {
+  "slug": "nnamdi-azikiwe-airport",
+  "name": "Nnamdi Azikiwe Airport",
+  "kind": "landmark",
+  "parent_slug": "abuja",
+  "aliases": [
+   "abuja airport"
+  ],
+  "lat": 9.0068,
+  "lng": 7.2632,
+  "radius_km": 28
+ },
+ {
+  "slug": "ui-ibadan",
+  "name": "University of Ibadan",
+  "kind": "landmark",
+  "parent_slug": "ibadan",
+  "aliases": [
+   "ui",
+   "unibadan"
+  ],
+  "lat": 7.4443,
+  "lng": 3.8995,
+  "radius_km": 6
+ }
+]
