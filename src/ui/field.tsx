@@ -1,10 +1,11 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors, minTouch, radius, space, textStyles } from '@/theme';
 
 import { Icon } from './icon';
 import { Text } from './text';
+import { useAnnounce } from './use-announce';
 
 type Props = Omit<TextInputProps, 'style' | 'placeholderTextColor'> & {
   label: string;
@@ -15,12 +16,11 @@ type Props = Omit<TextInputProps, 'style' | 'placeholderTextColor'> & {
 /** A labelled text box. Errors are shown in words with an icon, under the box. */
 export function Field({ label, hint, error, onFocus, onBlur, ...input }: Props) {
   const [focused, setFocused] = useState(false);
-  const id = useId();
-  const described = [hint, error].filter(Boolean).join('. ');
+  useAnnounce(error);
 
   return (
     <View style={styles.wrap}>
-      <Text variant="heading" nativeID={`${id}-label`}>
+      <Text variant="heading" accessibilityElementsHidden importantForAccessibility="no">
         {label}
       </Text>
       {hint ? (
@@ -30,10 +30,8 @@ export function Field({ label, hint, error, onFocus, onBlur, ...input }: Props) 
       ) : null}
       <TextInput
         {...input}
-        accessibilityLabel={label}
-        accessibilityLabelledBy={`${id}-label`}
-        accessibilityHint={described || undefined}
-        aria-invalid={Boolean(error)}
+        accessibilityLabel={error ? `${label}, ${error}` : label}
+        accessibilityHint={hint}
         placeholderTextColor={colors.soft}
         onFocus={(e) => {
           setFocused(true);
@@ -46,7 +44,7 @@ export function Field({ label, hint, error, onFocus, onBlur, ...input }: Props) 
         style={[styles.input, focused && styles.focused, error ? styles.invalid : null]}
       />
       {error ? (
-        <View style={styles.error}>
+        <View style={styles.error} accessibilityLiveRegion="polite">
           <Icon name="alert-circle" size={16} color="error" />
           <Text variant="small" color="error" style={styles.errorText}>
             {error}

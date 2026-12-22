@@ -4,7 +4,8 @@ import { colors, textStyles, type TextVariant } from '@/theme';
 
 type Props = TextProps & {
   variant?: TextVariant;
-  color?: keyof typeof colors;
+  /** Never yellow: yellow text on white can't be read. */
+  color?: Exclude<keyof typeof colors, 'danfo'>;
   /** Line up digits, for money and counts. */
   tabular?: boolean;
   align?: 'left' | 'center' | 'right';

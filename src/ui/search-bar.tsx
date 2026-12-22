@@ -15,7 +15,7 @@ type Props = {
 export function SearchBar({ onPress, example }: Props) {
   return (
     <Pressable
-      accessibilityRole="search"
+      accessibilityRole="button"
       accessibilityLabel="Where do you want to stay?"
       accessibilityHint="Opens search"
       onPress={onPress}

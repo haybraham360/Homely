@@ -5,6 +5,7 @@ import { colors, radius, space } from '@/theme';
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
 import { Text } from './text';
+import { useAnnounce } from './use-announce';
 
 export type NoticeTone = 'info' | 'warning' | 'error';
 
@@ -26,6 +27,7 @@ const toneLook: Record<NoticeTone, { icon: IconName; background: string; border:
 export function Notice({ tone = 'info', title, messages, action }: Props) {
   const lines = Array.isArray(messages) ? messages : [messages];
   const look = toneLook[tone];
+  useAnnounce(tone === 'error' ? [title, ...lines].filter(Boolean).join('. ') : undefined);
   return (
     <View style={[styles.box, { backgroundColor: look.background, borderColor: look.border }]}>
       <View

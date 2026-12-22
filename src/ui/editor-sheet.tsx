@@ -1,6 +1,6 @@
 import { BottomSheet, RNHostView, type SnapPoint } from '@expo/ui';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, screenMargin, space } from '@/theme';
@@ -43,6 +43,10 @@ export function EditorSheet({
   snapPoints,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // Fitted sheets scroll their middle, so the buttons stay reachable at large text
+  // and with the keyboard up. Full-height sheets hold a list that scrolls itself.
+  const maxMiddle = Math.max(160, height * 0.9 - insets.top - 260);
   return (
     <BottomSheet
       isPresented={visible}
@@ -66,12 +70,30 @@ export function EditorSheet({
             </Text>
             <IconButton icon="x" label="Close" onPress={onClose} />
           </View>
-          {description ? (
-            <Text variant="small" color="soft">
-              {description}
-            </Text>
-          ) : null}
-          <View style={snapPoints ? styles.fill : null}>{children}</View>
+          {snapPoints ? (
+            <>
+              {description ? (
+                <Text variant="small" color="soft">
+                  {description}
+                </Text>
+              ) : null}
+              <View style={styles.fill}>{children}</View>
+            </>
+          ) : (
+            <ScrollView
+              style={{ maxHeight: maxMiddle }}
+              contentContainerStyle={styles.middle}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+            >
+              {description ? (
+                <Text variant="small" color="soft">
+                  {description}
+                </Text>
+              ) : null}
+              {children}
+            </ScrollView>
+          )}
           <View style={styles.footer}>
             <Button
               label={primaryLabel}
@@ -100,5 +122,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   title: { flex: 1 },
+  middle: { gap: space.l },
   footer: { gap: space.s },
 });

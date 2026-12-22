@@ -102,7 +102,7 @@ function Label({ children }: { children: string }) {
 export function GalleryScreen() {
   const today = todayInLagos();
   const [request, setRequest] = useState('');
-  const [changed, setChanged] = useState<string | undefined>();
+  const [changed, setChanged] = useState<{ key: string; id: number } | undefined>();
   const [priceOpen, setPriceOpen] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
   const [per, setPer] = useState<'night' | 'stay'>('night');
@@ -193,15 +193,16 @@ export function GalleryScreen() {
         <Label>Sentence bar. Tap a part to redraw its marker.</Label>
         <SentenceBar
           pieces={pieces}
-          onPressPart={(key) => setChanged(key === changed ? undefined : key)}
-          changedKey={changed}
+          onPressPart={(key) => setChanged({ key, id: (changed?.id ?? 0) + 1 })}
+          changed={changed}
+          onPressBackground={noop}
           onAdd={noop}
           onOpenAll={noop}
         />
         <Label>Small, over the map</Label>
-        <SentenceBar pieces={pieces} onPressPart={noop} compact />
+        <SentenceBar pieces={pieces} onPressPart={noop} onOpenAll={noop} compact />
         <Label>Shrunk to one line while scrolling</Label>
-        <SentenceBar pieces={pieces} onPressPart={noop} oneLine />
+        <SentenceBar pieces={pieces} onPressPart={noop} onOpenAll={noop} oneLine />
       </Section>
 
       <Section title="Sheets">

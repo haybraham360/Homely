@@ -13,7 +13,13 @@ type Props = {
 
 /** A person's photo, or their first initial when there is none. */
 export function Avatar({ name, photoUri, size = 44 }: Props) {
-  const initial = [...name.trim()][0]?.toUpperCase() ?? '?';
+  // First letter with any tone marks, whether the name is stored composed or not.
+  const initial =
+    name
+      .trim()
+      .normalize('NFC')
+      .match(/^\P{M}\p{M}*/u)?.[0]
+      ?.toUpperCase() ?? '?';
   return (
     <View
       accessible
@@ -27,6 +33,7 @@ export function Avatar({ name, photoUri, size = 44 }: Props) {
         <Text
           variant="heading"
           color="white"
+          maxFontSizeMultiplier={1}
           style={{ fontSize: size * 0.42, lineHeight: size * 0.6 }}
         >
           {initial}

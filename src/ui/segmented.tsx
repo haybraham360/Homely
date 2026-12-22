@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: minTouch - space.s,
+    minHeight: minTouch,
     paddingHorizontal: space.s,
     borderRadius: radius.button - 2,
     alignItems: 'center',

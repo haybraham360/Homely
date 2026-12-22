@@ -108,8 +108,7 @@ describe('Field', () => {
   it('shows an error in words and tells screen readers', async () => {
     await render(<Field label="First name" error="Add your first name to continue." value="" />);
     expect(screen.getByText('Add your first name to continue.')).toBeOnTheScreen();
-    const input = screen.getByLabelText('First name');
-    expect(input.props.accessibilityHint).toBe('Add your first name to continue.');
+    expect(screen.getByLabelText('First name, Add your first name to continue.')).toBeOnTheScreen();
   });
 });
 
@@ -191,10 +190,10 @@ describe('RequestBox', () => {
 });
 
 describe('SearchBar', () => {
-  it('is a search control with the prompt as its name', async () => {
+  it('is a button with the prompt as its name', async () => {
     const onPress = jest.fn();
     await render(<SearchBar onPress={onPress} example="Quiet 2-bed in Lekki, constant light" />);
-    await fireEvent.press(screen.getByRole('search', { name: 'Where do you want to stay?' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Where do you want to stay?' }));
     expect(onPress).toHaveBeenCalled();
   });
 });
@@ -228,5 +227,12 @@ describe('Avatar', () => {
     await render(<Avatar name="ṣadé" />);
     expect(screen.getByText('Ṣ')).toBeOnTheScreen();
     expect(screen.getByRole('image', { name: 'ṣadé' })).toBeOnTheScreen();
+  });
+});
+
+describe('Avatar with a decomposed name', () => {
+  it('keeps the tone mark on the first letter', async () => {
+    await render(<Avatar name={'S\u0323ade'} />);
+    expect(screen.getByText('Ṣ')).toBeOnTheScreen();
   });
 });

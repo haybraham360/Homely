@@ -131,7 +131,7 @@ export function PhotoSwiper({
         <View style={styles.heart}>
           <IconButton
             icon="heart"
-            label={saved ? `Remove ${title} from saved` : `Save ${title}`}
+            label={`Save ${title}`}
             onPress={onToggleSave}
             selected={Boolean(saved)}
             variant="floating"

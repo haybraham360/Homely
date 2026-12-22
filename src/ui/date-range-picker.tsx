@@ -148,7 +148,8 @@ export function DateRangePicker({
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, gap: space.s },
+  // Reaches into the sheet's margin so each day is at least 48 wide on small phones.
+  wrap: { flex: 1, gap: space.s, marginHorizontal: -space.m },
   week: { flexDirection: 'row' },
   weekday: { flex: 1 },
   month: { gap: space.s, paddingVertical: space.m },

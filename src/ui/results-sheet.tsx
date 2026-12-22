@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -7,6 +7,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors, floatShadow, radius, space } from '@/theme';
@@ -26,7 +27,7 @@ type Props = {
 };
 
 const ORDER: SheetHeight[] = ['peek', 'half', 'full'];
-const PEEK_VISIBLE = 96;
+const HEADER_FALLBACK = 72;
 const SNAP_MS = 250;
 
 const spoken: Record<SheetHeight, string> = {
@@ -41,6 +42,10 @@ const spoken: Record<SheetHeight, string> = {
  */
 export function ResultsSheet({ title, children, height, onHeightChange, topOffset = 0 }: Props) {
   const [area, setArea] = useState(0);
+  // The count line grows with the text size, so the lowest height is measured, not fixed.
+  const [headerHeight, setHeaderHeight] = useState(HEADER_FALLBACK);
+  const placed = useRef(false);
+  const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const y = useSharedValue(0);
   const start = useSharedValue(0);
@@ -48,7 +53,7 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
   const snaps = {
     full: topOffset,
     half: Math.round(area * 0.5),
-    peek: Math.max(topOffset, area - PEEK_VISIBLE),
+    peek: Math.max(topOffset, area - headerHeight - insets.bottom),
   };
   const peekY = snaps.peek;
   const halfY = snaps.half;
@@ -56,10 +61,16 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
 
   useEffect(() => {
     if (area === 0) return;
+    // The first placement is instant: nothing moves on its own.
+    if (!placed.current) {
+      placed.current = true;
+      y.set(snaps[height]);
+      return;
+    }
     y.set(withTiming(snaps[height], { duration: reduceMotion ? 0 : SNAP_MS }));
-    // snaps is derived from area and topOffset, which are listed.
+    // snaps is derived from area, topOffset, headerHeight and insets, which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height, area, topOffset, reduceMotion, y]);
+  }, [height, area, topOffset, headerHeight, insets.bottom, reduceMotion, y]);
 
   const pan = usePanGesture({
     activeOffsetY: [-8, 8],
@@ -90,6 +101,10 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
   });
 
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  // The part of the sheet below the screen edge, kept clear so the last stays can be reached.
+  const bodyStyle = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(0, y.get() - topOffset) + insets.bottom,
+  }));
 
   const step = (by: number) => {
     const next = ORDER[ORDER.indexOf(height) + by];
@@ -111,7 +126,12 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
               accessibilityRole="adjustable"
               accessibilityLabel={`Results. ${title}`}
               accessibilityValue={{ text: spoken[height] }}
-              accessibilityHint="Swipe up or down to show more or less"
+              accessibilityHint={
+                Platform.OS === 'ios' ? 'Swipe up or down to show more or less' : undefined
+              }
+              onLayout={(e: LayoutChangeEvent) =>
+                setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))
+              }
               accessibilityActions={[
                 { name: 'increment' },
                 { name: 'decrement' },
@@ -131,13 +151,13 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
               </Text>
             </View>
           </GestureDetector>
-          <View
-            style={styles.body}
+          <Animated.View
+            style={[styles.body, bodyStyle]}
             accessibilityElementsHidden={height === 'peek'}
             importantForAccessibility={height === 'peek' ? 'no-hide-descendants' : 'auto'}
           >
             {children}
-          </View>
+          </Animated.View>
         </Animated.View>
       ) : null}
     </View>

@@ -64,7 +64,7 @@ export function Button({
         ) : icon ? (
           <Icon name={icon} size={20} color={colorsFor.text} />
         ) : null}
-        <Text variant="heading" color={colorsFor.text} align="center">
+        <Text variant="heading" color={colorsFor.text} align="center" style={styles.label}>
           {label}
         </Text>
       </View>
@@ -90,6 +90,7 @@ const styles = StyleSheet.create({
     gap: space.s,
     flexShrink: 1,
   },
+  label: { flexShrink: 1 },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.8 },
 });

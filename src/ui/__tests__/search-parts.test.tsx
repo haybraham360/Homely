@@ -22,22 +22,35 @@ const pieces: SentencePiece[] = [
 describe('SentenceBar', () => {
   it('makes each part one button with its full meaning', async () => {
     const onPressPart = jest.fn();
-    await render(<SentenceBar pieces={pieces} onPressPart={onPressPart} />);
+    await render(<SentenceBar pieces={pieces} onPressPart={onPressPart} onOpenAll={() => {}} />);
     const price = screen.getByRole('button', { name: 'Price, ₦150,000 a night' });
-    expect(price.props.accessibilityHint).toBe('Double tap to change.');
     await fireEvent.press(price);
     expect(onPressPart).toHaveBeenCalledWith('price');
     expect(screen.getByRole('button', { name: 'Place, Lekki Phase 1' })).toBeOnTheScreen();
   });
 
-  it('gives screen readers one button per part, not one per word', async () => {
-    await render(<SentenceBar pieces={pieces} onPressPart={() => {}} />);
-    expect(screen.getAllByRole('button')).toHaveLength(4);
+  it('gives screen readers one button per part, not one per word, plus Change search', async () => {
+    await render(<SentenceBar pieces={pieces} onPressPart={() => {}} onOpenAll={() => {}} />);
+    expect(screen.getAllByRole('button')).toHaveLength(5);
+  });
+
+  it('offers a Type a change button when the space around the parts can be tapped', async () => {
+    const onPressBackground = jest.fn();
+    await render(
+      <SentenceBar
+        pieces={pieces}
+        onPressPart={() => {}}
+        onOpenAll={() => {}}
+        onPressBackground={onPressBackground}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Type a change' }));
+    expect(onPressBackground).toHaveBeenCalled();
   });
 
   it('any word of a multi-word part changes that part', async () => {
     const onPressPart = jest.fn();
-    await render(<SentenceBar pieces={pieces} onPressPart={onPressPart} />);
+    await render(<SentenceBar pieces={pieces} onPressPart={onPressPart} onOpenAll={() => {}} />);
     await fireEvent.press(screen.getByText('night', { includeHiddenElements: true }));
     expect(onPressPart).toHaveBeenCalledWith('price');
   });

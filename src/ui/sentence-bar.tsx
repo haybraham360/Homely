@@ -1,15 +1,16 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 
 import { colors, markerDurationMs, radius, space, textStyles } from '@/theme';
 
-import { Icon } from './icon';
+import { Icon, type IconName } from './icon';
 import { Text } from './text';
 
 export type SentencePiece =
@@ -24,10 +25,10 @@ type Props = {
   onPressBackground?: () => void;
   /** Opens the parts not in use yet. */
   onAdd?: () => void;
-  /** Lists every part, for anyone who finds the words hard to hit. */
-  onOpenAll?: () => void;
-  /** The part that just changed redraws its marker once. */
-  changedKey?: string;
+  /** Lists every part. Required: some parts are small to hit, and this is the way round that. */
+  onOpenAll: () => void;
+  /** The part that just changed redraws its marker once. Raise `id` on every change. */
+  changed?: { key: string; id: number };
   /** Smaller text, used over the map. */
   compact?: boolean;
   /** Shrinks to one line while the list scrolls. */
@@ -41,7 +42,14 @@ type Word = {
   spaceAfter: boolean;
   /** Space after the word, drawn inside the marker because the part continues. */
   markedSpace: boolean;
-  part?: { key: string; label: string; fullText: string; first: boolean };
+  part?: {
+    key: string;
+    label: string;
+    fullText: string;
+    first: boolean;
+    index: number;
+    count: number;
+  };
 };
 
 // Regular spaces split words. A no-break space (\u00A0) keeps words together.
@@ -68,11 +76,16 @@ function toWords(pieces: SentencePiece[]): Word[] {
                 label: piece.label,
                 fullText: piece.text.trim(),
                 first: !words.some((w) => w.part?.key === piece.key),
+                index: words.filter((w) => w.part?.key === piece.key).length,
+                count: 0,
               }
             : undefined,
       });
     });
   });
+  for (const word of words) {
+    if (word.part) word.part.count = words.filter((w) => w.part?.key === word.part?.key).length;
+  }
   // Inside a part, the space between two words is marked too, so the band looks continuous.
   words.forEach((word, i) => {
     const next = words[i + 1];
@@ -84,18 +97,46 @@ function toWords(pieces: SentencePiece[]): Word[] {
   return words;
 }
 
-function Marker({ animate }: { animate: boolean }) {
+/** Each word of a part draws its share of the 250 ms in turn, so the band runs left to right. */
+function Marker({ changeId, index, count }: { changeId?: number; index: number; count: number }) {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(1);
 
   useEffect(() => {
-    if (!animate || reduceMotion) return;
+    if (changeId === undefined || reduceMotion) return;
+    const share = markerDurationMs / Math.max(1, count);
     progress.set(0);
-    progress.set(withTiming(1, { duration: markerDurationMs }));
-  }, [animate, reduceMotion, progress]);
+    progress.set(withDelay(share * index, withTiming(1, { duration: share })));
+  }, [changeId, index, count, reduceMotion, progress]);
 
   const style = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
   return <Animated.View pointerEvents="none" style={[styles.marker, style]} />;
+}
+
+function Action({
+  icon,
+  label,
+  spoken,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  spoken?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={spoken ?? label}
+      onPress={onPress}
+      style={styles.action}
+    >
+      <Icon name={icon} size={18} color="mid" />
+      <Text variant="smallStrong" color="mid">
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 /** The search as a sentence. Every yellow part can be tapped to change it. */
@@ -105,14 +146,15 @@ export function SentenceBar({
   onPressBackground,
   onAdd,
   onOpenAll,
-  changedKey,
+  changed,
   compact = false,
   oneLine = false,
 }: Props) {
   const words = toWords(pieces);
   const textStyle = compact ? textStyles.sentenceSmall : textStyles.sentence;
   const variant = compact ? 'sentenceSmall' : 'sentence';
-  const slop = Math.max(0, Math.ceil((48 - textStyle.lineHeight) / 2));
+  const { fontScale } = useWindowDimensions();
+  const slop = Math.max(0, Math.ceil((48 - textStyle.lineHeight * fontScale) / 2));
 
   return (
     <Pressable
@@ -122,13 +164,22 @@ export function SentenceBar({
       style={[styles.bar, compact && styles.compactBar]}
     >
       <View
-        style={[styles.words, oneLine && { maxHeight: textStyle.lineHeight, overflow: 'hidden' }]}
+        style={[
+          styles.words,
+          oneLine && { maxHeight: Math.ceil(textStyle.lineHeight * fontScale), overflow: 'hidden' },
+        ]}
       >
         {words.map((word) => {
           const label = word.text + (word.markedSpace ? ' ' : '');
           const content = (
             <View style={styles.word}>
-              {word.part ? <Marker animate={word.part.key === changedKey} /> : null}
+              {word.part ? (
+                <Marker
+                  changeId={word.part.key === changed?.key ? changed.id : undefined}
+                  index={word.part.index}
+                  count={word.part.count}
+                />
+              ) : null}
               <Text variant={variant}>{label}</Text>
             </View>
           );
@@ -157,7 +208,8 @@ export function SentenceBar({
                 accessible={first}
                 accessibilityRole="button"
                 accessibilityLabel={`${partLabel}, ${fullText.replace(/\u00A0/g, ' ')}`}
-                accessibilityHint="Double tap to change."
+                // TalkBack adds its own "double-tap to activate", so the hint is for iOS.
+                accessibilityHint={Platform.OS === 'ios' ? 'Double tap to change.' : undefined}
                 accessibilityElementsHidden={!first}
                 importantForAccessibility={first ? 'yes' : 'no-hide-descendants'}
               >
@@ -169,36 +221,15 @@ export function SentenceBar({
         })}
       </View>
 
-      {onAdd || onOpenAll ? (
-        <View style={styles.actions}>
-          {onAdd ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add to your search"
-              onPress={onAdd}
-              style={styles.action}
-            >
-              <Icon name="plus" size={18} color="mid" />
-              <Text variant="smallStrong" color="mid">
-                Add
-              </Text>
-            </Pressable>
-          ) : null}
-          {onOpenAll ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change search"
-              onPress={onOpenAll}
-              style={styles.action}
-            >
-              <Icon name="sliders" size={18} color="mid" />
-              <Text variant="smallStrong" color="mid">
-                Change search
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
+      <View style={styles.actions}>
+        {onAdd ? (
+          <Action icon="plus" label="Add" spoken="Add to your search" onPress={onAdd} />
+        ) : null}
+        {onPressBackground ? (
+          <Action icon="edit-3" label="Type a change" onPress={onPressBackground} />
+        ) : null}
+        <Action icon="sliders" label="Change search" onPress={onOpenAll} />
+      </View>
     </Pressable>
   );
 }
