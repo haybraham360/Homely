@@ -8,7 +8,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 |---|---|---|---|
 | 0 Foundation | Done | 22 Dec 2026 | Opens in Expo Go on the owner's phone. `npm run check` passes from a fresh clone in GitHub Actions. Security review: nothing serious, fixes applied |
 | 1 Database and sample data | Done | 22 Dec 2026 | 3 migrations, local seed, 263 database tests incl. two real same-moment races. db-reviewer and security-reviewer findings fixed |
-| 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 106 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
+| 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 109 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
 | 3 Search brain | Not started | | |
 | 4 Search screens | Not started | | |
 | 5 Stay page and map | Not started | | |
