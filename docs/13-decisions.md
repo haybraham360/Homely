@@ -42,5 +42,7 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **22 December 2026: safer local Supabase settings** (Phase 0 security review). New tables are not exposed to the API until a migration grants access (`auto_expose_new_tables: false`), so a forgotten grant fails closed. Email codes last 10 minutes and can be resent once a minute, email sign-ups must be confirmed, passwords need 8 characters, and S3 access to storage is off. Before linking a hosted project, also set `site_url` and the redirect URLs to the real `homely://` values.
+- **22 December 2026: the app accepts a plain `http` Supabase address only for local and home-network hosts.** A hosted database must use https.
 - **22 December 2026: the app is called Homely.** Decided by the owner. Replaces the working name "Duro", so the link scheme is `homely://` and payment references start `homely_`. The name still has to be cleared for business, domain and store use before launch (docs/12).
 - **22 December 2026: built inside the existing `homely` Expo SDK 58 project** instead of a fresh scaffold in a temporary folder. Same SDK, so the outcome is the same. The starter demo screens are removed in Phase 0.

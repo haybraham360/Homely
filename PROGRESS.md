@@ -2,11 +2,11 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 0, in progress
+**Current phase:** 1, not started
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
-| 0 Foundation | In progress | 22 Dec 2026 | `npm run check` passes from a fresh clone in GitHub Actions. Waiting for the phone test |
+| 0 Foundation | Done | 22 Dec 2026 | Opens in Expo Go on the owner's phone. `npm run check` passes from a fresh clone in GitHub Actions. Security review: nothing serious, fixes applied |
 | 1 Database and sample data | Not started | | |
 | 2 Design system and app shell | Not started | | |
 | 3 Search brain | Not started | | |
@@ -23,10 +23,11 @@ Claude Code updates this at the end of every working session. Keep it short.
 ## Waiting on the owner
 
 - Install and open Docker Desktop (needs about 5 GB free disk), so the database tests also run on this Mac. They already pass in GitHub Actions.
-- Open the app in Expo Go on your phone and confirm it shows "Homely".
+- Phase 1: create a free Supabase account (no hosted project needed yet).
 
 ## Known problems
 
 - On this Mac, `npm run check` stops at `test:db` until Docker is running.
 - The first screen uses plain React Native text and fixed sizes. Phase 2 replaces it with the design system.
 - App icon and splash image are still the Expo starter pictures.
+- `npm audit` lists denial-of-service issues in build tools that Expo depends on. Not used at runtime. Recheck in Phase 11. Do not run `npm audit fix --force`, which would move Expo off SDK 58.

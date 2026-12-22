@@ -36,7 +36,6 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
 
 # generated native folders
 /ios
@@ -54,3 +53,7 @@ GoogleService-Info.plist
 CLAUDE.local.md
 .claude/settings.local.json
 coverage/
+credentials.json
+*.keystore
+signing_keys.json
+*service-account*.json

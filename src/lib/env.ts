@@ -2,8 +2,19 @@
 // and anyone can read them. Secrets live in Edge Functions (docs/10).
 import { z } from 'zod';
 
+// Plain http is only for the local database: this computer, the Android emulator, or a home network.
+const LOCAL_HOST =
+  /^(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+
+// Zod still runs this check when the value is not a URL, so it must not throw on bad input.
+const supabaseUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === 'https:' || LOCAL_HOST.test(url.hostname);
+});
+
 const schema = z.object({
-  EXPO_PUBLIC_SUPABASE_URL: z.url({ protocol: /^https?$/ }),
+  EXPO_PUBLIC_SUPABASE_URL: supabaseUrl,
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().trim().min(1),
 });
 
