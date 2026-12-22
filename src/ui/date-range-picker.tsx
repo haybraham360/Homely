@@ -1,0 +1,169 @@
+import { memo, useMemo } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+
+import { WEEKDAYS_SHORT, formatDayLong, formatMonth, monthGrid, type IsoDate } from '@/lib/dates';
+import { colors, radius, space } from '@/theme';
+
+import { dayState, pickDate, type DateRange, type PickContext } from './date-range';
+import { Text } from './text';
+
+type Props = {
+  value: DateRange;
+  onChange: (range: DateRange) => void;
+  /** Today in Lagos, from todayInLagos(). */
+  today: IsoDate;
+  /** Nights that can't be booked. */
+  unavailable?: ReadonlySet<IsoDate>;
+  maxNights?: number;
+  /** How many months to show from today's month. */
+  months?: number;
+};
+
+const NO_NIGHTS: ReadonlySet<IsoDate> = new Set();
+
+type Month = { year: number; month: number };
+
+function monthsFrom(today: IsoDate, count: number): Month[] {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  return Array.from({ length: count }, (_, i) => {
+    const m = month - 1 + i;
+    return { year: year + Math.floor(m / 12), month: (m % 12) + 1 };
+  });
+}
+
+const Day = memo(function Day({
+  date,
+  range,
+  ctx,
+  onPick,
+}: {
+  date: IsoDate;
+  range: DateRange;
+  ctx: PickContext;
+  onPick: (date: IsoDate) => void;
+}) {
+  const state = dayState(date, range, ctx);
+  const chosen = state.start || state.end;
+  const words = [
+    formatDayLong(date),
+    state.start ? 'check-in' : null,
+    state.end ? 'check-out' : null,
+    state.inRange ? 'in your stay' : null,
+    state.today ? 'today' : null,
+    state.unavailable && !state.end ? 'taken' : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={words}
+      accessibilityState={{ disabled: state.disabled, selected: chosen }}
+      disabled={state.disabled}
+      onPress={() => onPick(date)}
+      style={[
+        styles.cell,
+        (state.inRange || (state.start && range.checkOut) || state.end) && styles.band,
+        state.start && range.checkOut && styles.bandStart,
+        state.end && styles.bandEnd,
+      ]}
+    >
+      <View style={[styles.circle, chosen && styles.chosen]}>
+        <Text
+          variant={state.today ? 'smallStrong' : 'small'}
+          tabular
+          color={chosen ? 'white' : state.disabled ? 'line' : 'ink'}
+          maxFontSizeMultiplier={1.4}
+          style={
+            state.disabled && state.unavailable ? styles.struck : state.today ? styles.today : null
+          }
+        >
+          {Number(date.slice(8))}
+        </Text>
+      </View>
+    </Pressable>
+  );
+});
+
+/** Pick check-in, then check-out. Past days and taken nights can't be chosen. */
+export function DateRangePicker({
+  value,
+  onChange,
+  today,
+  unavailable = NO_NIGHTS,
+  maxNights = 90,
+  months = 12,
+}: Props) {
+  const ctx = useMemo<PickContext>(
+    () => ({ today, unavailable, maxNights }),
+    [today, unavailable, maxNights],
+  );
+  const list = useMemo(() => monthsFrom(today, months), [today, months]);
+  const onPick = (date: IsoDate) => {
+    const next = pickDate(value, date, ctx);
+    if (next !== value) onChange(next);
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <View
+        style={styles.week}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {WEEKDAYS_SHORT.map((d) => (
+          <Text key={d} variant="small" color="soft" align="center" style={styles.weekday}>
+            {d}
+          </Text>
+        ))}
+      </View>
+      <FlatList
+        data={list}
+        keyExtractor={(m) => `${m.year}-${m.month}`}
+        initialNumToRender={2}
+        windowSize={3}
+        renderItem={({ item }) => (
+          <View style={styles.month}>
+            <Text variant="heading" accessibilityRole="header">
+              {formatMonth(item.year, item.month)}
+            </Text>
+            {monthGrid(item.year, item.month).map((week, w) => (
+              <View key={w} style={styles.week}>
+                {week.map((date, d) =>
+                  date ? (
+                    <Day key={date} date={date} range={value} ctx={ctx} onPick={onPick} />
+                  ) : (
+                    <View key={`blank-${d}`} style={styles.cell} />
+                  ),
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, gap: space.s },
+  week: { flexDirection: 'row' },
+  weekday: { flex: 1 },
+  month: { gap: space.s, paddingVertical: space.m },
+  cell: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  band: { backgroundColor: colors.pale },
+  bandStart: { borderTopLeftRadius: radius.round, borderBottomLeftRadius: radius.round },
+  bandEnd: { borderTopRightRadius: radius.round, borderBottomRightRadius: radius.round },
+  circle: {
+    minWidth: 40,
+    minHeight: 40,
+    borderRadius: radius.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chosen: { backgroundColor: colors.indigo },
+  struck: { textDecorationLine: 'line-through' },
+  today: { textDecorationLine: 'underline' },
+});

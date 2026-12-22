@@ -46,7 +46,7 @@ describe('EmptyState', () => {
       />,
     );
     expect(screen.getByRole('header', { name: "You're offline." })).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onPress).toHaveBeenCalled();
   });
 });
@@ -56,7 +56,7 @@ describe('Stepper', () => {
     const onChange = jest.fn();
     await render(<Stepper label="Guests" value={1} min={1} max={2} onChange={onChange} />);
     expect(screen.getByRole('button', { name: 'Fewer guests' })).toBeDisabled();
-    fireEvent.press(screen.getByRole('button', { name: 'More guests' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'More guests' }));
     expect(onChange).toHaveBeenLastCalledWith(2);
   });
 
@@ -73,7 +73,9 @@ describe('Stepper', () => {
     );
     const adjustable = screen.getByRole('adjustable', { name: 'Guests' });
     expect(adjustable.props.accessibilityValue).toMatchObject({ text: '2 guests' });
-    fireEvent(adjustable, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    await fireEvent(adjustable, 'accessibilityAction', {
+      nativeEvent: { actionName: 'decrement' },
+    });
     expect(onChange).toHaveBeenLastCalledWith(1);
   });
 });
@@ -97,7 +99,7 @@ describe('Segmented', () => {
         checked: true,
       },
     );
-    fireEvent.press(screen.getByRole('radio', { name: 'Whole stay' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Whole stay' }));
     expect(onChange).toHaveBeenCalledWith('stay');
   });
 });
@@ -158,7 +160,7 @@ describe('MessageBubble', () => {
     );
     expect(screen.getByText('Is there parking?')).toBeOnTheScreen();
     expect(screen.getByLabelText('You said: Is there parking?. Not sent')).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
   });
 });
@@ -183,7 +185,7 @@ describe('RequestBox', () => {
         onSubmit={onSubmit}
       />,
     );
-    fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });
@@ -192,7 +194,7 @@ describe('SearchBar', () => {
   it('is a search control with the prompt as its name', async () => {
     const onPress = jest.fn();
     await render(<SearchBar onPress={onPress} example="Quiet 2-bed in Lekki, constant light" />);
-    fireEvent.press(screen.getByRole('search', { name: 'Where do you want to stay?' }));
+    await fireEvent.press(screen.getByRole('search', { name: 'Where do you want to stay?' }));
     expect(onPress).toHaveBeenCalled();
   });
 });
@@ -216,7 +218,7 @@ describe('BookingBar', () => {
       </SafeAreaProvider>,
     );
     expect(screen.getByLabelText('₦313,500, 2 nights, all fees included')).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: 'Book 25–27 Dec' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Book 25–27 Dec' }));
     expect(onAction).toHaveBeenCalled();
   });
 });

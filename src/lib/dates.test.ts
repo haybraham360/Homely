@@ -3,6 +3,7 @@ import {
   compareDates,
   formatDate,
   formatDateRange,
+  formatDayLong,
   formatMonth,
   isIsoDate,
   monthGrid,
@@ -98,6 +99,13 @@ describe('formatDateRange', () => {
 
   it('adds both years when the stay crosses into a new year', () => {
     expect(formatDateRange('2026-12-30', '2027-01-02', TODAY)).toBe('30 Dec 2026 – 2 Jan 2027');
+  });
+});
+
+describe('formatDayLong', () => {
+  it('gives the weekday and full date', () => {
+    expect(formatDayLong('2026-12-25')).toBe('Friday 25 December 2026');
+    expect(formatDayLong('2027-01-04')).toBe('Monday 4 January 2027');
   });
 });
 

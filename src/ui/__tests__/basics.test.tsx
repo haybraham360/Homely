@@ -39,7 +39,7 @@ describe('Button', () => {
   it('is a button named by its label, and calls onPress', async () => {
     const onPress = jest.fn();
     await render(<Button label="Show 3 stays" onPress={onPress} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Show 3 stays' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Show 3 stays' }));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -48,7 +48,7 @@ describe('Button', () => {
     await render(<Button label="Search" onPress={onPress} disabled />);
     const button = screen.getByRole('button', { name: 'Search' });
     expect(button).toBeDisabled();
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
   });
 
@@ -57,7 +57,7 @@ describe('Button', () => {
     await render(<Button label="Pay ₦313,500 with Paystack" onPress={onPress} loading />);
     const button = screen.getByRole('button', { name: 'Pay ₦313,500 with Paystack' });
     expect(button).toBeBusy();
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
   });
 });
@@ -70,7 +70,7 @@ describe('IconButton', () => {
     );
     const heart = screen.getByRole('togglebutton', { name: 'Save this stay' });
     expect(heart.props.accessibilityState).toMatchObject({ checked: false });
-    fireEvent.press(heart);
+    await fireEvent.press(heart);
     expect(onPress).toHaveBeenCalled();
   });
 

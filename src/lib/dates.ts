@@ -38,6 +38,15 @@ const MONTHS_LONG = [
 ];
 
 export const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const WEEKDAYS_LONG = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 type Parts = { y: number; m: number; d: number };
 
@@ -117,6 +126,13 @@ export function formatDateRange(checkIn: IsoDate, checkOut: IsoDate, today: IsoD
     return `${a.d}–${b.d} ${MONTHS_SHORT[a.m - 1]}${year}`;
   }
   return `${a.d} ${MONTHS_SHORT[a.m - 1]} – ${b.d} ${MONTHS_SHORT[b.m - 1]}${year}`;
+}
+
+/** 'Friday 25 December 2026', for screen readers. */
+export function formatDayLong(value: IsoDate): string {
+  const { y, m, d } = parse(value);
+  const weekday = WEEKDAYS_LONG[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${weekday} ${d} ${MONTHS_LONG[m - 1]} ${y}`;
 }
 
 /** 'December 2026'. Month is 1 to 12. */
