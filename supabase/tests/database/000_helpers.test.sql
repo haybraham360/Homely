@@ -1,5 +1,5 @@
--- Shared helpers for the database tests. Runs first (files run in name order) and is kept,
--- so later files can use it. Lives only in local and CI databases, never in a migration.
+-- Shared helpers for the database tests. Runs first (files run in name order) and is kept
+-- until 999_cleanup.test.sql drops it, so later files can use it. Never in a migration.
 begin;
 select plan(1);
 
@@ -85,7 +85,11 @@ begin
   return b.id;
 end $$;
 
-grant execute on all functions in schema tests to anon, authenticated;
+-- Signed-in and signed-out test roles may only switch identity and read the date.
+-- The helpers that create people, roles, stays and bookings run as postgres only.
+revoke execute on all functions in schema tests from public, anon, authenticated;
+grant execute on function tests.as_user(uuid), tests.as_anon(), tests.as_admin(), tests.today()
+  to anon, authenticated;
 
 select pass('test helpers are ready');
 select * from finish();
