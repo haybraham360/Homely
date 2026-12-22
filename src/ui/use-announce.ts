@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 
 /**
- * Reads `message` aloud when it appears or changes. Android does this itself
- * through accessibilityLiveRegion, so this speaks on iOS only.
+ * Reads `message` aloud when it appears or changes, on iOS and Android.
+ * Used instead of live regions, which Android often skips for new views.
  */
 export function useAnnounce(message: string | undefined) {
   useEffect(() => {
-    if (message && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
+    if (message) AccessibilityInfo.announceForAccessibility(message);
   }, [message]);
 }

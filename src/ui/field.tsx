@@ -44,7 +44,7 @@ export function Field({ label, hint, error, onFocus, onBlur, ...input }: Props) 
         style={[styles.input, focused && styles.focused, error ? styles.invalid : null]}
       />
       {error ? (
-        <View style={styles.error} accessibilityLiveRegion="polite">
+        <View style={styles.error}>
           <Icon name="alert-circle" size={16} color="error" />
           <Text variant="small" color="error" style={styles.errorText}>
             {error}

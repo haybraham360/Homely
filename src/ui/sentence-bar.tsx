@@ -100,7 +100,8 @@ function toWords(pieces: SentencePiece[]): Word[] {
 /** Each word of a part draws its share of the 250 ms in turn, so the band runs left to right. */
 function Marker({ changeId, index, count }: { changeId?: number; index: number; count: number }) {
   const reduceMotion = useReducedMotion();
-  const progress = useSharedValue(1);
+  // A part that arrives already changed starts empty, so it never flashes full.
+  const progress = useSharedValue(changeId !== undefined && !reduceMotion ? 0 : 1);
 
   useEffect(() => {
     if (changeId === undefined || reduceMotion) return;
@@ -212,6 +213,15 @@ export function SentenceBar({
                 accessibilityHint={Platform.OS === 'ios' ? 'Double tap to change.' : undefined}
                 accessibilityElementsHidden={!first}
                 importantForAccessibility={first ? 'yes' : 'no-hide-descendants'}
+                accessibilityActions={
+                  oneLine
+                    ? [{ name: 'activate' }, { name: 'changeSearch', label: 'Change search' }]
+                    : undefined
+                }
+                onAccessibilityAction={(e) => {
+                  if (e.nativeEvent.actionName === 'changeSearch') onOpenAll();
+                  else onPressPart(key);
+                }}
               >
                 {content}
               </Pressable>
@@ -221,15 +231,19 @@ export function SentenceBar({
         })}
       </View>
 
-      <View style={styles.actions}>
-        {onAdd ? (
-          <Action icon="plus" label="Add" spoken="Add to your search" onPress={onAdd} />
-        ) : null}
-        {onPressBackground ? (
-          <Action icon="edit-3" label="Type a change" onPress={onPressBackground} />
-        ) : null}
-        <Action icon="sliders" label="Change search" onPress={onOpenAll} />
-      </View>
+      {/* Shrunk to one line, the bar shows words only; screen readers reach
+          "Change search" as an action on each part. Over the map, only that one shows. */}
+      {oneLine ? null : (
+        <View style={styles.actions}>
+          {onAdd && !compact ? (
+            <Action icon="plus" label="Add" spoken="Add to your search" onPress={onAdd} />
+          ) : null}
+          {onPressBackground && !compact ? (
+            <Action icon="edit-3" label="Type a change" onPress={onPressBackground} />
+          ) : null}
+          <Action icon="sliders" label="Change search" onPress={onOpenAll} />
+        </View>
+      )}
     </Pressable>
   );
 }

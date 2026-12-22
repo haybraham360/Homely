@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -27,7 +27,6 @@ type Props = {
 };
 
 const ORDER: SheetHeight[] = ['peek', 'half', 'full'];
-const HEADER_FALLBACK = 72;
 const SNAP_MS = 250;
 
 const spoken: Record<SheetHeight, string> = {
@@ -43,8 +42,11 @@ const spoken: Record<SheetHeight, string> = {
 export function ResultsSheet({ title, children, height, onHeightChange, topOffset = 0 }: Props) {
   const [area, setArea] = useState(0);
   // The count line grows with the text size, so the lowest height is measured, not fixed.
-  const [headerHeight, setHeaderHeight] = useState(HEADER_FALLBACK);
-  const placed = useRef(false);
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
+  // The height last placed. Only a new height animates; size changes jump.
+  const placedAt = useRef<SheetHeight | null>(null);
+  // Hidden until first placed, so it never shows at the wrong height for a frame.
+  const visible = useSharedValue(0);
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const y = useSharedValue(0);
@@ -53,24 +55,27 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
   const snaps = {
     full: topOffset,
     half: Math.round(area * 0.5),
-    peek: Math.max(topOffset, area - headerHeight - insets.bottom),
+    peek: Math.max(topOffset, area - (headerHeight ?? 0) - insets.bottom),
   };
   const peekY = snaps.peek;
   const halfY = snaps.half;
   const fullY = snaps.full;
 
-  useEffect(() => {
-    if (area === 0) return;
-    // The first placement is instant: nothing moves on its own.
-    if (!placed.current) {
-      placed.current = true;
-      y.set(snaps[height]);
-      return;
+  useLayoutEffect(() => {
+    if (area === 0 || headerHeight === null) return;
+    const target = snaps[height];
+    // Nothing moves on its own: the first placement, and changes of screen or
+    // text size, jump. Only a new height chosen by the person slides.
+    if (placedAt.current === null || placedAt.current === height || reduceMotion) {
+      y.set(target);
+    } else {
+      y.set(withTiming(target, { duration: SNAP_MS }));
     }
-    y.set(withTiming(snaps[height], { duration: reduceMotion ? 0 : SNAP_MS }));
+    placedAt.current = height;
+    visible.set(1);
     // snaps is derived from area, topOffset, headerHeight and insets, which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height, area, topOffset, headerHeight, insets.bottom, reduceMotion, y]);
+  }, [height, area, topOffset, headerHeight, insets.bottom, reduceMotion, y, visible]);
 
   const pan = usePanGesture({
     activeOffsetY: [-8, 8],
@@ -100,11 +105,13 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
     },
   });
 
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
-  // The part of the sheet below the screen edge, kept clear so the last stays can be reached.
-  const bodyStyle = useAnimatedStyle(() => ({
-    paddingBottom: Math.max(0, y.get() - topOffset) + insets.bottom,
+  const sheetStyle = useAnimatedStyle(() => ({
+    opacity: visible.get(),
+    transform: [{ translateY: y.get() }],
   }));
+  // The part of the sheet below the screen edge at its resting height, kept clear so
+  // the last stays can be reached. Set once per height, not on every frame of a drag.
+  const hiddenBelow = Math.max(0, snaps[height] - topOffset) + insets.bottom;
 
   const step = (by: number) => {
     const next = ORDER[ORDER.indexOf(height) + by];
@@ -151,13 +158,13 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
               </Text>
             </View>
           </GestureDetector>
-          <Animated.View
-            style={[styles.body, bodyStyle]}
+          <View
+            style={[styles.body, { paddingBottom: hiddenBelow }]}
             accessibilityElementsHidden={height === 'peek'}
             importantForAccessibility={height === 'peek' ? 'no-hide-descendants' : 'auto'}
           >
             {children}
-          </Animated.View>
+          </View>
         </Animated.View>
       ) : null}
     </View>

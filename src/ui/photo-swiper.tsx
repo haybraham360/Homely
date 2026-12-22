@@ -75,12 +75,18 @@ export function PhotoSwiper({
     <View style={[styles.frame, { aspectRatio }]} onLayout={onLayout}>
       <View
         accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={`Photos of ${title}`}
-        accessibilityValue={{
-          text: count > 0 ? `Photo ${current + 1} of ${count}` : 'No photos yet',
-        }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]}
+        accessibilityRole={swipe ? 'adjustable' : 'image'}
+        accessibilityLabel={swipe ? `Photos of ${title}` : `Photo of ${title}`}
+        accessibilityValue={
+          swipe
+            ? { text: count > 0 ? `Photo ${current + 1} of ${count}` : 'No photos yet' }
+            : undefined
+        }
+        accessibilityActions={
+          swipe
+            ? [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]
+            : [{ name: 'activate' }]
+        }
         onAccessibilityAction={(e) => {
           const action = e.nativeEvent.actionName;
           if (action === 'increment') goTo(current + 1);

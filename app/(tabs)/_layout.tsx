@@ -11,15 +11,17 @@ function tabIcon(name: IconName) {
 }
 
 // The chosen tab is shown by weight and colour, not colour alone. Labels grow with
-// the text size up to 1.5 times, so "Messages" still fits a small phone's tab.
+// the text size up to 1.3 times and shrink to fit, so "Messages" fits a small phone's tab.
 function tabLabel(title: string) {
   // eslint-disable-next-line react/display-name
   return ({ focused }: { focused: boolean }) => (
     <Text
       variant="tabLabel"
       color={focused ? 'indigo' : 'soft'}
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={1.3}
       numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.8}
       style={focused ? { fontFamily: fonts.bold } : null}
     >
       {title}

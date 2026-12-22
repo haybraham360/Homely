@@ -228,3 +228,10 @@ describe('Avatar with a decomposed name', () => {
     expect(screen.getByText('Ṣ')).toBeOnTheScreen();
   });
 });
+
+describe('Avatar with a tone-marked first letter', () => {
+  it('keeps both marks on Ẹ̀', async () => {
+    await render(<Avatar name="ẹ̀gbá" />);
+    expect(screen.getByText('Ẹ̀')).toBeOnTheScreen();
+  });
+});

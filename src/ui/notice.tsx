@@ -30,12 +30,7 @@ export function Notice({ tone = 'info', title, messages, action }: Props) {
   useAnnounce(tone === 'error' ? [title, ...lines].filter(Boolean).join('. ') : undefined);
   return (
     <View style={[styles.box, { backgroundColor: look.background, borderColor: look.border }]}>
-      <View
-        style={styles.row}
-        accessible
-        accessibilityRole={tone === 'error' ? 'alert' : 'text'}
-        accessibilityLiveRegion={tone === 'error' ? 'assertive' : 'polite'}
-      >
+      <View style={styles.row} accessible accessibilityRole={tone === 'error' ? 'alert' : 'text'}>
         <Icon name={look.icon} size={20} color={tone === 'error' ? 'error' : 'indigo'} />
         <View style={styles.body}>
           {title ? (

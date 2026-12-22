@@ -1,5 +1,5 @@
 import { BottomSheet, RNHostView, type SnapPoint } from '@expo/ui';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -46,7 +46,11 @@ export function EditorSheet({
   const { height } = useWindowDimensions();
   // Fitted sheets scroll their middle, so the buttons stay reachable at large text
   // and with the keyboard up. Full-height sheets hold a list that scrolls itself.
-  const maxMiddle = Math.max(160, height * 0.9 - insets.top - 260);
+  // The title and buttons are measured, since both grow with the text size.
+  const [headerHeight, setHeaderHeight] = useState(64);
+  const [footerHeight, setFooterHeight] = useState(140);
+  const chrome = headerHeight + footerHeight + space.l * 3 + insets.bottom + space.l;
+  const maxMiddle = Math.max(120, height * 0.9 - insets.top - chrome);
   return (
     <BottomSheet
       isPresented={visible}
@@ -64,7 +68,10 @@ export function EditorSheet({
           ]}
           accessibilityViewIsModal
         >
-          <View style={styles.header}>
+          <View
+            style={styles.header}
+            onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
+          >
             <Text variant="title" accessibilityRole="header" style={styles.title}>
               {title}
             </Text>
@@ -94,7 +101,10 @@ export function EditorSheet({
               {children}
             </ScrollView>
           )}
-          <View style={styles.footer}>
+          <View
+            style={styles.footer}
+            onLayout={(e) => setFooterHeight(Math.ceil(e.nativeEvent.layout.height))}
+          >
             <Button
               label={primaryLabel}
               onPress={onPrimary}

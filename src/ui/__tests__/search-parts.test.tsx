@@ -35,6 +35,31 @@ describe('SentenceBar', () => {
     expect(screen.getAllByRole('button')).toHaveLength(5);
   });
 
+  it('shrinks to words only on one line, with Change search as a screen reader action', async () => {
+    const onOpenAll = jest.fn();
+    await render(
+      <SentenceBar pieces={pieces} onPressPart={() => {}} onOpenAll={onOpenAll} oneLine />,
+    );
+    expect(screen.queryByRole('button', { name: 'Change search' })).toBeNull();
+    const price = screen.getByRole('button', { name: 'Price, ₦150,000 a night' });
+    await fireEvent(price, 'accessibilityAction', { nativeEvent: { actionName: 'changeSearch' } });
+    expect(onOpenAll).toHaveBeenCalled();
+  });
+
+  it('over the map shows only Change search', async () => {
+    await render(
+      <SentenceBar
+        pieces={pieces}
+        onPressPart={() => {}}
+        onOpenAll={() => {}}
+        onAdd={() => {}}
+        compact
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Change search' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Add to your search' })).toBeNull();
+  });
+
   it('offers a Type a change button when the space around the parts can be tapped', async () => {
     const onPressBackground = jest.fn();
     await render(
@@ -232,7 +257,7 @@ describe('StayShelf', () => {
     await render(
       <StayShelf title="Row" stays={[stay]} onPressTitle={() => {}} onPressStay={() => {}} />,
     );
-    const photos = screen.getByRole('adjustable', { name: `Photos of ${stay.title}` });
-    expect(photos.props.accessibilityValue).toEqual({ text: 'Photo 1 of 1' });
+    expect(screen.getByRole('image', { name: `Photo of ${stay.title}` })).toBeOnTheScreen();
+    expect(screen.queryByRole('adjustable')).toBeNull();
   });
 });
