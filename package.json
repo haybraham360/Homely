@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/anybody": "^0.4.2",
-    "@expo-google-fonts/reddit-sans": "^0.4.2",
+    "@expo-google-fonts/anybody": "~0.4.2",
+    "@expo-google-fonts/reddit-sans": "~0.4.2",
     "@expo/ui": "~58.2.0",
-    "@react-native-vector-icons/common": "^14.0.2",
-    "@react-native-vector-icons/feather": "^14.0.2",
+    "@react-native-vector-icons/common": "~14.0.2",
+    "@react-native-vector-icons/feather": "~14.0.2",
     "@supabase/supabase-js": "^2.121.0",
     "expo": "~58.1.4",
     "expo-constants": "~58.0.16",
@@ -66,6 +66,7 @@
     "seed": "node scripts/seed.mts",
     "evals": "node scripts/not-built-yet.mts evals 3",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:db && npm run test:functions",
+    "check:release": "node scripts/check-release-bundle.mts",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts && prettier --write src/lib/database.types.ts"
   },
