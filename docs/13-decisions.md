@@ -42,6 +42,11 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **22 December 2026 (Phase 1): database add-ons live in the `extensions` schema**, not `public`, as Supabase expects. `btree_gist` still powers the no-double-booking rule, and the booking code default calls `extensions.gen_random_bytes`. The first migration is otherwise identical to `docs/reference/schema.sql`.
+- **22 December 2026 (Phase 1): `create_booking()` checks the dates first.** The tests found that check-out before check-in gave a raw Postgres error. Fixed in migration `20261222130000`. `block_dates()` and `is_available()` have the same weakness, noted in PROGRESS.md for Phase 4 and 10, where the app first calls them.
+- **22 December 2026 (Phase 1): the database tests need a seeded local database.** `npm run test:db` expects `npm run db:start` and `npm run seed` first, locally and in GitHub Actions. The test-only `tests` schema of helpers is created by the tests themselves and never by a migration.
+- **22 December 2026 (Phase 1): the "same moment" booking test uses `dblink`** to open two real database connections, only inside the test. Nothing in the app or migrations uses it.
+- **22 December 2026 (Phase 1): `npm run seed` writes only to the local database.** Loading places, tags and holidays into staging and production gets its own guarded path when those projects exist (Phase 5 and 12).
 - **22 December 2026: safer local Supabase settings** (Phase 0 security review). New tables are not exposed to the API until a migration grants access (`auto_expose_new_tables: false`), so a forgotten grant fails closed. Email codes last 10 minutes and can be resent once a minute, email sign-ups must be confirmed, passwords need 8 characters, and S3 access to storage is off. Before linking a hosted project, also set `site_url` and the redirect URLs to the real `homely://` values.
 - **22 December 2026: the app accepts a plain `http` Supabase address only for local and home-network hosts.** A hosted database must use https.
 - **22 December 2026: the app is called Homely.** Decided by the owner. Replaces the working name "Duro", so the link scheme is `homely://` and payment references start `homely_`. The name still has to be cleared for business, domain and store use before launch (docs/12).

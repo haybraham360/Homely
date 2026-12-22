@@ -27,8 +27,11 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Start the local database
-        run: npx supabase db start
+      - name: Start local Supabase (database, sign-in and API)
+        run: npm run db:start
+
+      - name: Load sample data
+        run: npm run seed
 
       - name: Typecheck, lint, unit, database and function tests
         run: npm run check
