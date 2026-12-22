@@ -1,0 +1,61 @@
+import { StyleSheet, View } from 'react-native';
+
+import { colors, radius, space } from '@/theme';
+
+import { Button } from './button';
+import { Icon } from './icon';
+import { Text } from './text';
+
+export type MessageStatus = 'sending' | 'sent' | 'failed';
+
+type Props = {
+  text: string;
+  mine: boolean;
+  /** Already formatted, such as "14:05". */
+  time: string;
+  status?: MessageStatus;
+  onRetry?: () => void;
+};
+
+/** One chat message. A failed message stays on screen with "Try again". */
+export function MessageBubble({ text, mine, time, status = 'sent', onRetry }: Props) {
+  const statusWords = status === 'sending' ? 'Sending' : status === 'failed' ? 'Not sent' : time;
+
+  return (
+    <View style={[styles.wrap, mine ? styles.mineWrap : styles.theirsWrap]}>
+      <View
+        accessible
+        accessibilityLabel={`${mine ? 'You' : 'They'} said: ${text}. ${statusWords}`}
+        style={[styles.bubble, mine ? styles.mine : styles.theirs]}
+      >
+        <Text color={mine ? 'white' : 'ink'} selectable>
+          {text}
+        </Text>
+      </View>
+      <View style={styles.meta}>
+        {status === 'failed' ? <Icon name="alert-circle" size={14} color="error" /> : null}
+        <Text
+          variant="small"
+          color={status === 'failed' ? 'error' : 'soft'}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
+          {statusWords}
+        </Text>
+      </View>
+      {status === 'failed' && onRetry ? (
+        <Button label="Try again" onPress={onRetry} variant="quiet" />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { maxWidth: '82%', gap: space.xs, marginVertical: space.xs },
+  mineWrap: { alignSelf: 'flex-end', alignItems: 'flex-end' },
+  theirsWrap: { alignSelf: 'flex-start', alignItems: 'flex-start' },
+  bubble: { borderRadius: radius.sheet - 4, paddingHorizontal: space.l, paddingVertical: space.m },
+  mine: { backgroundColor: colors.indigo, borderBottomRightRadius: space.xs },
+  theirs: { backgroundColor: colors.mist, borderBottomLeftRadius: space.xs },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+});

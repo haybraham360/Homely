@@ -1,4 +1,4 @@
-// Colour tokens from docs/06-design.md. Phase 2 adds type, spacing and shape tokens.
+// Colour tokens from docs/06-design.md.
 export const colors = {
   ink: '#10183A',
   indigo: '#17255A',
