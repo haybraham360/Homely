@@ -1,5 +1,5 @@
 import type { ComponentRef, Ref } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { colors, minTouch, radius, space, textStyles } from '@/theme';
 
@@ -35,6 +35,7 @@ export function RequestBox({
   ref,
 }: Props) {
   const empty = value.trim().length === 0;
+  const { fontScale } = useWindowDimensions();
   return (
     <View style={styles.box}>
       <TextInput
@@ -45,7 +46,6 @@ export function RequestBox({
         placeholderTextColor={colors.soft}
         accessibilityLabel={label}
         multiline
-        numberOfLines={MAX_LINES}
         maxLength={maxLength}
         autoFocus={autoFocus}
         autoCorrect
@@ -54,16 +54,29 @@ export function RequestBox({
         onSubmitEditing={() => {
           if (!empty && !busy) onSubmit();
         }}
-        style={styles.input}
+        // Five lines at any text size, then it scrolls.
+        style={[styles.input, { maxHeight: LINE * fontScale * MAX_LINES + space.l }]}
       />
-      <IconButton
-        icon="arrow-up"
-        label={submitLabel}
-        onPress={onSubmit}
-        disabled={empty || busy}
-        variant="solid"
-        size={40}
-      />
+      {busy ? (
+        <View
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={submitLabel}
+          accessibilityState={{ disabled: true, busy: true }}
+          style={styles.busy}
+        >
+          <ActivityIndicator color={colors.indigo} />
+        </View>
+      ) : (
+        <IconButton
+          icon="arrow-up"
+          label={submitLabel}
+          onPress={onSubmit}
+          disabled={empty}
+          variant="solid"
+          size={40}
+        />
+      )}
     </View>
   );
 }
@@ -71,6 +84,7 @@ export function RequestBox({
 const LINE = textStyles.sentence.lineHeight;
 
 const styles = StyleSheet.create({
+  busy: { width: minTouch, height: minTouch, alignItems: 'center', justifyContent: 'center' },
   box: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -86,7 +100,6 @@ const styles = StyleSheet.create({
     ...textStyles.sentence,
     color: colors.ink,
     flex: 1,
-    maxHeight: LINE * MAX_LINES + space.l,
     paddingVertical: space.s,
     textAlignVertical: 'top',
   },

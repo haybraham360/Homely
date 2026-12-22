@@ -18,6 +18,8 @@ import { IconButton } from './icon-button';
 export type Photo = {
   /** null shows a plain placeholder. */
   uri: string | null;
+  /** Several widths of the same photo. The phone loads the one that fits. */
+  sizes?: { uri: string; width: number }[];
   /** Tiny blurred preview shown while the photo loads. */
   blurhash?: string;
 };
@@ -33,6 +35,8 @@ type Props = {
   onPress?: () => void;
   saved?: boolean;
   onToggleSave?: () => void;
+  /** False in home rows: one still photo, so a sideways swipe moves the row instead. */
+  swipe?: boolean;
 };
 
 const MAX_PHOTOS = 5;
@@ -46,13 +50,16 @@ export function PhotoSwiper({
   onPress,
   saved,
   onToggleSave,
+  swipe = true,
 }: Props) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const list = useRef<FlatList<Photo>>(null);
   const shown = photos.slice(0, MAX_PHOTOS);
-  const data = active ? shown : shown.slice(0, 1);
-  const count = shown.length;
+  const data = active && swipe ? shown : shown.slice(0, 1);
+  const count = swipe ? shown.length : Math.min(1, shown.length);
+  // If the list shrinks (card scrolled away), never point past its end.
+  const current = Math.min(index, Math.max(0, data.length - 1));
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -71,13 +78,13 @@ export function PhotoSwiper({
         accessibilityRole="adjustable"
         accessibilityLabel={`Photos of ${title}`}
         accessibilityValue={{
-          text: count > 0 ? `Photo ${index + 1} of ${count}` : 'No photos yet',
+          text: count > 0 ? `Photo ${current + 1} of ${count}` : 'No photos yet',
         }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]}
         onAccessibilityAction={(e) => {
           const action = e.nativeEvent.actionName;
-          if (action === 'increment') goTo(index + 1);
-          if (action === 'decrement') goTo(index - 1);
+          if (action === 'increment') goTo(current + 1);
+          if (action === 'decrement') goTo(current - 1);
           if (action === 'activate') onPress?.();
         }}
         style={StyleSheet.absoluteFill}
@@ -88,6 +95,7 @@ export function PhotoSwiper({
             data={data.length > 0 ? data : [{ uri: null }]}
             keyExtractor={(_, i) => String(i)}
             horizontal
+            scrollEnabled={swipe && data.length > 1}
             pagingEnabled
             nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
@@ -102,7 +110,9 @@ export function PhotoSwiper({
               >
                 {item.uri ? (
                   <Image
-                    source={{ uri: item.uri }}
+                    source={item.sizes ?? { uri: item.uri }}
+                    recyclingKey={item.uri}
+                    cachePolicy="memory-disk"
                     placeholder={item.blurhash ? { blurhash: item.blurhash } : undefined}
                     contentFit="cover"
                     transition={0}
@@ -119,10 +129,10 @@ export function PhotoSwiper({
         ) : null}
       </View>
 
-      {count > 1 ? (
+      {swipe && count > 1 ? (
         <View style={styles.dots} pointerEvents="none">
           {shown.map((_, i) => (
-            <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
+            <View key={i} style={[styles.dot, i === current && styles.dotActive]} />
           ))}
         </View>
       ) : null}
@@ -157,7 +167,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
-  dot: { width: 7, height: 7, borderRadius: radius.round, backgroundColor: `${colors.white}99` },
+  // A thin dark edge keeps white dots visible on pale photos.
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: radius.round,
+    backgroundColor: `${colors.white}99`,
+    borderWidth: 1,
+    borderColor: `${colors.ink}66`,
+  },
   dotActive: { backgroundColor: colors.white },
   heart: { position: 'absolute', top: space.xs, right: space.xs },
 });

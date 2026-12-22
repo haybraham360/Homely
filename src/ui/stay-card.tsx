@@ -49,6 +49,7 @@ export function StayCard({ stay, onPress, onToggleSave, size = 'large', active =
         title={stay.title}
         aspectRatio={compact ? 1.15 : 4 / 3}
         active={active}
+        swipe={!compact}
         onPress={onPress}
         saved={stay.saved}
         onToggleSave={onToggleSave}

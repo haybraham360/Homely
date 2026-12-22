@@ -130,18 +130,10 @@ describe('PriceBreakdown', () => {
 });
 
 describe('PricePin', () => {
-  it('shows the short price and reads the full words', async () => {
-    await render(
-      <PricePin
-        priceKobo={13_500_000}
-        label="Quiet two-bedroom, ₦135,000 a night"
-        selected
-        onPress={() => {}}
-      />,
-    );
-    expect(screen.getByText('₦135k')).toBeOnTheScreen();
-    const pin = screen.getByRole('button', { name: 'Quiet two-bedroom, ₦135,000 a night' });
-    expect(pin.props.accessibilityState).toMatchObject({ selected: true });
+  it('draws the short price and leaves the words to the map marker', async () => {
+    await render(<PricePin priceKobo={13_500_000} selected />);
+    expect(screen.getByText('₦135k', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

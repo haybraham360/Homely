@@ -2,7 +2,7 @@
 // look, the largest text size and screen readers on a real phone.
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatDateRange, todayInLagos } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
@@ -112,6 +112,8 @@ export function GalleryScreen() {
   const [sheet, setSheet] = useState<SheetHeight>('half');
   const [pin, setPin] = useState('a');
   const [name, setName] = useState('');
+  const [upTo, setUpTo] = useState('150000');
+  const [email, setEmail] = useState('kemi@');
 
   const toggleSave = (id: string) =>
     setSaved((s) => {
@@ -190,6 +192,14 @@ export function GalleryScreen() {
           onChangeText={setRequest}
           onSubmit={() => setRequest('')}
         />
+        <Label>Request box while searching</Label>
+        <RequestBox
+          label="Where do you want to stay?"
+          value="Studio in Yaba for two nights"
+          onChangeText={noop}
+          onSubmit={noop}
+          busy
+        />
         <Label>Sentence bar. Tap a part to redraw its marker.</Label>
         <SentenceBar
           pieces={pieces}
@@ -228,7 +238,12 @@ export function GalleryScreen() {
                 { value: 'stay', label: 'Whole stay' },
               ]}
             />
-            <Field label="Up to" value="₦150,000" keyboardType="number-pad" />
+            <Field
+              label="Up to, in naira"
+              value={upTo}
+              onChangeText={setUpTo}
+              keyboardType="number-pad"
+            />
           </View>
         </EditorSheet>
         <EditorSheet
@@ -259,27 +274,36 @@ export function GalleryScreen() {
             unavailable={new Set()}
           />
         </EditorSheet>
-        <Label>Results over the map: three heights</Label>
+        <Label>Results over the map: three heights. Pins stand in for map markers.</Label>
         <View style={styles.fakeMap}>
           <View style={styles.pins}>
-            <PricePin
-              priceKobo={13_500_000}
-              label="Quiet two-bedroom, ₦135,000 a night"
-              selected={pin === 'a'}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Quiet two-bedroom, ₦135,000 a night"
+              accessibilityState={{ selected: pin === 'a' }}
               onPress={() => setPin('a')}
-            />
-            <PricePin
-              priceKobo={14_800_000}
-              label="Rooftop pool, ₦148,000 a night"
-              selected={pin === 'b'}
+              hitSlop={10}
+            >
+              <PricePin priceKobo={13_500_000} selected={pin === 'a'} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Rooftop pool, ₦148,000 a night"
+              accessibilityState={{ selected: pin === 'b' }}
               onPress={() => setPin('b')}
-            />
-            <PricePin
-              priceKobo={110_000_000}
-              label="Lagoon view, ₦1,100,000 a night"
-              selected={pin === 'c'}
+              hitSlop={10}
+            >
+              <PricePin priceKobo={14_800_000} selected={pin === 'b'} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Lagoon view, ₦1,100,000 a night"
+              accessibilityState={{ selected: pin === 'c' }}
               onPress={() => setPin('c')}
-            />
+              hitSlop={10}
+            >
+              <PricePin priceKobo={110_000_000} selected={pin === 'c'} />
+            </Pressable>
           </View>
           <ResultsSheet title="3 stays in this area" height={sheet} onHeightChange={setSheet}>
             <View style={styles.sheetBody}>
@@ -366,6 +390,12 @@ export function GalleryScreen() {
       <Section title="Notices">
         <Notice messages="Nothing matched exactly, so we raised the price limit to ₦180,000." />
         <Notice
+          messages={[
+            'Nothing matched exactly, so we raised the price limit to ₦180,000.',
+            'Sallah dates depend on the moon, so they may move by a day.',
+          ]}
+        />
+        <Notice
           tone="warning"
           title="The price is now ₦320,000."
           messages="Check it before you pay."
@@ -385,7 +415,14 @@ export function GalleryScreen() {
           hint="Your host uses this if you can't find the place."
           keyboardType="phone-pad"
         />
-        <Field label="Email" value="kemi@" error="Check the email address and try again." />
+        <Field
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          error={email.includes('.') ? undefined : 'Check the email address and try again.'}
+        />
         <Stepper
           label="Guests"
           value={guests}
@@ -412,6 +449,12 @@ export function GalleryScreen() {
           message="Change one of the yellow parts."
         />
         <EmptyState
+          icon="alert-circle"
+          title="This didn't load."
+          message="Check your connection and try again."
+          action={{ label: 'Try again', onPress: noop }}
+        />
+        <EmptyState
           icon="wifi-off"
           title="You're offline."
           message="We'll load this when you're back."
@@ -429,7 +472,12 @@ export function GalleryScreen() {
         </View>
         <Notice messages="Pay only through Homely. Never send money to a host directly." />
         <MessageBubble text="Hello, is there parking for one car?" mine time="14:05" />
-        <MessageBubble text="Yes, there's a space inside the compound." mine={false} time="14:07" />
+        <MessageBubble
+          text="Yes, there's a space inside the compound."
+          mine={false}
+          senderName="Tobi"
+          time="14:07"
+        />
         <MessageBubble text="Great, thank you." mine time="" status="sending" />
         <MessageBubble text="We arrive around 3pm." mine time="" status="failed" onRetry={noop} />
       </Section>

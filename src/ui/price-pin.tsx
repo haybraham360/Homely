@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { formatNairaShort } from '@/lib/money';
 import { colors, floatShadow, radius, space } from '@/theme';
@@ -7,27 +7,26 @@ import { Text } from './text';
 
 type Props = {
   priceKobo: number;
-  /** Full words for screen readers, such as "Quiet two-bedroom, ₦135,000 a night". */
-  label: string;
   selected?: boolean;
-  onPress: () => void;
 };
 
-/** Map pin. The short form (₦135k) is used here and nowhere else. */
-export function PricePin({ priceKobo, label, selected = false, onPress }: Props) {
+/**
+ * Map pin. The short form (₦135k) is used here and nowhere else.
+ * Drawing only: on Android a map marker is drawn as a picture, so taps and the
+ * screen reader label belong on the map's Marker, not inside this view.
+ */
+export function PricePin({ priceKobo, selected = false }: Props) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      hitSlop={10}
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
       style={[styles.pin, selected && styles.selected]}
     >
       <Text variant="smallStrong" tabular maxFontSizeMultiplier={1.3}>
         {formatNairaShort(priceKobo)}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -37,9 +36,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.round,
     paddingHorizontal: space.m,
     paddingVertical: space.xs + 2,
-    borderWidth: 1.5,
-    borderColor: colors.white,
     ...floatShadow,
+    borderWidth: 1.5,
   },
   // The chosen pin is one of the three places yellow is allowed.
   selected: { backgroundColor: colors.danfo, borderColor: colors.ink },

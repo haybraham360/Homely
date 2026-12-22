@@ -10,7 +10,7 @@ import {
 
 import { screenMargin, space } from '@/theme';
 
-import { Icon } from './icon';
+import { IconButton } from './icon-button';
 import { StayCardSkeleton } from './skeleton';
 import { StayCard, type StayCardData } from './stay-card';
 import { Text } from './text';
@@ -38,22 +38,21 @@ export function StayShelf({
 }: Props) {
   const { width } = useWindowDimensions();
   const cardWidth = Math.round((width - screenMargin) * 0.62);
-  // Cards off screen load only their first photo.
+  // Cards load their photo only once they have been on screen.
   const [onScreen, setOnScreen] = useState<ReadonlySet<string>>(new Set());
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    setOnScreen(new Set(viewableItems.map((v) => (v.item as StayCardData).id)));
+    setOnScreen((seen) => {
+      const next = new Set(seen);
+      for (const v of viewableItems) next.add((v.item as StayCardData).id);
+      return next.size === seen.size ? seen : next;
+    });
   }, []);
 
   return (
     <View style={styles.shelf}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={caption ? `${title}. ${caption}` : title}
-        accessibilityHint="Shows all of these stays"
-        onPress={onPressTitle}
-        style={styles.header}
-      >
-        <View style={styles.headerText}>
+      <View style={styles.header}>
+        {/* The title stays a heading for screen readers; the arrow is the button. */}
+        <Pressable accessible={false} onPress={onPressTitle} style={styles.headerText}>
           <Text variant="rowTitle" accessibilityRole="header">
             {title}
           </Text>
@@ -62,9 +61,9 @@ export function StayShelf({
               {caption}
             </Text>
           ) : null}
-        </View>
-        <Icon name="chevron-right" size={24} color="ink" />
-      </Pressable>
+        </Pressable>
+        <IconButton icon="chevron-right" label={`Show all: ${title}`} onPress={onPressTitle} />
+      </View>
 
       {loading ? (
         <View style={styles.loadingRow}>

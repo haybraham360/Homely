@@ -1,12 +1,34 @@
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
-import { colors, textStyles } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { Icon, type IconName } from '@/ui/icon';
+import { Text } from '@/ui/text';
 
 function tabIcon(name: IconName) {
   // eslint-disable-next-line react/display-name
   return ({ color }: { color: ColorValue }) => <Icon name={name} size={24} tint={color} />;
+}
+
+// The chosen tab is shown by weight and colour, not colour alone. Labels grow with
+// the text size up to 1.5 times, so "Messages" still fits a small phone's tab.
+function tabLabel(title: string) {
+  // eslint-disable-next-line react/display-name
+  return ({ focused }: { focused: boolean }) => (
+    <Text
+      variant="tabLabel"
+      color={focused ? 'indigo' : 'soft'}
+      maxFontSizeMultiplier={1.5}
+      numberOfLines={1}
+      style={focused ? { fontFamily: fonts.bold } : null}
+    >
+      {title}
+    </Text>
+  );
+}
+
+function tab(title: string, icon: IconName) {
+  return { title, tabBarIcon: tabIcon(icon), tabBarLabel: tabLabel(title) };
 }
 
 export default function TabsLayout() {
@@ -16,18 +38,14 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.indigo,
         tabBarInactiveTintColor: colors.soft,
-        tabBarLabelStyle: textStyles.tabLabel,
         tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.pale },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Explore', tabBarIcon: tabIcon('search') }} />
-      <Tabs.Screen name="saved" options={{ title: 'Saved', tabBarIcon: tabIcon('heart') }} />
-      <Tabs.Screen name="trips" options={{ title: 'Trips', tabBarIcon: tabIcon('briefcase') }} />
-      <Tabs.Screen
-        name="messages"
-        options={{ title: 'Messages', tabBarIcon: tabIcon('message-square') }}
-      />
-      <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: tabIcon('user') }} />
+      <Tabs.Screen name="index" options={tab('Explore', 'search')} />
+      <Tabs.Screen name="saved" options={tab('Saved', 'heart')} />
+      <Tabs.Screen name="trips" options={tab('Trips', 'briefcase')} />
+      <Tabs.Screen name="messages" options={tab('Messages', 'message-square')} />
+      <Tabs.Screen name="account" options={tab('Account', 'user')} />
     </Tabs>
   );
 }

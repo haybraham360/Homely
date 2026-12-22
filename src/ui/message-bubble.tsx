@@ -11,6 +11,8 @@ export type MessageStatus = 'sending' | 'sent' | 'failed';
 type Props = {
   text: string;
   mine: boolean;
+  /** The other person's first name, read aloud for their messages. */
+  senderName?: string;
   /** Already formatted, such as "14:05". */
   time: string;
   status?: MessageStatus;
@@ -18,14 +20,14 @@ type Props = {
 };
 
 /** One chat message. A failed message stays on screen with "Try again". */
-export function MessageBubble({ text, mine, time, status = 'sent', onRetry }: Props) {
+export function MessageBubble({ text, mine, senderName, time, status = 'sent', onRetry }: Props) {
   const statusWords = status === 'sending' ? 'Sending' : status === 'failed' ? 'Not sent' : time;
 
   return (
     <View style={[styles.wrap, mine ? styles.mineWrap : styles.theirsWrap]}>
       <View
         accessible
-        accessibilityLabel={`${mine ? 'You' : 'They'} said: ${text}. ${statusWords}`}
+        accessibilityLabel={`${mine ? 'You' : (senderName ?? 'They')} said: ${text}. ${statusWords}`}
         style={[styles.bubble, mine ? styles.mine : styles.theirs]}
       >
         <Text color={mine ? 'white' : 'ink'} selectable>

@@ -27,8 +27,13 @@ export const radius = {
 /** The smallest area a finger can reliably hit, even if the drawn shape is smaller. */
 export const minTouch = 48;
 
-/** The one soft shadow, only for the search bar and things that float over content. */
+/**
+ * The one soft shadow, only for the search bar and things that float over content.
+ * Android 8 and older can't draw it, so a thin pale edge keeps white on white visible.
+ */
 export const floatShadow = {
+  borderWidth: 1,
+  borderColor: colors.pale,
   boxShadow: [
     {
       offsetX: 0,

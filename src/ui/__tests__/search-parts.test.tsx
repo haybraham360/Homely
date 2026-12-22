@@ -7,6 +7,7 @@ import { EditorSheet } from '../editor-sheet';
 import { ResultsSheet } from '../results-sheet';
 import { SentenceBar, type SentencePiece } from '../sentence-bar';
 import { StayCard, type StayCardData } from '../stay-card';
+import { StayShelf } from '../stay-shelf';
 import { Text } from '../text';
 
 const pieces: SentencePiece[] = [
@@ -205,5 +206,33 @@ describe('ResultsSheet', () => {
     expect(onHeightChange).toHaveBeenLastCalledWith('full');
     await fireEvent(handle, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     expect(onHeightChange).toHaveBeenLastCalledWith('peek');
+  });
+});
+
+describe('StayShelf', () => {
+  it('keeps the row title a heading, with a separate Show all button', async () => {
+    const onPressTitle = jest.fn();
+    await render(
+      <StayShelf
+        title="Free this weekend in Lagos"
+        caption="Totals for 25–27 Dec"
+        stays={[stay]}
+        onPressTitle={onPressTitle}
+        onPressStay={() => {}}
+      />,
+    );
+    expect(screen.getByRole('header', { name: 'Free this weekend in Lagos' })).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Show all: Free this weekend in Lagos' }),
+    );
+    expect(onPressTitle).toHaveBeenCalled();
+  });
+
+  it('shows one still photo per card, so swiping moves the row', async () => {
+    await render(
+      <StayShelf title="Row" stays={[stay]} onPressTitle={() => {}} onPressStay={() => {}} />,
+    );
+    const photos = screen.getByRole('adjustable', { name: `Photos of ${stay.title}` });
+    expect(photos.props.accessibilityValue).toEqual({ text: 'Photo 1 of 1' });
   });
 });

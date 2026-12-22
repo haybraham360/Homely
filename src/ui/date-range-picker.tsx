@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { WEEKDAYS_SHORT, formatDayLong, formatMonth, monthGrid, type IsoDate } from '@/lib/dates';
@@ -101,10 +101,13 @@ export function DateRangePicker({
     [today, unavailable, maxNights],
   );
   const list = useMemo(() => monthsFrom(today, months), [today, months]);
-  const onPick = (date: IsoDate) => {
-    const next = pickDate(value, date, ctx);
-    if (next !== value) onChange(next);
-  };
+  const onPick = useCallback(
+    (date: IsoDate) => {
+      const next = pickDate(value, date, ctx);
+      if (next !== value) onChange(next);
+    },
+    [value, ctx, onChange],
+  );
 
   return (
     <View style={styles.wrap}>
@@ -122,6 +125,7 @@ export function DateRangePicker({
       <FlatList
         data={list}
         keyExtractor={(m) => `${m.year}-${m.month}`}
+        extraData={value}
         initialNumToRender={2}
         windowSize={3}
         renderItem={({ item }) => (
