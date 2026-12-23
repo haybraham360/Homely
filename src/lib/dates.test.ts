@@ -4,6 +4,7 @@ import {
   formatDate,
   formatDateRange,
   formatDayLong,
+  weekdayLong,
   formatMonth,
   isIsoDate,
   monthGrid,
@@ -106,6 +107,14 @@ describe('formatDayLong', () => {
   it('gives the weekday and full date', () => {
     expect(formatDayLong('2026-12-25')).toBe('Friday 25 December 2026');
     expect(formatDayLong('2027-01-04')).toBe('Monday 4 January 2027');
+  });
+});
+
+describe('weekdayLong', () => {
+  it('names the day of the week in Lagos, whatever the phone says', () => {
+    expect(weekdayLong('2026-12-25')).toBe('Friday');
+    expect(weekdayLong('2026-12-27')).toBe('Sunday');
+    expect(weekdayLong('2027-01-04')).toBe('Monday');
   });
 });
 
