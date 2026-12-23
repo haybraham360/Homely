@@ -24,7 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { stayHref } from '@/features/stay/stay-params';
 import type { ResolvedFilters } from '@/lib/search-contract';
-import { colors, screenMargin, space } from '@/theme';
+import { colors, minTouch, screenMargin, space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { IconButton } from '@/ui/icon-button';
@@ -408,7 +408,10 @@ function Results({
       )}
 
       {showMapButton ? (
-        <View style={styles.mapButton} pointerEvents="box-none">
+        <View
+          style={[styles.mapButton, mapActive && styles.mapButtonOverSheet]}
+          pointerEvents="box-none"
+        >
           <MapButton
             label={mode === 'map' ? 'List' : 'Map'}
             icon={mode === 'map' ? 'list' : 'map'}
@@ -467,4 +470,6 @@ const styles = StyleSheet.create({
   item: { paddingHorizontal: screenMargin, paddingBottom: space.xxl },
   more: { margin: space.xl },
   mapButton: { position: 'absolute', bottom: space.xxl, left: 0, right: 0, alignItems: 'center' },
+  // On the map, sit above the sheet's count line instead of covering it.
+  mapButtonOverSheet: { bottom: minTouch * 2 },
 });
