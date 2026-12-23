@@ -1227,6 +1227,10 @@ export type Database = {
         }[];
       };
       start_conversation: { Args: { p_listing: string }; Returns: string };
+      start_payment: {
+        Args: { p_booking: string; p_guest: string; p_reference: string };
+        Returns: number;
+      };
       tax_rate_bps: { Args: { p_area: string }; Returns: number };
       unavailable_nights: {
         Args: { p_from: string; p_listing: string; p_to: string };
