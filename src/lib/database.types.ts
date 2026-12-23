@@ -1218,6 +1218,12 @@ export type Database = {
       };
       start_conversation: { Args: { p_listing: string }; Returns: string };
       tax_rate_bps: { Args: { p_area: string }; Returns: number };
+      unavailable_nights: {
+        Args: { p_from: string; p_listing: string; p_to: string };
+        Returns: {
+          night: string;
+        }[];
+      };
     };
     Enums: {
       booking_status: 'held' | 'confirmed' | 'completed' | 'expired' | 'cancelled';
