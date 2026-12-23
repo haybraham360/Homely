@@ -1,0 +1,128 @@
+// The sign-in sheet with a stand-in Supabase. From docs/07: email code, then a first name if
+// missing, then back to what the person was doing.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { cancelSignIn, finishSignIn } from '../account/after-sign-in';
+import { fetchFirstName, saveFirstName, sendCode, verifyCode } from '../account/api';
+import { SignInScreen } from '../account/sign-in-screen';
+
+jest.mock('../account/api', () => ({
+  sendCode: jest.fn(),
+  verifyCode: jest.fn(),
+  fetchFirstName: jest.fn(),
+  saveFirstName: jest.fn(),
+}));
+jest.mock('../account/after-sign-in', () => ({ finishSignIn: jest.fn(), cancelSignIn: jest.fn() }));
+
+const send = jest.mocked(sendCode);
+const verify = jest.mocked(verifyCode);
+const firstName = jest.mocked(fetchFirstName);
+const saveName = jest.mocked(saveFirstName);
+
+function wrap({ children }: { children: ReactNode }) {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  send.mockResolvedValue(undefined);
+  verify.mockResolvedValue('user-1');
+  firstName.mockResolvedValue('Ada');
+  saveName.mockResolvedValue(undefined);
+});
+
+async function reachCodeStep() {
+  await render(<SignInScreen />, { wrapper: wrap });
+  await fireEvent.changeText(screen.getByLabelText('Email'), ' Ada@Example.com ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await screen.findByText('Check your email');
+}
+
+it('asks again for an email that is not one, without sending anything', async () => {
+  await render(<SignInScreen />, { wrapper: wrap });
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(screen.getByText('Enter your email address, like ada@example.com.')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('sends a code to the tidied address and says where it went', async () => {
+  await reachCodeStep();
+  expect(send).toHaveBeenCalledWith('ada@example.com');
+  expect(screen.getByText(/We sent a 6-digit code to ada@example.com/)).toBeTruthy();
+  // Another code can't be asked for straight away.
+  expect(screen.getByRole('button', { name: /Send a new code in \d+s/ })).toBeDisabled();
+});
+
+it('a wrong code says so and keeps the person on the code step', async () => {
+  verify.mockRejectedValue({ code: 'otp_expired' });
+  await reachCodeStep();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '111111');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await screen.findByText(/That code didn't work/)).toBeTruthy();
+  expect(finishSignIn).not.toHaveBeenCalled();
+});
+
+it('a person with a name goes straight back to what they were doing', async () => {
+  await reachCodeStep();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123 456');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  await waitFor(() => expect(finishSignIn).toHaveBeenCalledTimes(1));
+  expect(verify).toHaveBeenCalledWith('ada@example.com', '123456');
+});
+
+it('a new person is asked for a first name first', async () => {
+  firstName.mockResolvedValue('');
+  await reachCodeStep();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await screen.findByText("What's your first name?")).toBeTruthy();
+  expect(finishSignIn).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(screen.getByText('Enter your first name.')).toBeTruthy();
+
+  await fireEvent.changeText(screen.getByLabelText(/^First name/), ' Ọlá ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await waitFor(() => expect(finishSignIn).toHaveBeenCalledTimes(1));
+  expect(saveName).toHaveBeenCalledWith('user-1', 'Ọlá');
+});
+
+it('offline says so in plain words', async () => {
+  send.mockRejectedValue({ name: 'AuthRetryableFetchError' });
+  await render(<SignInScreen />, { wrapper: wrap });
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(
+    await screen.findByText("You're offline. Connect to the internet, then try again."),
+  ).toBeTruthy();
+});
+
+it('a different email goes back to the first step', async () => {
+  await reachCodeStep();
+  await fireEvent.press(screen.getByRole('button', { name: 'Use a different email' }));
+  expect(screen.getByLabelText('Email')).toBeTruthy();
+});
+
+it('closing does nothing on the person’s behalf', async () => {
+  await render(<SignInScreen />, { wrapper: wrap });
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(cancelSignIn).toHaveBeenCalledTimes(1);
+});
+
+it('a new code can be sent once a minute has passed', async () => {
+  jest.useFakeTimers();
+  try {
+    await reachCodeStep();
+    await act(async () => jest.advanceTimersByTime(61_000));
+    const resend = screen.getByRole('button', { name: 'Send a new code' });
+    expect(resend).toBeEnabled();
+    await fireEvent.press(resend);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  } finally {
+    jest.useRealTimers();
+  }
+});

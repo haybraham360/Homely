@@ -25,7 +25,10 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <QueryProvider>
         <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false }}>
+          {/* A sheet over whatever the person was doing (docs/07, Sign in). */}
+          <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+        </Stack>
       </QueryProvider>
     </GestureHandlerRootView>
   );

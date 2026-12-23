@@ -2,10 +2,28 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { AccountScreen } from '../account/account-screen';
+import { askToSignIn } from '../account/after-sign-in';
+import { useSession } from '../account/session';
 import { GalleryScreen } from '../dev-gallery/gallery-screen';
 import { MessagesScreen } from '../messages/messages-screen';
 import { SavedScreen } from '../saved/saved-screen';
 import { TripsScreen } from '../trips/trips-screen';
+
+jest.mock('../account/session', () => ({ useSession: jest.fn() }));
+jest.mock('../account/after-sign-in', () => ({ askToSignIn: jest.fn() }));
+jest.mock('@/lib/supabase', () => ({ supabase: { auth: { signOut: jest.fn() } } }));
+
+const session = jest.mocked(useSession);
+const signedOut = { ready: true, session: null };
+const signedIn = {
+  ready: true,
+  session: { user: { id: 'user-1', email: 'ada@example.com' } },
+} as unknown as ReturnType<typeof useSession>;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  session.mockReturnValue(signedOut);
+});
 
 describe('tab placeholder screens', () => {
   it('Saved uses the approved empty wording', async () => {
@@ -19,6 +37,28 @@ describe('tab placeholder screens', () => {
     expect(screen.getByRole('header', { name: 'Sign in to see your trips' })).toBeOnTheScreen();
     await render(<MessagesScreen />);
     expect(screen.getByRole('header', { name: 'Sign in to see your messages' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(askToSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('Trips and Messages stop asking once signed in', async () => {
+    session.mockReturnValue(signedIn);
+    await render(<TripsScreen />);
+    expect(screen.getByRole('header', { name: 'No trips yet' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    await render(<MessagesScreen />);
+    expect(screen.getByRole('header', { name: 'No messages yet' })).toBeOnTheScreen();
+  });
+
+  it('Account invites sign in, and once signed in shows who and offers sign out', async () => {
+    await render(<AccountScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(askToSignIn).toHaveBeenCalledTimes(1);
+
+    session.mockReturnValue(signedIn);
+    await render(<AccountScreen />);
+    expect(screen.getByText('Signed in as ada@example.com')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeOnTheScreen();
   });
 
   it('Account links to the gallery in development', async () => {

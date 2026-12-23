@@ -1,8 +1,8 @@
 // The Supabase client, set up as Supabase's Expo guide says (docs/02: don't invent a session store).
-// Only the publishable key is here. Sign-in arrives in Phase 6.
+// Only the publishable key is here.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import type { Database } from './database.types';
 import { getEnv } from './env';
@@ -25,3 +25,12 @@ export const supabase = createClient<Database>(
     },
   },
 );
+
+// Supabase's Expo guide: refresh the session only while the app is in front, so a phone
+// that wakes the app later gets a fresh session straight away.
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (next) => {
+    if (next === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}
