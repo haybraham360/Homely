@@ -29,7 +29,7 @@ Errors: `rate_limited`, `invalid_request` (also a missing or wrong key, 401), `s
 5. Start the Paystack transaction. See docs/08.
 
 **Out:** `{ booking_id, hold_expires_at, total_kobo, authorization_url }`
-**Errors:** `dates_unavailable`, `price_changed`, `invalid_dates`, `invalid_nights`, `too_many_guests`, `own_listing`, `listing_unavailable`, `bookings_paused`, `payment_unavailable`, `rate_limited`
+**Errors:** `dates_unavailable`, `price_changed` (with `total_kobo`), `invalid_dates`, `invalid_nights`, `too_many_guests`, `own_listing`, `listing_unavailable`, `bookings_paused`, `payment_unavailable`, `rate_limited`, `not_signed_in`, `invalid_request`. `verify_jwt` off (docs/13).
 
 ## paystack-webhook
 See docs/08. Returns 200 once the event is handled or was already handled, 401 for a bad signature, 500 if handling failed so Paystack tries again.

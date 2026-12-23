@@ -466,6 +466,10 @@
     "delete-account": {
       "verify_jwt": false,
       "import_map": "./functions/delete-account/deno.json"
+    },
+    "create-booking": {
+      "verify_jwt": false,
+      "import_map": "./functions/create-booking/deno.json"
     }
   },
 
