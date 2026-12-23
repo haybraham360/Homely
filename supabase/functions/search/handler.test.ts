@@ -93,6 +93,22 @@ Deno.test('bad bodies are invalid_request', async () => {
   }
 });
 
+Deno.test('map areas that make no sense are invalid_request', async () => {
+  const h = createHandler(fake().deps);
+  const bad = [
+    { north: 6.4, south: 6.6, east: 3.6, west: 3.2 },
+    { north: 95, south: 6.4, east: 3.6, west: 3.2 },
+    { north: 6.6, south: 6.4, east: 200, west: 3.2 },
+    { north: 6.6, south: 6.4, east: 3.2, west: 3.6 },
+  ];
+  for (const bounds of bad) {
+    const res = await h(post({ text: null, filters: { ...EMPTY_FILTERS, bounds } }));
+    assertEquals(res.status, 400, JSON.stringify(bounds));
+  }
+  const ok = await h(post({ text: null, filters: { ...EMPTY_FILTERS, bounds: { north: 6.6, south: 6.4, east: 3.6, west: 3.2 } } }));
+  assertEquals(ok.status, 200);
+});
+
 Deno.test('the Phase 3 check: with no Claude key, "2 bedroom Lekki under 150k" still works', async () => {
   const f = fake();
   const res = await createHandler(f.deps)(post({ text: '2 bedroom Lekki under 150k', filters: null }));

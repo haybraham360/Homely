@@ -167,6 +167,22 @@ describe('Results', () => {
       }),
     ).toHaveLength(inList);
     expect(screen.queryByRole('button', { name: /Search this area/ })).toBeNull();
+    // No pin is chosen until someone taps one.
+    expect(screen.queryByRole('button', { name: 'Show all stays' })).toBeNull();
+
+    // The map first reports where it settled (wider than asked, to fit the screen):
+    // that alone must not offer "Search this area".
+    await fireEvent(
+      screen.getByTestId('results-map', { includeHiddenElements: true }),
+      'regionChangeComplete',
+      {
+        latitude: 6.44,
+        longitude: 3.47,
+        latitudeDelta: 0.08,
+        longitudeDelta: 0.03,
+      },
+    );
+    expect(screen.queryByRole('button', { name: /Search this area/ })).toBeNull();
 
     await fireEvent(
       screen.getByTestId('results-map', { includeHiddenElements: true }),
@@ -190,6 +206,37 @@ describe('Results', () => {
     expect(screen.getByTestId('results-map', { includeHiddenElements: true })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'List' }));
     expect(screen.queryByTestId('results-map', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('on the map, a tapped pin shows its stay, and the notes still show', async () => {
+    withText('lekki under 150k');
+    answer = () =>
+      response({
+        filters: lekki,
+        sentence,
+        total: 3,
+        listings: [
+          listing({ id: 'a', public_lat: 6.4, public_lng: 3.3 }),
+          listing({ id: 'b', title: 'Sunny studio in Yaba', public_lat: 6.6, public_lng: 3.6 }),
+        ],
+        loosened: ['Raised the price limit to ₦180,000'],
+      });
+    await render(wrap(<ResultsScreen />));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Map' }));
+    await fireEvent(screen.getByTestId('results-sheet-area'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } },
+    });
+    expect(
+      screen.getByText('Nothing matched exactly, so we raised the price limit to ₦180,000.', {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    await fireEvent.press(
+      screen.getByLabelText(/Sunny studio in Yaba, ₦135,000/, { includeHiddenElements: true }),
+    );
+    expect(await screen.findByRole('button', { name: 'Show all stays' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show all stays' }));
+    expect(screen.queryByRole('button', { name: 'Show all stays' })).toBeNull();
   });
 
   it('shows the count, the stays and the notes', async () => {

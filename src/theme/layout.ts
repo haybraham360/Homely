@@ -49,3 +49,6 @@ export const hairline = 1;
 
 /** Sentence marker animation, and nothing else moves on its own. */
 export const markerDurationMs = 250;
+
+/** Map pins: price pins and group pins. The chosen pin has a thicker border, not just a colour. */
+export const pin = { border: 1.5, borderChosen: 3, paddingVertical: 6 } as const;

@@ -61,7 +61,14 @@ export const ResolvedFilters = z.object({
   nightly_min_kobo: z.number().int().nullable(),
   nightly_max_kobo: z.number().int().nullable(),
   total_max_kobo: z.number().int().nullable().describe('Whole-stay limit, all fees included'),
-  bounds: z.object({ north: z.number(), south: z.number(), east: z.number(), west: z.number() }).nullable().describe('Set by "Search this area" on the map'),
+  // A real area on the globe, north above south and east of west (no map in Nigeria crosses 180°).
+  bounds: z.object({
+    north: z.number().min(-90).max(90),
+    south: z.number().min(-90).max(90),
+    east: z.number().min(-180).max(180),
+    west: z.number().min(-180).max(180),
+  }).refine((b) => b.north > b.south && b.east > b.west, 'Not a map area')
+    .nullable().describe('Set by "Search this area" on the map'),
   pets: z.boolean(),
   events: z.boolean(),
   smoking: z.boolean(),

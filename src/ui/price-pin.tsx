@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { formatNairaShort } from '@/lib/money';
-import { colors, floatShadow, radius, space } from '@/theme';
+import { colors, floatShadow, pin, radius, space } from '@/theme';
 
 import { Text } from './text';
 
@@ -35,10 +35,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderRadius: radius.round,
     paddingHorizontal: space.m,
-    paddingVertical: space.xs + 2,
+    paddingVertical: pin.paddingVertical,
     ...floatShadow,
-    borderWidth: 1.5,
+    borderWidth: pin.border,
+    borderColor: colors.line,
   },
   // The chosen pin is one of the three places yellow is allowed.
-  selected: { backgroundColor: colors.danfo, borderColor: colors.ink },
+  selected: {
+    backgroundColor: colors.danfo,
+    borderColor: colors.ink,
+    borderWidth: pin.borderChosen,
+  },
 });

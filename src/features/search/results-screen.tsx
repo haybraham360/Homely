@@ -121,6 +121,8 @@ function Results({
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const [oneLine, setOneLine] = useState(false);
   const [mode, setMode] = useState<'list' | 'map'>('list');
+  // Which search the map last fitted itself to. "Search this area" keeps the person's view.
+  const [mapFitKey, setMapFitKey] = useState(0);
   const [changed, setChanged] = useState<{ key: string; id: number } | undefined>();
   const [visible, setVisible] = useState<ReadonlySet<string>>(new Set());
   // The last answer that worked, so a failed change still shows a sentence to tap.
@@ -150,7 +152,8 @@ function Results({
         ? toPieces(shown.sentence)
         : [{ kind: 'text', text: request.text ?? 'Searching' }];
 
-  function run(next: Omit<SearchRequest, 'id'>, field?: Field) {
+  function run(next: Omit<SearchRequest, 'id'>, field?: Field, keepMapView = false) {
+    if (!keepMapView) setMapFitKey(request.id + 1);
     setEditing(null);
     setPicker(null);
     if (first) setLastGood(first);
@@ -242,7 +245,11 @@ function Results({
     [resultFilters, request.filters],
   );
   // The map stays up while a "Search this area" search runs, so it doesn't jump away.
-  const mapActive = mode === 'map' && !error && (searching || first?.outcome === 'results');
+  // The map stays up while a search runs and when an area has nothing, so it doesn't jump away.
+  const mapActive =
+    mode === 'map' &&
+    !error &&
+    (searching || first?.outcome === 'results' || first?.outcome === 'nothing_found');
   const showMapButton =
     mapActive || (!searching && first?.outcome === 'results' && listings.length > 0);
 
@@ -313,7 +320,7 @@ function Results({
           <View style={styles.bar}>
             <SentenceBar
               pieces={pieces}
-              oneLine={oneLine}
+              oneLine={oneLine || mapActive}
               changed={changed}
               onPressPart={(key) => shown && setEditing(fieldOf(key))}
               onPressBackground={() => {
@@ -357,9 +364,14 @@ function Results({
           listings={listings}
           filters={filters}
           title={first ? countLine(first.total, first.filters.sort) : 'Searching'}
+          total={first?.total ?? 0}
+          notes={first && !searching ? noticeLines(first) : []}
           searching={searching}
+          offline={paused}
+          loadingMore={query.isFetchingNextPage}
+          fitKey={mapFitKey}
           onSearchArea={(bounds) =>
-            run({ text: null, filters: searchThisArea(filters, bounds) }, 'place')
+            run({ text: null, filters: searchThisArea(filters, bounds) }, 'place', true)
           }
           onOpenStay={onOpenStayFromMap}
           onEndReached={loadMore}

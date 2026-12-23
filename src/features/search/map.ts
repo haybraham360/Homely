@@ -45,16 +45,26 @@ function round(n: number): number {
 
 export function boundsOf(region: Region): Bounds {
   return {
-    north: round(region.latitude + region.latitudeDelta / 2),
-    south: round(region.latitude - region.latitudeDelta / 2),
-    east: round(region.longitude + region.longitudeDelta / 2),
-    west: round(region.longitude - region.longitudeDelta / 2),
+    north: round(Math.min(90, region.latitude + region.latitudeDelta / 2)),
+    south: round(Math.max(-90, region.latitude - region.latitudeDelta / 2)),
+    east: round(Math.min(180, region.longitude + region.longitudeDelta / 2)),
+    west: round(Math.max(-180, region.longitude - region.longitudeDelta / 2)),
   };
 }
 
-/** "Search this area": sets the bounds and clears the place (docs/07, Map). */
+/**
+ * "Search this area": sets the bounds and clears the place (docs/07, Map), including any
+ * "not in X", the same as removing the place in its editor.
+ */
 export function searchThisArea(filters: ResolvedFilters, bounds: Bounds): ResolvedFilters {
-  return { ...filters, place_slugs: [], near_slug: null, bounds };
+  return { ...filters, place_slugs: [], excluded_place_slugs: [], near_slug: null, bounds };
+}
+
+/** Below about street level, tapping a group picks its first stay instead of zooming again. */
+const CLOSEST_DELTA = 0.005;
+
+export function canZoomInto(region: Region): boolean {
+  return region.latitudeDelta > CLOSEST_DELTA;
 }
 
 /** True once the map has moved or zoomed by more than a nudge. */
@@ -81,11 +91,20 @@ export type PinGroup = {
 /** Pins closer than about an eighth of the screen share one group pin. */
 const CELLS_ACROSS = 8;
 
-export function groupPins(rows: readonly ListingRow[], region: Region): PinGroup[] {
+/** The chosen stay always gets its own pin, so it can show as chosen. */
+export function groupPins(
+  rows: readonly ListingRow[],
+  region: Region,
+  chosen: string | null = null,
+): PinGroup[] {
   const cellLat = region.latitudeDelta / CELLS_ACROSS;
   const cellLng = region.longitudeDelta / CELLS_ACROSS;
   const cells = new Map<string, ListingRow[]>();
   for (const row of rows) {
+    if (row.id === chosen) {
+      cells.set(`chosen:${row.id}`, [row]);
+      continue;
+    }
     const key = `${Math.floor(row.public_lat / cellLat)}:${Math.floor(row.public_lng / cellLng)}`;
     cells.set(key, [...(cells.get(key) ?? []), row]);
   }

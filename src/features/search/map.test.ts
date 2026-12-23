@@ -1,5 +1,6 @@
 import {
   boundsOf,
+  canZoomInto,
   DEFAULT_REGION,
   groupPins,
   movedEnough,
@@ -45,6 +46,19 @@ describe('boundsOf', () => {
   });
 });
 
+describe('boundsOf limits', () => {
+  it('stays on the globe when zoomed far out', () => {
+    expect(
+      boundsOf({ latitude: 0, longitude: 0, latitudeDelta: 400, longitudeDelta: 500 }),
+    ).toEqual({
+      north: 90,
+      south: -90,
+      east: 180,
+      west: -180,
+    });
+  });
+});
+
 describe('searchThisArea', () => {
   it('sets the bounds and clears the place, keeping everything else', () => {
     const before = filters({
@@ -54,9 +68,10 @@ describe('searchThisArea', () => {
       amenities: ['pool'],
     });
     const bounds = { north: 6.6, south: 6.4, east: 3.6, west: 3.2 };
-    expect(searchThisArea(before, bounds)).toEqual({
+    expect(searchThisArea({ ...before, excluded_place_slugs: ['ajah'] }, bounds)).toEqual({
       ...before,
       place_slugs: [],
+      excluded_place_slugs: [],
       near_slug: null,
       bounds,
     });
@@ -122,5 +137,32 @@ describe('groupPins', () => {
       close,
     );
     expect(groups).toHaveLength(2);
+  });
+});
+
+describe('groupPins with a chosen stay', () => {
+  const region = { latitude: 6.5, longitude: 3.4, latitudeDelta: 0.4, longitudeDelta: 0.4 };
+  it('never hides the chosen stay inside a group', () => {
+    const groups = groupPins(
+      [
+        listing({ id: 'a', public_lat: 6.441, public_lng: 3.471 }),
+        listing({ id: 'b', public_lat: 6.443, public_lng: 3.473 }),
+        listing({ id: 'c', public_lat: 6.442, public_lng: 3.472 }),
+      ],
+      region,
+      'b',
+    );
+    expect(groups.map((g) => g.ids)).toEqual([['a', 'c'], ['b']]);
+  });
+});
+
+describe('canZoomInto', () => {
+  it('stops zooming in at street level', () => {
+    expect(
+      canZoomInto({ latitude: 6.5, longitude: 3.4, latitudeDelta: 0.1, longitudeDelta: 0.1 }),
+    ).toBe(true);
+    expect(
+      canZoomInto({ latitude: 6.5, longitude: 3.4, latitudeDelta: 0.004, longitudeDelta: 0.004 }),
+    ).toBe(false);
   });
 });

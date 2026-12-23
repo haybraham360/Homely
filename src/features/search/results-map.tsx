@@ -1,14 +1,15 @@
 // The map view of Results (docs/07, Map): price pins for exactly the stays the list has
 // loaded, grouped where they overlap, with the same stays in a pull-up sheet.
 // Pins sit on each stay's public, moved point; the exact address is never sent to the app.
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
+import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
 
-import type { ResolvedFilters } from '@/lib/search-contract';
 import { formatNaira } from '@/lib/money';
-import { colors, floatShadow, radius, screenMargin, space } from '@/theme';
+import type { ResolvedFilters } from '@/lib/search-contract';
+import { colors, floatShadow, pin, radius, screenMargin, space } from '@/theme';
 import { Button } from '@/ui/button';
+import { Notice } from '@/ui/notice';
 import { PricePin } from '@/ui/price-pin';
 import { ResultsSheet, type SheetHeight } from '@/ui/results-sheet';
 import { StayCard } from '@/ui/stay-card';
@@ -17,6 +18,7 @@ import { Text } from '@/ui/text';
 import type { ListingRow } from './api';
 import {
   boundsOf,
+  canZoomInto,
   groupPins,
   movedEnough,
   pinPrice,
@@ -28,13 +30,23 @@ import {
 import { toStayCard } from './present';
 
 export const APPROXIMATE = 'Locations are approximate until you book.';
+const OFFLINE = "You're offline. The map and prices load again when you're back.";
+const NOTHING_HERE = 'Nothing matches here. Move the map or change your search.';
 
 type Props = {
   listings: ListingRow[];
   filters: ResolvedFilters;
   /** The count line, such as "3 stays, best match first". */
   title: string;
+  /** How many stays the search found; the map shows the ones loaded so far. */
+  total: number;
+  /** What was relaxed and other notes, the same lines the list shows. */
+  notes: string[];
   searching: boolean;
+  offline: boolean;
+  loadingMore: boolean;
+  /** Changes when a new search (not "Search this area") should refit the map. */
+  fitKey: number;
   onSearchArea: (bounds: Bounds) => void;
   onOpenStay: (id: string) => void;
   onEndReached: () => void;
@@ -44,14 +56,16 @@ const SheetCard = memo(function SheetCard({
   item,
   filters,
   onOpen,
+  width,
 }: {
   item: ListingRow;
   filters: ResolvedFilters;
   onOpen: (id: string) => void;
+  width?: number;
 }) {
   const stay = useMemo(() => toStayCard(item, filters), [item, filters]);
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, width ? { width } : null]}>
       <StayCard stay={stay} onPress={() => onOpen(item.id)} />
     </View>
   );
@@ -72,37 +86,77 @@ function GroupPin({ count }: { count: number }) {
   );
 }
 
+function Pill({ children }: { children: string }) {
+  return (
+    <View style={styles.pill}>
+      <Text variant="small" align="center">
+        {children}
+      </Text>
+    </View>
+  );
+}
+
 export function ResultsMap({
   listings,
   filters,
   title,
+  total,
+  notes,
   searching,
+  offline,
+  loadingMore,
+  fitKey,
   onSearchArea,
   onOpenStay,
   onEndReached,
 }: Props) {
+  const { width } = useWindowDimensions();
   const mapRef = useRef<MapView>(null);
-  const listRef = useRef<FlatList<ListingRow>>(null);
-  // Fitted to the stays once, when the map opens. After that the person moves it.
+  const pagerRef = useRef<FlatList<ListingRow>>(null);
+  // Fitted to the stays when the map opens. After that the person moves it.
   const [start] = useState<Region>(() => regionFor(listings));
   const [region, setRegion] = useState<Region>(start);
-  // Where the last search looked, so "Search this area" shows only after a real move.
-  const [searchedAt, setSearchedAt] = useState<Region>(start);
+  // The view a search last looked at, taken from what the map reports once it settles
+  // (the map widens one side to fit the screen), so the button needs a real move.
+  const [searchedAt, setSearchedAt] = useState<Region | null>(null);
+  const fitting = useRef(true);
+  const fittedKey = useRef(fitKey);
   const [selected, setSelected] = useState<string | null>(null);
   const [height, setHeight] = useState<SheetHeight>('peek');
 
-  const groups = useMemo(() => groupPins(listings, region), [listings, region]);
   const byId = useMemo(() => new Map(listings.map((l) => [l.id, l])), [listings]);
-  const showSearchArea = !searching && movedEnough(searchedAt, region);
+  // A stay from an older search is no longer chosen.
+  const chosen = selected !== null && byId.has(selected) ? selected : null;
+  const chosenIndex = chosen ? listings.findIndex((l) => l.id === chosen) : -1;
+  const groups = useMemo(() => groupPins(listings, region, chosen), [listings, region, chosen]);
+  const showSearchArea =
+    !searching && !offline && searchedAt !== null && movedEnough(searchedAt, region);
 
-  function select(id: string) {
+  // A new search (not "Search this area") moves the map to its stays once they arrive.
+  useEffect(() => {
+    if (searching || fittedKey.current === fitKey) return;
+    fittedKey.current = fitKey;
+    if (listings.length === 0) return;
+    fitting.current = true;
+    mapRef.current?.animateToRegion(regionFor(listings));
+  }, [fitKey, searching, listings]);
+
+  // Keep the chosen stay's card in view when a pin is tapped.
+  useEffect(() => {
+    if (chosenIndex >= 0) pagerRef.current?.scrollToIndex({ index: chosenIndex, animated: true });
+  }, [chosenIndex]);
+
+  function choose(id: string) {
     setSelected(id);
     if (height === 'peek') setHeight('half');
-    const index = listings.findIndex((l) => l.id === id);
-    if (index >= 0) listRef.current?.scrollToIndex({ index, animated: true });
   }
 
-  function zoomInto(group: PinGroup) {
+  function openGroup(group: PinGroup) {
+    if (!canZoomInto(region)) {
+      // At street level the stays can't be pulled apart: pick the first and swipe to the rest.
+      choose(group.ids[0]!);
+      return;
+    }
     mapRef.current?.animateToRegion({
       latitude: group.latitude,
       longitude: group.longitude,
@@ -111,12 +165,10 @@ export function ResultsMap({
     });
   }
 
-  // Scrolling the sheet moves the selection to the stay at the top. Made once: FlatList
-  // does not allow this handler to change.
-  const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: { key: string }[] }) => {
-    const top = viewableItems[0];
-    if (top) setSelected(String(top.key));
-  });
+  function onMapPress(e: MapPressEvent) {
+    // Android also reports pin taps here.
+    if (e.nativeEvent.action !== 'marker-press') setSelected(null);
+  }
 
   const renderItem = useCallback(
     ({ item }: { item: ListingRow }) => (
@@ -124,6 +176,17 @@ export function ResultsMap({
     ),
     [filters, onOpenStay],
   );
+  const renderPage = useCallback(
+    ({ item }: { item: ListingRow }) => (
+      <SheetCard item={item} filters={filters} onOpen={onOpenStay} width={width} />
+    ),
+    [filters, onOpenStay, width],
+  );
+
+  const moreLine =
+    listings.length < total
+      ? `Showing ${listings.length} of ${total} on the map. Scroll the list to add more.`
+      : null;
 
   return (
     <View style={styles.wrap}>
@@ -132,7 +195,14 @@ export function ResultsMap({
         testID="results-map"
         style={StyleSheet.absoluteFill}
         initialRegion={start}
-        onRegionChangeComplete={(r) => setRegion(r)}
+        onRegionChangeComplete={(r) => {
+          setRegion(r);
+          if (fitting.current) {
+            fitting.current = false;
+            setSearchedAt(r);
+          }
+        }}
+        onPress={onMapPress}
         toolbarEnabled={false}
         rotateEnabled={false}
         pitchEnabled={false}
@@ -146,8 +216,8 @@ export function ResultsMap({
               <Marker
                 key={g.key}
                 coordinate={{ latitude: g.latitude, longitude: g.longitude }}
-                onPress={() => zoomInto(g)}
-                accessibilityLabel={`${g.ids.length} stays here. Zoom in`}
+                onPress={() => openGroup(g)}
+                accessibilityLabel={`${g.ids.length} stays here`}
               >
                 <GroupPin count={g.ids.length} />
               </Marker>
@@ -159,20 +229,20 @@ export function ResultsMap({
             <Marker
               key={g.key}
               coordinate={{ latitude: row.public_lat, longitude: row.public_lng }}
-              onPress={() => select(row.id)}
+              onPress={() => choose(row.id)}
               accessibilityLabel={`${row.title}, ${formatNaira(price)}`}
-              zIndex={selected === row.id ? 2 : 1}
+              zIndex={chosen === row.id ? 2 : 1}
             >
-              <PricePin priceKobo={price} selected={selected === row.id} />
+              <PricePin priceKobo={price} selected={chosen === row.id} />
             </Marker>
           );
         })}
       </MapView>
 
       <View style={styles.top} pointerEvents="box-none">
-        <View style={styles.approx}>
-          <Text variant="small">{APPROXIMATE}</Text>
-        </View>
+        <Pill>{APPROXIMATE}</Pill>
+        {offline ? <Pill>{OFFLINE}</Pill> : null}
+        {!searching && !offline && listings.length === 0 ? <Pill>{NOTHING_HERE}</Pill> : null}
         {showSearchArea ? (
           <Button
             label="Search this area"
@@ -192,19 +262,65 @@ export function ResultsMap({
         height={height}
         onHeightChange={setHeight}
       >
-        <FlatList
-          ref={listRef}
-          data={listings}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.6}
-          onViewableItemsChanged={onViewable}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-          onScrollToIndexFailed={() => undefined}
-          initialNumToRender={3}
-          windowSize={5}
-        />
+        {notes.length > 0 ? (
+          <View style={styles.notes}>
+            <Notice messages={notes} />
+          </View>
+        ) : null}
+        {chosen ? (
+          <View>
+            {/* The chosen stay, with its neighbours a swipe away; swiping moves the yellow pin. */}
+            <FlatList
+              ref={pagerRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              data={listings}
+              keyExtractor={(item) => item.id}
+              renderItem={renderPage}
+              initialScrollIndex={Math.max(0, chosenIndex)}
+              getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+              onMomentumScrollEnd={(e) => {
+                const index = Math.round(e.nativeEvent.contentOffset.x / width);
+                const next = listings[index];
+                if (next) setSelected(next.id);
+              }}
+              initialNumToRender={1}
+              windowSize={3}
+            />
+            <View style={styles.notes}>
+              <Button variant="quiet" label="Show all stays" onPress={() => setSelected(null)} />
+            </View>
+          </View>
+        ) : (
+          <FlatList
+            data={listings}
+            keyExtractor={(item) => item.id}
+            renderItem={renderItem}
+            ListHeaderComponent={
+              moreLine ? (
+                <View style={styles.notes}>
+                  <Text variant="small" color="soft">
+                    {moreLine}
+                  </Text>
+                </View>
+              ) : undefined
+            }
+            ListFooterComponent={
+              loadingMore ? (
+                <ActivityIndicator
+                  accessibilityLabel="Loading more stays"
+                  color={colors.indigo}
+                  style={styles.more}
+                />
+              ) : undefined
+            }
+            onEndReached={onEndReached}
+            onEndReachedThreshold={0.6}
+            initialNumToRender={3}
+            windowSize={5}
+          />
+        )}
       </ResultsSheet>
     </View>
   );
@@ -220,7 +336,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.s,
   },
-  approx: {
+  pill: {
     backgroundColor: colors.white,
     borderRadius: radius.round,
     paddingHorizontal: space.m,
@@ -231,10 +347,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.indigo,
     borderRadius: radius.round,
     paddingHorizontal: space.m,
-    paddingVertical: space.xs + 2,
+    paddingVertical: pin.paddingVertical,
     ...floatShadow,
-    borderWidth: 1.5,
+    borderWidth: pin.border,
     borderColor: colors.white,
   },
+  notes: { paddingHorizontal: screenMargin, paddingBottom: space.m },
   card: { paddingHorizontal: screenMargin, paddingBottom: space.xl },
+  more: { margin: space.xl },
 });
