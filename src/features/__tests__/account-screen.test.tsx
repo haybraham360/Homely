@@ -7,8 +7,10 @@ import { Alert, type AlertButton } from 'react-native';
 import { AccountScreen } from '../account/account-screen';
 import { AccountError, deleteAccount, fetchProfile, saveName, signOut } from '../account/api';
 import { useSession } from '../account/session';
+import { clearRecent } from '../search/recent';
 
 jest.mock('../account/session', () => ({ useSession: jest.fn() }));
+jest.mock('../search/recent', () => ({ clearRecent: jest.fn(async () => {}) }));
 jest.mock('../account/after-sign-in', () => ({ askToSignIn: jest.fn() }));
 jest.mock('../account/api', () => ({
   ...jest.requireActual('../account/api'),
@@ -132,4 +134,68 @@ it('details that will not load offer to try again', async () => {
   ).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByDisplayValue('Ada')).toBeOnTheScreen();
+});
+
+it('does not say "Not added yet" about a phone it could not load', async () => {
+  jest.mocked(fetchProfile).mockRejectedValueOnce({ message: 'boom' });
+  await render(wrap(<AccountScreen />));
+  await screen.findByText("Your details aren't loading right now. Try again in a minute.");
+  expect(screen.queryByText(/Not added yet/)).toBeNull();
+});
+
+it('a delete it cannot confirm never claims nothing was deleted', async () => {
+  answerAlert('Delete account');
+  jest.mocked(deleteAccount).mockRejectedValue(new AccountError('unavailable'));
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Delete account' }));
+  expect(
+    await screen.findByText("We couldn't confirm your account was deleted. Try again in a minute."),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText(/Nothing was deleted/)).toBeNull();
+});
+
+it('an ended sign-in signs out here, so signing in again is one tap away', async () => {
+  const alert = answerAlert('Delete account');
+  jest.mocked(deleteAccount).mockRejectedValue(new AccountError('not_signed_in'));
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Delete account' }));
+  await waitFor(() => expect(signOut).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      'Signed out',
+      expect.stringMatching(/Sign in again to check/),
+    ),
+  );
+});
+
+it('deleting also forgets recent searches on this phone', async () => {
+  answerAlert('Delete account');
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Delete account' }));
+  await waitFor(() => expect(clearRecent).toHaveBeenCalled());
+});
+
+it('signing out forgets recent searches too', async () => {
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(clearRecent).toHaveBeenCalled());
+});
+
+it('a name that will not save says so', async () => {
+  jest.mocked(saveName).mockRejectedValue({ message: 'boom' });
+  await render(wrap(<AccountScreen />));
+  await fireEvent.changeText(await screen.findByDisplayValue('Ada'), 'Adaeze');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+  expect(
+    await screen.findByText("Your name isn't saving right now. Try again in a minute."),
+  ).toBeOnTheScreen();
+});
+
+it('a sign-out that fails says so', async () => {
+  jest.mocked(signOut).mockRejectedValue({ message: 'boom' });
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+  expect(
+    await screen.findByText("Signing out isn't working right now. Try again in a minute."),
+  ).toBeOnTheScreen();
 });

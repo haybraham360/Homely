@@ -62,7 +62,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 - Later: a free Supabase account for the hosted staging database.
 - **Phase 6 sign-in, now:** only email codes. Google and Apple sign-in need a Google Cloud project and an Apple Developer account (paid). If and when you want them, Claude Code will list the steps. On iPhones, Apple sign-in must be offered wherever Google is.
 - **Phase 6 hosted settings (when the hosted project exists):** set the email code to last 10 minutes (`otp_expiry` 600; the hosted default is an hour, and the app and email say 10 minutes), and set up an email sender of your own, since Supabase's built-in one sends only a few emails an hour.
-- **Phase 6, help, terms and privacy:** the Account tab needs a support contact (email, phone or WhatsApp) and web addresses for the terms and privacy policy (docs/12). Host accounts can't be deleted in the app; their message says "Contact the Homely team", which needs that contact.
+- **Phase 6, help, terms and privacy:** the Account tab needs the WhatsApp support number (docs/13 chose a WhatsApp line) and web addresses for the terms and privacy policy (docs/12). Host accounts can't be deleted in the app; their message says "Contact the Homely team", which needs that contact.
 - **Phase 6 phone checks** (Account tab, Sign in; codes arrive in the Mac's test inbox at http://127.0.0.1:54324):
   1. Sign in with any email, type the code, give a first name, and land back on Account.
   2. With the keyboard up and the largest text size, "Sign in", "Send a new code" and "Use a different email" can all be reached.
@@ -71,6 +71,7 @@ Claude Code updates this at the end of every working session. Keep it short.
   5. Quick double tap on "Sign in" on Trips opens one sheet.
   6. Signed out, tap a heart in Results: sign in, and you're back on Results with the heart filled. The stay is in the Saved tab.
   7. In Saved, tap a heart off: the stay leaves the list. Pull down to refresh.
+  9. In Account, with the largest text: a long email wraps, and "Save name" stays above the keyboard. A name like "Adébáyọ̀" saves and shows correctly.
   8. In Account, change your name and tap Save name. Then Delete account: it asks first; "Delete account" signs you out and says it's done. (Needs the local function server running, which Claude Code starts.)
 
 ## Known problems

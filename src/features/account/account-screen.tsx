@@ -4,13 +4,22 @@
 import type { Session } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  View,
+  type TextInput,
+} from 'react-native';
+
+import { clearRecent } from '@/features/search/recent';
 
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
-import { Field } from '@/ui/field';
+import { Field, type FieldHandle } from '@/ui/field';
 import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
 import { Skeleton } from '@/ui/skeleton';
@@ -34,29 +43,40 @@ import { checkFirstName, FIRST_NAME_MAX, signInErrorCode, signOutWords } from '.
 export function AccountScreen() {
   const { ready, session } = useSession();
   return (
-    <Screen title="Account">
-      {!ready ? (
-        <Skeleton height={96} />
-      ) : session ? (
-        <SignedIn session={session} />
-      ) : (
-        <EmptyState
-          icon="user"
-          title="Sign in to manage your account"
-          message="Save stays, book and message hosts once you're signed in."
-          action={{ label: 'Sign in', onPress: () => askToSignIn() }}
-        />
-      )}
-      {__DEV__ ? (
-        <Button
-          label="Component gallery"
-          variant="quiet"
-          icon="grid"
-          hint="Development only"
-          onPress={() => router.push('/gallery')}
-        />
-      ) : null}
-    </Screen>
+    <KeyboardAvoidingView
+      style={styles.fill}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <Screen title="Account">
+        {!ready ? (
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Loading your account"
+          >
+            <Skeleton height={96} />
+          </View>
+        ) : session ? (
+          <SignedIn session={session} />
+        ) : (
+          <EmptyState
+            icon="user"
+            title="Sign in to manage your account"
+            message="Save stays, book and message hosts once you're signed in."
+            action={{ label: 'Sign in', onPress: () => askToSignIn() }}
+          />
+        )}
+        {__DEV__ ? (
+          <Button
+            label="Component gallery"
+            variant="quiet"
+            icon="grid"
+            hint="Development only"
+            onPress={() => router.push('/gallery')}
+          />
+        ) : null}
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -68,11 +88,15 @@ function SignedIn({ session }: { session: Session }) {
     queryFn: () => fetchProfile(userId),
   });
 
-  // Nothing one person saw is kept for the next person on this phone.
+  // Nothing one person saw or typed is kept for the next person on this phone.
+  async function forgetThisPhone() {
+    queryClient.clear();
+    await clearRecent().catch(() => {});
+  }
   const leave = useMutation({
     mutationFn: signOut,
     networkMode: 'always',
-    onSuccess: () => queryClient.clear(),
+    onSuccess: forgetThisPhone,
   });
   const remove = useMutation({
     mutationFn: () => deleteAccount(),
@@ -80,8 +104,17 @@ function SignedIn({ session }: { session: Session }) {
     onSuccess: async () => {
       // The server has already ended every session; this clears the one kept on this phone.
       await signOut().catch(() => {});
-      queryClient.clear();
+      await forgetThisPhone();
       Alert.alert('Account deleted', 'Your account and personal details have been removed.');
+    },
+    onError: async (error) => {
+      // The session has ended (perhaps by a deletion that finished): show the signed-out
+      // screen so signing in again is one tap away.
+      if (error instanceof AccountError && error.code === 'not_signed_in') {
+        await signOut().catch(() => {});
+        await forgetThisPhone();
+        Alert.alert('Signed out', deleteWords('not_signed_in'));
+      }
     },
   });
 
@@ -103,7 +136,7 @@ function SignedIn({ session }: { session: Session }) {
           <Skeleton height={180} />
         </View>
       ) : profile.data ? (
-        <NameForm userId={userId} profile={profile.data} />
+        <NameForm userId={userId} profile={profile.data} busy={remove.isPending} />
       ) : (
         <Notice
           tone={profile.fetchStatus === 'paused' ? 'warning' : 'error'}
@@ -121,14 +154,16 @@ function SignedIn({ session }: { session: Session }) {
         <Text variant="body">{session.user.email}</Text>
       </View>
 
-      <View style={styles.section}>
-        <Text variant="heading" accessibilityRole="header">
-          Phone
-        </Text>
-        <Text variant="body" color={profile.data?.phone ? 'ink' : 'soft'}>
-          {profile.data?.phone ?? NO_PHONE}
-        </Text>
-      </View>
+      {profile.data ? (
+        <View style={styles.section}>
+          <Text variant="heading" accessibilityRole="header">
+            Phone
+          </Text>
+          <Text variant="body" color={profile.data.phone ? 'ink' : 'soft'}>
+            {profile.data.phone ?? NO_PHONE}
+          </Text>
+        </View>
+      ) : null}
 
       {leave.error ? <Notice tone="error" messages={signOutWords(leave.error)} /> : null}
       <Button
@@ -162,7 +197,8 @@ function SignedIn({ session }: { session: Session }) {
   );
 }
 
-function NameForm({ userId, profile }: { userId: string; profile: Profile }) {
+function NameForm({ userId, profile, busy }: { userId: string; profile: Profile; busy: boolean }) {
+  const lastField = useRef<FieldHandle>(null);
   const queryClient = useQueryClient();
   const [first, setFirst] = useState(profile.first_name);
   const [last, setLast] = useState(profile.last_name);
@@ -217,6 +253,9 @@ function NameForm({ userId, profile }: { userId: string; profile: Profile }) {
         textContentType="givenName"
         autoCapitalize="words"
         maxLength={FIRST_NAME_MAX}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => lastField.current?.focus()}
       />
       <Field
         label="Last name (optional)"
@@ -227,10 +266,13 @@ function NameForm({ userId, profile }: { userId: string; profile: Profile }) {
           edited();
         }}
         error={errors.last}
+        ref={lastField}
         autoComplete="family-name"
         textContentType="familyName"
         autoCapitalize="words"
         maxLength={FIRST_NAME_MAX}
+        returnKeyType="done"
+        onSubmitEditing={() => changed && submit()}
       />
       {save.error ? (
         <Notice tone="error" messages={nameSaveWords(signInErrorCode(save.error) === 'offline')} />
@@ -246,6 +288,7 @@ function NameForm({ userId, profile }: { userId: string; profile: Profile }) {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   sections: { gap: space.xl },
   section: { gap: space.s },
 });

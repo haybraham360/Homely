@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentRef, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors, minTouch, radius, space, textStyles } from '@/theme';
@@ -7,14 +7,18 @@ import { Icon } from './icon';
 import { Text } from './text';
 import { useAnnounce } from './use-announce';
 
+/** What a ref to a Field points at, for moving focus to it. */
+export type FieldHandle = ComponentRef<typeof TextInput>;
+
 type Props = Omit<TextInputProps, 'style' | 'placeholderTextColor'> & {
   label: string;
   hint?: string;
   error?: string;
+  ref?: Ref<FieldHandle>;
 };
 
 /** A labelled text box. Errors are shown in words with an icon, under the box. */
-export function Field({ label, hint, error, onFocus, onBlur, ...input }: Props) {
+export function Field({ label, hint, error, onFocus, onBlur, ref, ...input }: Props) {
   const [focused, setFocused] = useState(false);
   useAnnounce(error);
 
@@ -30,6 +34,7 @@ export function Field({ label, hint, error, onFocus, onBlur, ...input }: Props) 
       ) : null}
       <TextInput
         {...input}
+        ref={ref}
         accessibilityLabel={error ? `${label}, ${error}` : label}
         accessibilityHint={hint}
         placeholderTextColor={colors.soft}

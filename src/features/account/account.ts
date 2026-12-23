@@ -20,11 +20,11 @@ export function deleteWords(code: DeleteErrorCode): string {
     case 'host_contact_support':
       return 'You host stays on Homely, so we close host accounts with you. Contact the Homely team.';
     case 'not_signed_in':
-      return 'Your sign-in has run out. Sign in again, then delete your account.';
+      return 'Your sign-in has ended, so you are signed out on this phone. If you were deleting your account, it may already be deleted. Sign in again to check.';
     case 'offline':
       return "You're offline. Connect to the internet, then try again.";
     case 'unavailable':
-      return "Deleting your account isn't working right now. Nothing was deleted. Try again in a minute.";
+      return "We couldn't confirm your account was deleted. Try again in a minute.";
   }
 }
 
