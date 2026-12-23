@@ -28,6 +28,7 @@ import { colors, screenMargin, space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { IconButton } from '@/ui/icon-button';
+import { MapButton } from '@/ui/map-button';
 import { Notice } from '@/ui/notice';
 import { RequestBox } from '@/ui/request-box';
 import { SentenceBar, type SentencePiece } from '@/ui/sentence-bar';
@@ -49,7 +50,10 @@ import {
   toStayCard,
   type Field,
 } from './present';
+import { EMPTY_FILTERS } from './filters';
+import { searchThisArea } from './map';
 import { requestFromParams, type ResultsParams } from './results-params';
+import { ResultsMap } from './results-map';
 
 const NOT_A_SEARCH = 'Tell us about the stay you want, like "studio in Yaba for two nights".';
 const NOTHING_FOUND = 'No stay matches all of this. Change one of the yellow parts.';
@@ -116,6 +120,7 @@ function Results({
   const [followUp, setFollowUp] = useState('');
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const [oneLine, setOneLine] = useState(false);
+  const [mode, setMode] = useState<'list' | 'map'>('list');
   const [changed, setChanged] = useState<{ key: string; id: number } | undefined>();
   const [visible, setVisible] = useState<ReadonlySet<string>>(new Set());
   // The last answer that worked, so a failed change still shows a sentence to tap.
@@ -228,6 +233,19 @@ function Results({
     </View>
   );
 
+  function loadMore() {
+    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+  }
+  const resultFilters = first?.filters ?? null;
+  const onOpenStayFromMap = useCallback(
+    (id: string) => openStay(id, resultFilters ?? request.filters ?? EMPTY_FILTERS),
+    [resultFilters, request.filters],
+  );
+  // The map stays up while a "Search this area" search runs, so it doesn't jump away.
+  const mapActive = mode === 'map' && !error && (searching || first?.outcome === 'results');
+  const showMapButton =
+    mapActive || (!searching && first?.outcome === 'results' && listings.length > 0);
+
   let body: ReactNode = null;
   if (searching) {
     body = (
@@ -334,36 +352,58 @@ function Results({
         ) : null}
       </View>
 
-      {body ?? (
-        <FlatList
-          data={listings}
-          keyExtractor={(item) => item.id}
-          ListHeaderComponent={header}
-          renderItem={renderItem}
-          extraData={visible}
-          onEndReached={() => {
-            if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
-          }}
-          onEndReachedThreshold={0.6}
-          ListFooterComponent={
-            query.isFetchingNextPage ? (
-              <ActivityIndicator
-                accessibilityLabel="Loading more stays"
-                color={colors.indigo}
-                style={styles.more}
-              />
-            ) : undefined
+      {mapActive && filters ? (
+        <ResultsMap
+          listings={listings}
+          filters={filters}
+          title={first ? countLine(first.total, first.filters.sort) : 'Searching'}
+          searching={searching}
+          onSearchArea={(bounds) =>
+            run({ text: null, filters: searchThisArea(filters, bounds) }, 'place')
           }
-          onScroll={onScroll}
-          scrollEventThrottle={32}
-          onViewableItemsChanged={onViewable}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 20 }}
-          initialNumToRender={3}
-          windowSize={7}
-          removeClippedSubviews
-          contentContainerStyle={styles.list}
+          onOpenStay={onOpenStayFromMap}
+          onEndReached={loadMore}
         />
+      ) : (
+        (body ?? (
+          <FlatList
+            data={listings}
+            keyExtractor={(item) => item.id}
+            ListHeaderComponent={header}
+            renderItem={renderItem}
+            extraData={visible}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.6}
+            ListFooterComponent={
+              query.isFetchingNextPage ? (
+                <ActivityIndicator
+                  accessibilityLabel="Loading more stays"
+                  color={colors.indigo}
+                  style={styles.more}
+                />
+              ) : undefined
+            }
+            onScroll={onScroll}
+            scrollEventThrottle={32}
+            onViewableItemsChanged={onViewable}
+            viewabilityConfig={{ itemVisiblePercentThreshold: 20 }}
+            initialNumToRender={3}
+            windowSize={7}
+            removeClippedSubviews
+            contentContainerStyle={styles.list}
+          />
+        ))
       )}
+
+      {showMapButton ? (
+        <View style={styles.mapButton} pointerEvents="box-none">
+          <MapButton
+            label={mode === 'map' ? 'List' : 'Map'}
+            icon={mode === 'map' ? 'list' : 'map'}
+            onPress={() => setMode(mode === 'map' ? 'list' : 'map')}
+          />
+        </View>
+      ) : null}
 
       {filters ? (
         <FilterEditor
@@ -414,4 +454,5 @@ const styles = StyleSheet.create({
   list: { paddingBottom: space.xxxl },
   item: { paddingHorizontal: screenMargin, paddingBottom: space.xxl },
   more: { margin: space.xl },
+  mapButton: { position: 'absolute', bottom: space.xxl, left: 0, right: 0, alignItems: 'center' },
 });

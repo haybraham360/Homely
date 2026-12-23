@@ -5,6 +5,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ExploreScreen } from '../explore/explore-screen';
 import type { SearchResult } from '../search/api';
@@ -61,7 +62,11 @@ function wrap(children: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <GestureHandlerRootView>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </GestureHandlerRootView>
+  );
 }
 
 describe('Explore', () => {
@@ -137,6 +142,55 @@ describe('Results', () => {
   function withText(text: string) {
     jest.mocked(useLocalSearchParams).mockReturnValue({ s: handOff(text) });
   }
+
+  it('shows the same stays on the map, and Search this area sends bounds, never text', async () => {
+    withText('lekki under 150k');
+    answer = () => response({ filters: lekki, sentence, total: 3, listings: three });
+    await render(wrap(<ResultsScreen />));
+    expect(await screen.findByText('3 stays, best match first')).toBeOnTheScreen();
+    const inList = screen.getAllByRole('button', {
+      name: /Quiet two-bedroom off Admiralty Way/,
+    }).length;
+    expect(inList).toBe(3);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Map' }));
+    expect(screen.getByText('Locations are approximate until you book.')).toBeOnTheScreen();
+    // The sheet draws its stays once it knows the screen size, which tests don't have.
+    await fireEvent(screen.getByTestId('results-sheet-area'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } },
+    });
+    // At its lowest height the sheet hides its stays from screen readers on purpose.
+    expect(
+      screen.getAllByRole('button', {
+        name: /Quiet two-bedroom off Admiralty Way/,
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(inList);
+    expect(screen.queryByRole('button', { name: /Search this area/ })).toBeNull();
+
+    await fireEvent(
+      screen.getByTestId('results-map', { includeHiddenElements: true }),
+      'regionChangeComplete',
+      {
+        latitude: 6.6,
+        longitude: 3.3,
+        latitudeDelta: 0.1,
+        longitudeDelta: 0.1,
+      },
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /Search this area/ }));
+    await waitFor(() => expect(searches).toHaveLength(2));
+    const last = searches[1]!;
+    expect(last.text).toBeNull();
+    expect(last.filters).toMatchObject({
+      place_slugs: [],
+      near_slug: null,
+      bounds: { north: 6.65, south: 6.55, east: 3.35, west: 3.25 },
+    });
+    expect(screen.getByTestId('results-map', { includeHiddenElements: true })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'List' }));
+    expect(screen.queryByTestId('results-map', { includeHiddenElements: true })).toBeNull();
+  });
 
   it('shows the count, the stays and the notes', async () => {
     withText('lekki under 150k');
