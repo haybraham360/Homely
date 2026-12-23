@@ -4,7 +4,7 @@
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { todayInLagos } from '@/lib/dates';
@@ -17,6 +17,8 @@ import type { DateRange } from '@/ui/date-range';
 import { EditorSheet } from '@/ui/editor-sheet';
 import { EmptyState } from '@/ui/empty-state';
 import { FeatureRow } from '@/ui/feature-row';
+import { askToSignIn } from '@/features/account/after-sign-in';
+import { useSession } from '@/features/account/session';
 import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { IconButton } from '@/ui/icon-button';
 import { Notice } from '@/ui/notice';
@@ -124,6 +126,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undefined }) {
   const today = todayInLagos();
+  const { session } = useSession();
   const filters = useMemo(() => filtersFromParam(rawFilters), [rawFilters]);
   const [dates, setDates] = useState<ChosenDates | null>(() =>
     filters?.check_in && filters.check_out
@@ -204,9 +207,19 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   }
 
   function onBook() {
-    // Only with a total from quote_booking(). Booking and payment arrive in Phase 7.
-    if (!bar.canBook) return;
-    Alert.alert('Booking opens soon', "You can't book in this test version yet.");
+    // Only with dates and a total from quote_booking(). The hold starts on the pay screen.
+    if (!bar.canBook || !dates) return;
+    const href = {
+      pathname: '/book/[id]' as const,
+      params: {
+        id: stay.id,
+        check_in: dates.checkIn,
+        check_out: dates.checkOut,
+        guests: String(guests),
+      },
+    };
+    if (session) router.push(href);
+    else askToSignIn(() => router.push(href));
   }
 
   async function share() {
