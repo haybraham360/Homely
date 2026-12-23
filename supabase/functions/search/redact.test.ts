@@ -18,3 +18,9 @@ Deno.test('redactDeep cleans every string in a parsed search', () => {
     { keywords: 'ring [phone]', cannot_filter: ['host is [email]'], guests: 2, places: [] },
   );
 });
+
+Deno.test('slashes count as phone separators; budget ranges are not phone numbers', () => {
+  assertEquals(redact('0803/123/4567'), '[phone]');
+  assertEquals(redact('budget 50000-80000 naira'), 'budget 50000-80000 naira');
+  assertEquals(redact('budget 150000 - 1200000'), 'budget 150000 - 1200000');
+});

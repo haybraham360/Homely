@@ -29,8 +29,14 @@ export interface SearchDeps {
   publishableKeys: string[];
   /** Null when there is no Claude key: every search uses the simple parser. */
   claude: ParseFn | null;
-  /** Claude calls a day, across everyone. 0 turns Claude off. */
+  /** Claude calls a day, across everyone. 0 turns Claude off. Signed-out searches may use half. */
   dailyClaudeLimit: number;
+  /**
+   * How many proxies in front of the function add an address to x-forwarded-for.
+   * The caller's address is that many entries from the right: entries further left
+   * are whatever the caller sent. Default 1. Check on the hosted project (PROGRESS.md).
+   */
+  proxyHops?: number;
   now: () => number;
   /** The signed-in person's id from a verified session token, or null. */
   userIdFrom: (authorization: string) => Promise<string | null>;
@@ -50,6 +56,8 @@ export interface SearchDeps {
 }
 
 const MAX_TEXT = 300;
+/** A full request with every filter is under 2 KB. */
+const MAX_BODY_BYTES = 16 * 1024;
 const PAGE_SIZE = 20;
 const CLAUDE_TIME_MS = 5000;
 const HOUR = 3600;
@@ -65,9 +73,10 @@ function error(status: number, code: string, message: string): Response {
   return Response.json({ error: { code, message } }, { status });
 }
 
-/** The first address in x-forwarded-for is the caller's. */
-function callerIp(req: Request): string {
-  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+/** The address our own proxy added: counted from the right, never the caller's own first entry. */
+function callerIp(req: Request, hops: number): string {
+  const entries = (req.headers.get('x-forwarded-for') ?? '').split(',').map((e) => e.trim()).filter(Boolean);
+  return entries[entries.length - Math.max(1, hops)] ?? entries[0] ?? 'unknown';
 }
 
 function totalOf(rows: ListingRow[]): number {
@@ -77,6 +86,20 @@ function totalOf(rows: ListingRow[]): number {
 
 function withoutCount(rows: ListingRow[]): Record<string, unknown>[] {
   return rows.map(({ total_count: _count, ...row }) => row);
+}
+
+/**
+ * The daily Claude limit. Windows follow UTC days, so it resets at 01:00 in Lagos.
+ * Signed-out searches share at most half, so a flood of them (even from faked
+ * addresses) can't use Claude up for signed-in guests.
+ */
+async function claudeAllowed(deps: SearchDeps, signedIn: boolean): Promise<boolean> {
+  const limit = deps.dailyClaudeLimit;
+  if (limit <= 0) return false;
+  if (!signedIn && !(await deps.hitRateLimit('search:claude:signed-out', DAY, Math.ceil(limit / 2)))) {
+    return false;
+  }
+  return await deps.hitRateLimit('search:claude', DAY, limit);
 }
 
 export function createHandler(deps: SearchDeps) {
@@ -90,9 +113,15 @@ export function createHandler(deps: SearchDeps) {
       return error(401, 'invalid_request', 'Missing or unknown API key.');
     }
 
+    const declared = Number(req.headers.get('content-length') ?? 0);
+    if (declared > MAX_BODY_BYTES) return error(413, 'invalid_request', 'The request is too large.');
     let body: unknown;
     try {
-      body = await req.json();
+      const raw = await req.text();
+      if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+        return error(413, 'invalid_request', 'The request is too large.');
+      }
+      body = JSON.parse(raw);
     } catch {
       return error(400, 'invalid_request', 'The request is not JSON.');
     }
@@ -109,7 +138,7 @@ export function createHandler(deps: SearchDeps) {
       // 1. Limit. The id comes from a verified session only, never from the body.
       const auth = req.headers.get('authorization') ?? '';
       const userId = auth ? await deps.userIdFrom(auth) : null;
-      const who = userId ? `user:${userId}` : `ip:${await deps.hashIp(callerIp(req))}`;
+      const who = userId ? `user:${userId}` : `ip:${await deps.hashIp(callerIp(req, deps.proxyHops ?? 1))}`;
       const allowed = text
         ? await deps.hitRateLimit(`search:${who}`, HOUR, userId ? LIMITS.signedIn : LIMITS.signedOut)
         : await deps.hitRateLimit(`search-filters:${who}`, HOUR, LIMITS.filtersOnly);
@@ -132,8 +161,7 @@ export function createHandler(deps: SearchDeps) {
       let parsed: ParsedSearch | null = null;
       let usedFallback = false;
       if (text) {
-        if (deps.claude && deps.dailyClaudeLimit > 0 &&
-          await deps.hitRateLimit(`search:claude:${today}`, DAY, deps.dailyClaudeLimit)) {
+        if (deps.claude && await claudeAllowed(deps, userId !== null)) {
           const result = await parseWithClaude(
             deps.claude,
             { text, refs, today, current },

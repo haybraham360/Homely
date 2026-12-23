@@ -120,7 +120,7 @@ Deno.test('signed out: 20 parsed searches an hour per hashed address', async () 
   const res = await createHandler(f.deps)(post({ text: 'yaba', filters: null }));
   assertEquals(res.status, 429);
   assertEquals((await json(res)).error.code, 'rate_limited');
-  assertEquals(f.buckets[0], { bucket: 'search:ip:hash(203.0.113.7)', window: 3600, max: 20 });
+  assertEquals(f.buckets[0], { bucket: 'search:ip:hash(10.0.0.1)', window: 3600, max: 20 });
   assertEquals(f.searches.length, 0);
 });
 
@@ -131,7 +131,7 @@ Deno.test('signed in: 60 an hour per person, from the session only', async () =>
   // A token that does not check out counts as signed out.
   const g = fake();
   await createHandler(g.deps)(post({ text: 'yaba', filters: null }, { authorization: 'Bearer forged' }));
-  assertEquals(g.buckets[0]!.bucket, 'search:ip:hash(203.0.113.7)');
+  assertEquals(g.buckets[0]!.bucket, 'search:ip:hash(10.0.0.1)');
 });
 
 Deno.test('Claude reads the text when the key is set, within the daily limit', async () => {
@@ -139,11 +139,13 @@ Deno.test('Claude reads the text when the key is set, within the daily limit', a
   f.deps.claude = claudeReturns(parsed({ places: ['ikoyi'], guests: 2 }), f);
   const out = await json(await createHandler(f.deps)(post({ text: 'ikoyi for two', filters: null })));
   assertEquals([f.claudeCalls, out.used_fallback, out.filters.place_slugs, out.filters.guests], [1, false, ['ikoyi'], 2]);
-  assert(f.buckets.some((b) => b.bucket === 'search:claude:2026-12-22' && b.window === 86400 && b.max === 1000));
+  assert(f.buckets.some((b) => b.bucket === 'search:claude' && b.window === 86400 && b.max === 1000));
+  // Signed-out searches share at most half the daily Claude limit.
+  assert(f.buckets.some((b) => b.bucket === 'search:claude:signed-out' && b.window === 86400 && b.max === 500));
 });
 
 Deno.test('past the daily limit, the simple parser is used', async () => {
-  const f = fake({}, { limitHit: 'search:claude:' });
+  const f = fake({}, { limitHit: 'search:claude' });
   f.deps.claude = claudeReturns(parsed({ places: ['ikoyi'] }), f);
   const out = await json(await createHandler(f.deps)(post({ text: 'yaba', filters: null })));
   assertEquals([f.claudeCalls, out.used_fallback, out.filters.place_slugs], [0, true, ['yaba']]);
@@ -198,7 +200,7 @@ Deno.test('edits and paging never call Claude, and the next page is not loosened
   const filters = { ...EMPTY_FILTERS, place_slugs: ['yaba'], bedrooms_min: 3 };
   const out = await json(await createHandler(f.deps)(post({ text: null, filters, offset: 20 })));
   assertEquals([f.claudeCalls, f.searches.length, f.searches[0]!.offset, out.outcome], [0, 1, 20, 'results']);
-  assertEquals(f.buckets.map((b) => b.bucket), ['search-filters:ip:hash(203.0.113.7)']);
+  assertEquals(f.buckets.map((b) => b.bucket), ['search-filters:ip:hash(10.0.0.1)']);
   assertEquals(f.logs.length, 0);
 });
 
@@ -235,4 +237,42 @@ Deno.test('a search the database refuses is invalid_request; other failures say 
   const body = await json(res2);
   assertEquals([res2.status, body.error.code], [500, 'search_unavailable']);
   assert(!JSON.stringify(body).includes('10.0.0.5'));
+});
+
+Deno.test('a faked first address does not get a new allowance: the address our gateway added is used', async () => {
+  const f = fake();
+  const h = createHandler(f.deps);
+  for (const fakeFirst of ['1.2.3.4', '5.6.7.8']) {
+    await h(post({ text: 'yaba', filters: null }, { 'x-forwarded-for': `${fakeFirst}, 198.51.100.4` }));
+  }
+  assertEquals(f.buckets.filter((b) => b.bucket.startsWith('search:ip:')).map((b) => b.bucket), [
+    'search:ip:hash(198.51.100.4)',
+    'search:ip:hash(198.51.100.4)',
+  ]);
+});
+
+Deno.test('signed-in searches are not held back by the signed-out share of Claude', async () => {
+  const f = fake({}, { limitHit: 'search:claude:signed-out' });
+  f.deps.claude = claudeReturns(parsed({ places: ['ikoyi'] }), f);
+  const out = await json(await createHandler(f.deps)(post({ text: 'ikoyi', filters: null }, { authorization: 'Bearer user-token' })));
+  assertEquals([f.claudeCalls, out.used_fallback], [1, false]);
+  const g = fake({}, { limitHit: 'search:claude:signed-out' });
+  g.deps.claude = claudeReturns(parsed({ places: ['ikoyi'] }), g);
+  const anon = await json(await createHandler(g.deps)(post({ text: 'yaba', filters: null })));
+  assertEquals([g.claudeCalls, anon.used_fallback], [0, true]);
+});
+
+Deno.test('oversized requests are refused before any work', async () => {
+  const f = fake();
+  const h = createHandler(f.deps);
+  const many = Array.from({ length: 21 }, () => 'wifi');
+  const filters = { ...EMPTY_FILTERS, amenities: many };
+  for (const body of [{ text: null, filters }, { text: 'yaba', filters: null, offset: 1001 }]) {
+    const res = await h(post(body));
+    assertEquals(res.status, 400, JSON.stringify(body).slice(0, 60));
+  }
+  const huge = await h(post({ text: 'yaba', filters: null, padding: 'x'.repeat(20_000) }));
+  assertEquals(huge.status, 413);
+  assertEquals((await json(huge)).error.code, 'invalid_request');
+  assertEquals(f.buckets.length, 0);
 });

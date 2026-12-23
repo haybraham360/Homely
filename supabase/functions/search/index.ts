@@ -32,6 +32,8 @@ if (!url || !secretKey || publishableKeys.length === 0) {
 const anthropicKey = Deno.env.get('ANTHROPIC_API_KEY') || null;
 const dailyLimit = Number.parseInt(Deno.env.get('SEARCH_DAILY_LIMIT') ?? '', 10);
 const ipSalt = Deno.env.get('IP_HASH_SALT') ?? '';
+// Proxies in front of the function that add to x-forwarded-for. Check on the hosted project.
+const proxyHops = Number.parseInt(Deno.env.get('TRUSTED_PROXY_HOPS') ?? '1', 10) || 1;
 
 // Bypasses row level security. Used only for the calls below, never with guest input as SQL.
 const admin = createClient(url, secretKey, {
@@ -65,6 +67,7 @@ Deno.serve(
     claude: anthropicKey ? clientParse(anthropicKey) : null,
     // Unset or unreadable means no Claude calls at all: fail closed on cost.
     dailyClaudeLimit: Number.isFinite(dailyLimit) && dailyLimit > 0 ? dailyLimit : 0,
+    proxyHops,
     now: () => Date.now(),
 
     async userIdFrom(authorization) {

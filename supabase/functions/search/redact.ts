@@ -3,12 +3,15 @@
 
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
 // A run of digits with optional spaces, dashes, dots or brackets and a leading +.
-const DIGIT_RUN = /\+?\d[\d\s().-]*\d/g;
+const DIGIT_RUN = /\+?\d[\d\s()./-]*\d/g;
+/** "50000-80000": two amounts with a dash, neither starting with 0, is a price range. */
+const RANGE = /^[1-9]\d{0,6}\s*-\s*[1-9]\d{0,6}$/;
 /** Nigerian numbers have 11 digits (0803…) or 13 with 234. Anything from 10 digits counts. */
 const PHONE_DIGITS = 10;
 
 export function redact(text: string): string {
   return text.replace(EMAIL, '[email]').replace(DIGIT_RUN, (run) => {
+    if (RANGE.test(run)) return run;
     const digits = run.replace(/\D/g, '').length;
     // Dates like 2026-12-25 have 8 digits and budgets far fewer than 10, so they stay.
     return digits >= PHONE_DIGITS ? '[phone]' : run;

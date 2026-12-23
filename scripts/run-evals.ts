@@ -194,4 +194,8 @@ console.log(`  Median ${Math.round(sorted[Math.floor(sorted.length / 2)]!)} ms, 
 console.log(`  Tokens: ${usage.input} in, ${usage.cacheRead} read from cache, ${usage.cacheWrite} written to cache, ${usage.output} out`);
 console.log(`  About $${cost.toFixed(4)} this run, $${answered ? ((cost / answered) * 1000).toFixed(2) : '?'} per 1,000 searches`);
 
+if (failed === cases.length) {
+  console.log('\nNo case got an answer. Check the key in supabase/functions/.env and the account\'s credit.');
+}
+
 Deno.exit(passed ? 0 : 1);

@@ -43,8 +43,8 @@ export type ParsedSearch = z.infer<typeof ParsedSearch>;
 
 /** 2. What the server builds from it, after checks. This is the JSON passed to search_listings(). */
 export const ResolvedFilters = z.object({
-  place_slugs: z.array(z.string()),
-  excluded_place_slugs: z.array(z.string()),
+  place_slugs: z.array(z.string()).max(20),
+  excluded_place_slugs: z.array(z.string()).max(20),
   near_slug: z.string().nullable(),
   check_in: isoDate.nullable(),
   check_out: isoDate.nullable(),
@@ -55,9 +55,9 @@ export const ResolvedFilters = z.object({
   bedrooms_min: z.number().int().min(0).max(15).nullable(),
   beds_min: z.number().int().min(1).max(40).nullable(),
   bathrooms_min: z.number().int().min(1).max(20).nullable(),
-  property_types: z.array(z.enum(PROPERTY_TYPES)),
-  amenities: z.array(z.enum(AMENITIES)),
-  vibes: z.array(z.enum(VIBES)),
+  property_types: z.array(z.enum(PROPERTY_TYPES)).max(20),
+  amenities: z.array(z.enum(AMENITIES)).max(20),
+  vibes: z.array(z.enum(VIBES)).max(20),
   nightly_min_kobo: z.number().int().nullable(),
   nightly_max_kobo: z.number().int().nullable(),
   total_max_kobo: z.number().int().nullable().describe('Whole-stay limit, all fees included'),
@@ -80,7 +80,7 @@ export const SentencePart = z.object({
 export const SearchRequest = z.object({
   text: z.string().trim().min(1).max(300).nullable(),   // null when only filters or the page changed
   filters: ResolvedFilters.nullable(),                  // current filters: a follow-up, a tapped edit, or paging
-  offset: z.number().int().min(0).default(0),
+  offset: z.number().int().min(0).max(1000).default(0),       // 50 pages
 }).refine((r) => r.text !== null || r.filters !== null, 'Send text, filters, or both');
 
 export const SearchResponse = z.object({

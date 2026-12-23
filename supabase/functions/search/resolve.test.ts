@@ -203,3 +203,11 @@ Deno.test('the result always passes the contract', async () => {
   const r = resolveParsed(parsed({ places: ['ikoyi'], guests: 3, budget_max_naira: 500000, amenities: ['pool'] }), ctx);
   assert(ResolvedFilters.safeParse(r.filters).success);
 });
+
+Deno.test('checkFilters: repeated amenities and vibes are removed', () => {
+  const r = checkFilters(
+    { ...EMPTY_FILTERS, amenities: ['wifi', 'wifi', 'pool'], vibes: ['quiet', 'quiet'], property_types: ['villa', 'villa'] },
+    { refs, today: TODAY },
+  );
+  assertEquals([r.filters.amenities, r.filters.vibes, r.filters.property_types], [['wifi', 'pool'], ['quiet'], ['villa']]);
+});

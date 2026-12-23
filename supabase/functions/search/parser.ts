@@ -53,7 +53,8 @@ export type ParseFn = (params: ParseParams, options: { timeout: number }) => Pro
 
 export function clientParse(apiKey: string): ParseFn {
   // Retries are ours: one, only for overload or server errors, inside the time limit.
-  const client = new Anthropic({ apiKey, maxRetries: 0 });
+  // logLevel off: the SDK must never write request bodies (guest text) to the logs.
+  const client = new Anthropic({ apiKey, maxRetries: 0, logLevel: 'off' });
   return (params, options) => client.messages.parse(params, options) as Promise<ParseReply>;
 }
 

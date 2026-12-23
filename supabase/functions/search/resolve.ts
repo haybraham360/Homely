@@ -55,6 +55,8 @@ interface Ctx {
 const DEFAULT_NIGHTS = 2;
 const MAX_NIGHTS = 90;
 const MAX_WINDOW_DAYS = 366;
+/** The contract's limit on place lists. */
+const MAX_PLACES = 20;
 /** ₦100 million a night is far beyond any real stay; anything above is a misread. */
 const MAX_NAIRA = 100_000_000;
 
@@ -193,6 +195,9 @@ export function checkFilters(
       ...filters,
       ...dates,
       place_slugs: knownSlugs(ctx.refs, filters.place_slugs),
+      property_types: unique(filters.property_types),
+      amenities: unique(filters.amenities),
+      vibes: unique(filters.vibes),
       excluded_place_slugs: knownSlugs(ctx.refs, filters.excluded_place_slugs),
       near_slug: near,
       keywords: filters.keywords?.trim() || null,
@@ -293,8 +298,8 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
     outcome: 'results',
     notes,
     filters: {
-      place_slugs: unique(placeSlugs),
-      excluded_place_slugs: unique(excluded),
+      place_slugs: unique(placeSlugs).slice(0, MAX_PLACES),
+      excluded_place_slugs: unique(excluded).slice(0, MAX_PLACES),
       near_slug: near,
       ...dates,
       guests: clamp(parsed.guests, 1, 30),
