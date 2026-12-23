@@ -1,0 +1,31 @@
+// Small values kept on this phone only (recent searches, chosen city, last home rows).
+// Never secrets. Anything unreadable is treated as missing.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { z } from 'zod';
+
+export async function readStored<T>(key: string, schema: z.ZodType<T>): Promise<T | null> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (raw === null) return null;
+    const parsed = schema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeStored(key: string, value: unknown): Promise<void> {
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or unavailable: the app still works, it just forgets.
+  }
+}
+
+export async function removeStored(key: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(key);
+  } catch {
+    // As above.
+  }
+}

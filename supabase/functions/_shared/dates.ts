@@ -128,6 +128,16 @@ export function formatDateRange(checkIn: IsoDate, checkOut: IsoDate, today: IsoD
   return `${a.d} ${MONTHS_SHORT[a.m - 1]} – ${b.d} ${MONTHS_SHORT[b.m - 1]}${year}`;
 }
 
+/**
+ * "This weekend": the first Friday on or after today, to Sunday (docs/reference/search-parser-prompt.md).
+ * On a Saturday or Sunday that is the next Friday (owner decision, docs/13).
+ */
+export function thisWeekend(today: IsoDate): { check_in: IsoDate; check_out: IsoDate } {
+  const day = new Date(toUtcMs(today)).getUTCDay();
+  const checkIn = addDays(today, (5 - day + 7) % 7);
+  return { check_in: checkIn, check_out: addDays(checkIn, 2) };
+}
+
 /** 'Friday'. */
 export function weekdayLong(value: IsoDate): string {
   const { y, m, d } = parse(value);

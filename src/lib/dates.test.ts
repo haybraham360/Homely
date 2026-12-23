@@ -1,4 +1,5 @@
 import {
+  thisWeekend,
   addDays,
   compareDates,
   formatDate,
@@ -153,5 +154,14 @@ describe('monthGrid', () => {
 
   it('handles February in a leap year', () => {
     expect(monthGrid(2028, 2).flat().filter(Boolean)).toHaveLength(29);
+  });
+});
+
+describe('thisWeekend', () => {
+  it('is the first Friday on or after today, to Sunday', () => {
+    expect(thisWeekend('2026-12-22')).toEqual({ check_in: '2026-12-25', check_out: '2026-12-27' }); // Tuesday
+    expect(thisWeekend('2026-12-25')).toEqual({ check_in: '2026-12-25', check_out: '2026-12-27' }); // Friday
+    expect(thisWeekend('2026-12-26')).toEqual({ check_in: '2027-01-01', check_out: '2027-01-03' }); // Saturday
+    expect(thisWeekend('2026-12-27')).toEqual({ check_in: '2027-01-01', check_out: '2027-01-03' }); // Sunday
   });
 });
