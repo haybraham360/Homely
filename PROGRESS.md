@@ -2,15 +2,15 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 3, built and checked without Claude; waiting for the owner's Claude key and the paid eval run. Phase 2 still waits for phone checks
+**Current phase:** 4, search screens. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
 | 0 Foundation | Done | 22 Dec 2026 | Opens in Expo Go on the owner's phone. `npm run check` passes from a fresh clone in GitHub Actions. Security review: nothing serious, fixes applied |
 | 1 Database and sample data | Done | 22 Dec 2026 | 3 migrations, local seed, 263 database tests incl. two real same-moment races. db-reviewer and security-reviewer findings fixed |
 | 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 109 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
-| 3 Search brain | Waiting for evals | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 107 function tests. search-reviewer findings fixed (two rounds). Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
-| 4 Search screens | Not started | | |
+| 3 Search brain | Done except evals (on hold, no budget) | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 107 function tests. search-reviewer findings fixed (two rounds). Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
+| 4 Search screens | In progress | 23 Dec 2026 | |
 | 5 Stay page and map | Not started | | |
 | 6 Accounts and saved stays | Not started | | |
 | 7 Booking and payment | Not started | | |
@@ -29,7 +29,7 @@ Claude Code updates this at the end of every working session. Keep it short.
   4. The price editor: the field stays above the keyboard and "Show 3 stays" can be reached.
   5. With reduced motion on, the marker and the results sheet change at once.
 
-- **Phase 3 Claude key and eval run:**
+- **Phase 3 Claude key and eval run (on hold until there is budget; the app works without it):**
   1. Sign in at platform.claude.com, set a monthly spending limit (for example $5), and create an API key.
   2. Add these three lines to `supabase/functions/.env` (create the file if it is missing; Git ignores it). Never paste the key into the chat.
      - `ANTHROPIC_API_KEY=` followed by the key
