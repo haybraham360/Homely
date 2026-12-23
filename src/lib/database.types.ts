@@ -1165,6 +1165,14 @@ export type Database = {
           total_kobo: number;
         }[];
       };
+      refund_rules: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          full_refund_days: number;
+          partial_refund_bps: number;
+          partial_refund_days: number;
+        }[];
+      };
       sample_ok: { Args: { p_is_sample: boolean }; Returns: boolean };
       search_listings: {
         Args: { p: Json; p_limit?: number; p_offset?: number };
