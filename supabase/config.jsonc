@@ -465,7 +465,7 @@
     // Checks the publishable key and reads the person from their session itself.
     "delete-account": {
       "verify_jwt": false,
-      "import_map": "./functions/search/deno.json"
+      "import_map": "./functions/delete-account/deno.json"
     }
   },
 

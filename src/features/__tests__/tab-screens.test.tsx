@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { AccountScreen } from '../account/account-screen';
@@ -57,17 +57,10 @@ describe('tab placeholder screens', () => {
     expect(screen.getByRole('header', { name: 'No messages yet' })).toBeOnTheScreen();
   });
 
-  it('Account invites sign in, and once signed in shows who and offers sign out', async () => {
+  it('Account invites sign in when signed out', async () => {
     await render(withQueries(<AccountScreen />));
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(askToSignIn).toHaveBeenCalledTimes(1);
-
-    session.mockReturnValue(signedIn);
-    await render(withQueries(<AccountScreen />));
-    expect(screen.getByText('Signed in as ada@example.com')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
-    const { supabase } = jest.requireMock('@/lib/supabase');
-    await waitFor(() => expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' }));
   });
 
   it('Account links to the gallery in development', async () => {

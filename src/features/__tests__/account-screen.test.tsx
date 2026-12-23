@@ -1,0 +1,135 @@
+// The Account tab when signed in (docs/07, Account; docs/10, Deleting an account).
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { Alert, type AlertButton } from 'react-native';
+
+import { AccountScreen } from '../account/account-screen';
+import { AccountError, deleteAccount, fetchProfile, saveName, signOut } from '../account/api';
+import { useSession } from '../account/session';
+
+jest.mock('../account/session', () => ({ useSession: jest.fn() }));
+jest.mock('../account/after-sign-in', () => ({ askToSignIn: jest.fn() }));
+jest.mock('../account/api', () => ({
+  ...jest.requireActual('../account/api'),
+  fetchProfile: jest.fn(),
+  saveName: jest.fn(),
+  deleteAccount: jest.fn(),
+  signOut: jest.fn(),
+}));
+
+const signedIn = {
+  ready: true,
+  session: { user: { id: 'user-1', email: 'ada@example.com' } },
+} as unknown as ReturnType<typeof useSession>;
+
+let client: QueryClient;
+function wrap(children: ReactNode) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+/** Presses the button with this text in the next Alert. */
+function answerAlert(text: string) {
+  return jest
+    .spyOn(Alert, 'alert')
+    .mockImplementation((_title, _message, buttons?: AlertButton[]) => {
+      buttons?.find((b) => b.text === text)?.onPress?.();
+    });
+}
+
+beforeEach(() => {
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  jest.mocked(useSession).mockReturnValue(signedIn);
+  jest.mocked(fetchProfile).mockResolvedValue({ first_name: 'Ada', last_name: '', phone: null });
+  jest.mocked(saveName).mockResolvedValue(undefined);
+  jest.mocked(deleteAccount).mockResolvedValue(undefined);
+  jest.mocked(signOut).mockResolvedValue(undefined);
+});
+
+it('shows the name, email and why a phone is asked for', async () => {
+  await render(wrap(<AccountScreen />));
+  expect(await screen.findByDisplayValue('Ada')).toBeOnTheScreen();
+  expect(screen.getByText('ada@example.com')).toBeOnTheScreen();
+  expect(screen.getByText(/Your host uses this if you can't find the place\./)).toBeOnTheScreen();
+});
+
+it('saves a changed name, and refuses an empty first name', async () => {
+  await render(wrap(<AccountScreen />));
+  const first = await screen.findByDisplayValue('Ada');
+  expect(screen.getByRole('button', { name: 'Save name' })).toBeDisabled();
+
+  await fireEvent.changeText(first, '  ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+  expect(screen.getByText('Enter your first name.')).toBeOnTheScreen();
+  expect(saveName).not.toHaveBeenCalled();
+
+  await fireEvent.changeText(screen.getByLabelText(/^First name/), ' Adaeze ');
+  await fireEvent.changeText(screen.getByLabelText(/^Last name/), 'Okafor');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+  await waitFor(() => expect(saveName).toHaveBeenCalledWith('user-1', 'Adaeze', 'Okafor'));
+  expect(await screen.findByText('Name saved.')).toBeOnTheScreen();
+});
+
+it('signs out on this phone', async () => {
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(signOut).toHaveBeenCalled());
+});
+
+it('asks before deleting, and keeping the account does nothing', async () => {
+  const alert = answerAlert('Keep my account');
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Delete account' }));
+  expect(alert).toHaveBeenCalledWith(
+    'Delete your account?',
+    expect.stringMatching(/can’t be undone/),
+    expect.any(Array),
+  );
+  expect(deleteAccount).not.toHaveBeenCalled();
+});
+
+it('deleting signs out here too, clears what was shown, and says it is done', async () => {
+  const alert = answerAlert('Delete account');
+  const clear = jest.spyOn(client, 'clear');
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Delete account' }));
+  await waitFor(() => expect(deleteAccount).toHaveBeenCalled());
+  await waitFor(() => expect(signOut).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      'Account deleted',
+      'Your account and personal details have been removed.',
+    ),
+  );
+  expect(clear).toHaveBeenCalled();
+});
+
+it.each([
+  [
+    'has_upcoming_booking',
+    'You have a booked stay. Cancel it or wait until it has finished, then delete your account.',
+  ],
+  ['host_contact_support', /You host stays on Homely/],
+  ['offline', "You're offline. Connect to the internet, then try again."],
+] as const)('a refusal (%s) is shown in words and nothing else happens', async (code, words) => {
+  answerAlert('Delete account');
+  jest.mocked(deleteAccount).mockRejectedValue(new AccountError(code));
+  await render(wrap(<AccountScreen />));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Delete account' }));
+  expect(await screen.findByText(words)).toBeOnTheScreen();
+  expect(signOut).not.toHaveBeenCalled();
+});
+
+it('details that will not load offer to try again', async () => {
+  jest.mocked(fetchProfile).mockRejectedValueOnce({ message: 'boom' });
+  await render(wrap(<AccountScreen />));
+  expect(
+    await screen.findByText("Your details aren't loading right now. Try again in a minute."),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByDisplayValue('Ada')).toBeOnTheScreen();
+});
