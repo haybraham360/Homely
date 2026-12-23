@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useSaveToggle } from '@/features/saved/hooks';
 import { stayHref } from '@/features/stay/stay-params';
 import type { ResolvedFilters } from '@/lib/search-contract';
 import { colors, minTouch, screenMargin, space } from '@/theme';
@@ -72,10 +73,17 @@ const ResultCard = memo(function ResultCard({
   filters: ResolvedFilters;
   active: boolean;
 }) {
-  const stay = useMemo(() => toStayCard(item, filters), [item, filters]);
+  const heart = useSaveToggle();
+  const card = useMemo(() => toStayCard(item, filters), [item, filters]);
+  const stay = { ...card, saved: heart.isSaved(item.id) };
   return (
     <View style={styles.item}>
-      <StayCard stay={stay} active={active} onPress={() => openStay(item.id, filters)} />
+      <StayCard
+        stay={stay}
+        active={active}
+        onPress={() => openStay(item.id, filters)}
+        onToggleSave={() => heart.toggle(item.id)}
+      />
     </View>
   );
 });

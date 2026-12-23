@@ -13,6 +13,7 @@ import { usePlaces } from '@/features/search/hooks';
 import { searchKeys } from '@/features/search/keys';
 import { errorWords, toStayCard } from '@/features/search/present';
 import { todayInLagos } from '@/lib/dates';
+import { useSaveToggle } from '@/features/saved/hooks';
 import { stayHref } from '@/features/stay/stay-params';
 import { readStored, writeStored } from '@/lib/device-store';
 import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
@@ -63,6 +64,7 @@ function Row({
   onLoaded: (id: string, value: RowSnapshot | SearchErrorCode) => void;
 }) {
   const key = JSON.stringify(row.filters);
+  const heart = useSaveToggle();
   const query = useQuery({
     queryKey: searchKeys.row(row.filters),
     queryFn: async (): Promise<RowSnapshot> => {
@@ -96,7 +98,11 @@ function Row({
     <StayShelf
       title={row.title}
       caption={row.caption ?? undefined}
-      stays={(value?.stays ?? []) as StayCardData[]}
+      stays={((value?.stays ?? []) as StayCardData[]).map((stay) => ({
+        ...stay,
+        saved: heart.isSaved(stay.id),
+      }))}
+      onToggleSave={heart.toggle}
       loading={!value}
       onPressTitle={() =>
         router.push({ pathname: '/results', params: { filters: JSON.stringify(row.filters) } })

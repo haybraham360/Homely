@@ -12,6 +12,7 @@ import { Button } from '@/ui/button';
 import { Notice } from '@/ui/notice';
 import { PricePin } from '@/ui/price-pin';
 import { ResultsSheet, type SheetHeight } from '@/ui/results-sheet';
+import { useSaveToggle } from '@/features/saved/hooks';
 import { StayCard } from '@/ui/stay-card';
 import { Text } from '@/ui/text';
 
@@ -63,10 +64,16 @@ const SheetCard = memo(function SheetCard({
   onOpen: (id: string) => void;
   width?: number;
 }) {
-  const stay = useMemo(() => toStayCard(item, filters), [item, filters]);
+  const heart = useSaveToggle();
+  const card = useMemo(() => toStayCard(item, filters), [item, filters]);
+  const stay = { ...card, saved: heart.isSaved(item.id) };
   return (
     <View style={[styles.card, width ? { width } : null]}>
-      <StayCard stay={stay} onPress={() => onOpen(item.id)} />
+      <StayCard
+        stay={stay}
+        onPress={() => onOpen(item.id)}
+        onToggleSave={() => heart.toggle(item.id)}
+      />
     </View>
   );
 });

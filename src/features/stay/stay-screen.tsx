@@ -17,6 +17,7 @@ import type { DateRange } from '@/ui/date-range';
 import { EditorSheet } from '@/ui/editor-sheet';
 import { EmptyState } from '@/ui/empty-state';
 import { FeatureRow } from '@/ui/feature-row';
+import { useSaveToggle } from '@/features/saved/hooks';
 import { IconButton } from '@/ui/icon-button';
 import { Notice } from '@/ui/notice';
 import { PhotoSwiper, type Photo } from '@/ui/photo-swiper';
@@ -136,6 +137,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   // Measured from a hidden full copy, so "Read more" shows whenever the text is really cut.
   const [descriptionLines, setDescriptionLines] = useState(0);
   const [photosOpen, setPhotosOpen] = useState(false);
+  const heart = useSaveToggle();
 
   const guests = filters?.guests ?? 1;
   const tags = useTagLabels();
@@ -235,6 +237,8 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             title={stay.title}
             aspectRatio={4 / 3}
             onPress={() => setPhotosOpen(true)}
+            saved={heart.isSaved(stay.id)}
+            onToggleSave={() => heart.toggle(stay.id)}
           />
         </View>
 

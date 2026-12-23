@@ -2,7 +2,7 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 6, accounts and saved stays (sign-in and account deletion built; saved stays and the Account tab next). Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
+**Current phase:** 6, accounts and saved stays (sign-in, saved stays and account deletion built; the Account tab next). Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 3 Search brain | Done except evals (on hold, no budget) | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 107 function tests. search-reviewer findings fixed (two rounds). Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
 | 4 Search screens | Built; waiting for phone checks | 23 Dec 2026 | Explore rows, Search, Results, one editor sheet per part, follow-up box, paging, every state. 163 unit tests, incl. proof that home rows, edits and paging never send text. ui-reviewer and security-reviewer findings fixed. Runs on the simple parser (no Claude key) |
 | 5 Stay page and map | Built and reviewed; waiting for phone checks and the first development build | 23 Dec 2026 | Stay page in docs/07 order with the `quote_booking()` total, a dates sheet with taken nights (`unavailable_nights()`), cancellation dates from `refund_rules()`, approximate map. Map view with price pins, grouped pins, the same stays in a pull-up sheet, and Search this area. 227 unit tests, incl. no address or phone ever requested. db-reviewer, ui-reviewer (stay page and map) and security-reviewer findings fixed |
-| 6 Accounts and saved stays | In progress | 23 Dec 2026 | Email-code sign-in sheet that returns you to what you were doing; Trips, Messages and Account invite sign in. `delete-account` function and `delete_account_data()`, safe against a booking or payment at the same moment (two-connection tests). Saving only stays you can see. 271 unit, 324 database, 114 function tests. db-reviewer, payments-reviewer and ui-reviewer (sign-in) findings fixed. Google and Apple sign-in wait on the owner |
+| 6 Accounts and saved stays | In progress | 23 Dec 2026 | Email-code sign-in sheet that returns you to what you were doing; hearts on results, map, home rows and the stay page, and the Saved tab (saving while signed out asks for sign-in, then finishes the save); Trips, Messages and Account invite sign in. `delete-account` function and `delete_account_data()`, safe against a booking or payment at the same moment (two-connection tests). Saving only stays you can see. 291 unit, 324 database, 114 function tests. db-reviewer, payments-reviewer and ui-reviewer (sign-in) findings fixed. Google and Apple sign-in wait on the owner |
 | 7 Booking and payment | Not started | | |
 | 8 Trips, cancellations and jobs | Not started | | |
 | 9 Messages and notifications | Not started | | |
@@ -22,7 +22,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 
 ## Carry forward
 
-- Phase 6, still to build: hearts and the Saved tab (saving asks for sign-in, then finishes the save), the Account tab (name, sign out, delete account with wording for each refusal), and the search token below. Then security-reviewer.
+- Phase 6, still to build: the Account tab (name, sign out, delete account with wording for each refusal), and the search token below. Then security-reviewer.
 - Phase 7 (payments review notes): in `create-booking`, add the payment row only if the booking is still `held` and the guest isn't deleted, in one SQL step. `paystack-webhook` and the reconcile job must answer 500 on any database error, including a deadlock, so Paystack tries again. Decide how a deleted guest hears about a refund (their email may be hidden) and record it in docs/13.
 - Phase 6: pass the signed-in person's token to search (`postSearch`'s `accessToken`, in `Authorization` only), so signed-in people get the signed-in limit.
 - Later: `search_listings()` could return `is_sample`, so the "Sample stay" label doesn't depend on the photo path (needs a migration and db-reviewer).
@@ -69,6 +69,8 @@ Claude Code updates this at the end of every working session. Keep it short.
   3. Close the sheet while "Sign in" is spinning (X, swipe down, Android back): you stay where you were.
   4. With VoiceOver or TalkBack, "We sent a 6-digit code…" is read out after "Email me a code".
   5. Quick double tap on "Sign in" on Trips opens one sheet.
+  6. Signed out, tap a heart in Results: sign in, and you're back on Results with the heart filled. The stay is in the Saved tab.
+  7. In Saved, tap a heart off: the stay leaves the list. Pull down to refresh.
 
 ## Known problems
 

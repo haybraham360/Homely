@@ -36,7 +36,7 @@ describe('tab placeholder screens', () => {
   it('Saved uses the approved empty wording', async () => {
     await render(<SavedScreen />);
     expect(screen.getByRole('header', { name: 'Saved' })).toBeOnTheScreen();
-    expect(screen.getByText('Tap the heart on a stay to keep it here.')).toBeOnTheScreen();
+    expect(screen.getByText(/Tap the heart on a stay to keep it here\./)).toBeOnTheScreen();
   });
 
   it('Trips and Messages invite people to sign in', async () => {
