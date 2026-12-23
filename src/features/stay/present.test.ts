@@ -2,14 +2,18 @@ import { EMPTY_FILTERS, withFilters } from '@/features/search/filters';
 
 import {
   bookingBar,
+  chosenDatesLine,
   datesTaken,
   factsLine,
   houseRules,
   matchesSearch,
+  noPowerLine,
   orderFeatures,
   quoteNote,
   refundCutoffs,
   refundLines,
+  TAKEN_NOTE,
+  whereLine,
   type StayFacts,
 } from './present';
 
@@ -318,7 +322,7 @@ describe('quoteNote', () => {
       'This stay takes up to 28 nights. Choose other dates.',
     );
     expect(quoteNote('too_many_guests', stay({ max_guests: 4 }))).toBe(
-      'This stay has room for up to 4 guests.',
+      'This stay has room for up to 4 guests. Go back and search for fewer guests.',
     );
     expect(quoteNote('invalid_dates', stay())).toBe('Choose dates from today onwards.');
     expect(quoteNote('listing_unavailable', stay())).toBe(
@@ -338,4 +342,38 @@ describe('datesTaken', () => {
   it('allows checking out on a taken night', () => {
     expect(datesTaken({ checkIn: '2026-12-24', checkOut: '2026-12-26' }, taken)).toBe(false);
   });
+});
+
+describe('whereLine', () => {
+  it('names the type, the area and the city', () => {
+    const chain = [
+      { slug: 'lekki-phase-1', name: 'Lekki Phase 1', kind: 'area' as const },
+      { slug: 'lekki', name: 'Lekki', kind: 'zone' as const },
+      { slug: 'lagos', name: 'Lagos', kind: 'city' as const },
+      { slug: 'lagos-state', name: 'Lagos State', kind: 'state' as const },
+    ];
+    expect(whereLine('apartment', chain)).toBe('Apartment in Lekki Phase 1, Lagos');
+    expect(whereLine('hotel_room', chain.slice(2))).toBe('Hotel room in Lagos');
+    expect(whereLine('villa', [])).toBe('Villa');
+  });
+});
+
+describe('noPowerLine', () => {
+  it('says so when no backup power is listed', () => {
+    expect(noPowerLine(['wifi'])).toBe('No backup power listed');
+    expect(noPowerLine(['wifi', 'inverter_solar'])).toBeNull();
+  });
+});
+
+describe('chosenDatesLine', () => {
+  it('gives the dates and nights', () => {
+    expect(chosenDatesLine({ checkIn: '2026-12-25', checkOut: '2026-12-27' }, TODAY)).toBe(
+      '25–27 Dec · 2 nights',
+    );
+    expect(chosenDatesLine(null, TODAY)).toBe('No dates chosen yet');
+  });
+});
+
+it('uses the design wording for dates someone just booked', () => {
+  expect(TAKEN_NOTE).toBe('Someone just booked these dates. Pick other dates to continue.');
 });

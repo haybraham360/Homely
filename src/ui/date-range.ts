@@ -8,6 +8,8 @@ export type PickContext = {
   today: IsoDate;
   unavailable: ReadonlySet<IsoDate>;
   maxNights: number;
+  /** The stay's shortest booking. 1 when left out. */
+  minNights?: number;
 };
 
 function nightsFree(from: IsoDate, to: IsoDate, unavailable: ReadonlySet<IsoDate>): boolean {
@@ -23,7 +25,11 @@ function canCheckIn(date: IsoDate, ctx: PickContext): boolean {
 
 function canCheckOut(checkIn: IsoDate, date: IsoDate, ctx: PickContext): boolean {
   const nights = nightsBetween(checkIn, date);
-  return nights >= 1 && nights <= ctx.maxNights && nightsFree(checkIn, date, ctx.unavailable);
+  return (
+    nights >= (ctx.minNights ?? 1) &&
+    nights <= ctx.maxNights &&
+    nightsFree(checkIn, date, ctx.unavailable)
+  );
 }
 
 /** What a tap on `date` does to the range. Returns the same object when the tap does nothing. */

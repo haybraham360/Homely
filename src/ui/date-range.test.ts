@@ -77,3 +77,16 @@ describe('dayState', () => {
     expect(dayState('2026-12-27', r, ctx)).toMatchObject({ inRange: false, end: false });
   });
 });
+
+describe('minimum stay', () => {
+  const ctx = { today: '2026-12-23', unavailable: new Set<string>(), maxNights: 28, minNights: 2 };
+  it('does not end a stay before the minimum, and starts again instead', () => {
+    expect(pickDate({ checkIn: '2026-12-25' }, '2026-12-26', ctx)).toEqual({
+      checkIn: '2026-12-26',
+    });
+    expect(pickDate({ checkIn: '2026-12-25' }, '2026-12-27', ctx)).toEqual({
+      checkIn: '2026-12-25',
+      checkOut: '2026-12-27',
+    });
+  });
+});

@@ -36,13 +36,17 @@ import {
   orderFeatures,
   quoteNote,
   refundLines,
+  TAKEN_NOTE,
+  whereLine,
+  chosenDatesLine,
+  noPowerLine,
   type ChosenDates,
 } from './present';
 import { filtersFromParam, type StayParams } from './stay-params';
 import { StayMap } from './stay-map';
 
 const FEATURES_SHOWN = 4;
-const LONG_DESCRIPTION = 220;
+const DESCRIPTION_LINES = 4;
 const NO_NIGHTS: ReadonlySet<string> = new Set();
 
 function goBack() {
@@ -96,7 +100,7 @@ export function StayScreen() {
   }
   return (
     <Screen header={<BackButton />}>
-      <View accessibilityLabel="Loading this stay" style={styles.loading}>
+      <View accessible accessibilityLabel="Loading this stay" style={styles.loading}>
         <Skeleton height={240} />
         <Skeleton height={28} />
         <Skeleton height={20} />
@@ -129,6 +133,8 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   const [draft, setDraft] = useState<DateRange>({});
   const [allFeatures, setAllFeatures] = useState(false);
   const [fullDescription, setFullDescription] = useState(false);
+  // Measured from a hidden full copy, so "Read more" shows whenever the text is really cut.
+  const [descriptionLines, setDescriptionLines] = useState(0);
   const [photosOpen, setPhotosOpen] = useState(false);
 
   const guests = filters?.guests ?? 1;
@@ -165,17 +171,30 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
 
   const bar = bookingBar(stay, dates, isTaken ? null : (quote.data ?? null), today);
   const quoteError = quote.isError ? (quote.error as StayError<QuoteErrorCode>).code : null;
+  // With no connection TanStack pauses requests; say so instead of waiting quietly.
+  const offline = [quote, taken, rules, tags].some((q) => q.fetchStatus === 'paused');
   const barNote = isTaken
-    ? 'These dates are taken. Choose other dates.'
+    ? TAKEN_NOTE
     : quoteError
       ? quoteNote(quoteError, stay)
-      : undefined;
+      : offline && dates
+        ? "You're offline. We'll get the price when you're back."
+        : undefined;
+  // What the bar's button does depends on what is wrong.
+  const action: { label: string; run: () => void; disabled?: boolean } =
+    !dates || isTaken || quoteError === 'invalid_nights' || quoteError === 'invalid_dates'
+      ? { label: 'Choose dates', run: openCalendar }
+      : quoteError === 'unavailable'
+        ? { label: 'Try again', run: () => void quote.refetch() }
+        : quoteError
+          ? { label: bar.actionLabel, run: () => undefined, disabled: true }
+          : { label: bar.actionLabel, run: onBook, disabled: !bar.canBook };
   useAnnounce(barNote);
 
   const photos: Photo[] =
     stay.photos.length > 0 ? stay.photos.map(() => ({ uri: null })) : [{ uri: null }];
   const host = stay.host?.first_name ?? null;
-  const longDescription = stay.description.length > LONG_DESCRIPTION;
+  const longDescription = descriptionLines > DESCRIPTION_LINES;
 
   function openCalendar() {
     setDraft(dates ? { checkIn: dates.checkIn, checkOut: dates.checkOut } : {});
@@ -183,11 +202,8 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   }
 
   function onBook() {
-    if (!dates || isTaken || quoteError) {
-      openCalendar();
-      return;
-    }
-    // Booking and payment arrive in Phase 7.
+    // Only with a total from quote_booking(). Booking and payment arrive in Phase 7.
+    if (!bar.canBook) return;
     Alert.alert('Booking opens soon', "You can't book in this test version yet.");
   }
 
@@ -204,23 +220,32 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View>
+          {/* Back and Share come first for screen readers, and are drawn over the photos. */}
+          <SafeAreaView edges={['top']} style={styles.photoBar} pointerEvents="box-none">
+            <IconButton icon="chevron-left" label="Back" variant="floating" onPress={goBack} />
+            <IconButton
+              icon="share"
+              label="Share this stay"
+              variant="floating"
+              onPress={() => void share()}
+            />
+          </SafeAreaView>
           <PhotoSwiper
             photos={photos}
             title={stay.title}
             aspectRatio={4 / 3}
             onPress={() => setPhotosOpen(true)}
           />
-          <SafeAreaView edges={['top']} style={styles.photoBar} pointerEvents="box-none">
-            <View style={styles.round}>
-              <BackButton />
-            </View>
-            <View style={styles.round}>
-              <IconButton icon="share" label="Share this stay" onPress={() => void share()} />
-            </View>
-          </SafeAreaView>
         </View>
 
         <View style={styles.body}>
+          {offline ? (
+            <Notice
+              tone="warning"
+              title="No connection"
+              messages="You're offline. We'll load prices, free nights and rules when you're back."
+            />
+          ) : null}
           {stay.is_sample ? (
             <Notice
               tone="warning"
@@ -233,7 +258,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             <Text variant="title" accessibilityRole="header">
               {stay.title}
             </Text>
-            {stay.areaName ? <Text color="soft">{stay.areaName}</Text> : null}
+            <Text color="soft">{whereLine(stay.property_type, stay.placeChain)}</Text>
             <Text>{factsLine(stay)}</Text>
           </View>
 
@@ -249,14 +274,26 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
           ) : null}
 
           {host ? (
-            <View style={styles.host}>
+            <View style={styles.host} accessible accessibilityLabel={`Hosted by ${host}`}>
               <Avatar name={host} photoUri={null} />
               <Text variant="heading">Hosted by {host}</Text>
             </View>
           ) : null}
 
           <View style={styles.gap}>
-            <Text numberOfLines={fullDescription ? undefined : 4}>{stay.description}</Text>
+            <View>
+              <Text numberOfLines={fullDescription ? undefined : DESCRIPTION_LINES}>
+                {stay.description}
+              </Text>
+              <Text
+                style={styles.measure}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                onTextLayout={(e) => setDescriptionLines(e.nativeEvent.lines.length)}
+              >
+                {stay.description}
+              </Text>
+            </View>
             {longDescription ? (
               <Pressable
                 accessibilityRole="button"
@@ -271,32 +308,35 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             ) : null}
           </View>
 
-          {features.length > 0 ? (
-            <Section title="What you'll have">
-              {shownFeatures.map((f) => (
-                <FeatureRow key={f.slug} icon={f.icon} title={f.label} />
-              ))}
-              {features.length > FEATURES_SHOWN ? (
-                <Button
-                  variant="quiet"
-                  label={allFeatures ? 'Show fewer' : `Show all ${features.length} features`}
-                  onPress={() => setAllFeatures((v) => !v)}
-                />
-              ) : null}
-            </Section>
-          ) : tags.isError ? (
-            <Section title="What you'll have">
-              <Text color="soft">
-                We couldn&apos;t load the features. Pull back and open the stay again.
-              </Text>
-            </Section>
-          ) : null}
+          <Section title="What you'll have">
+            {noPowerLine(stay.tags) ? (
+              <FeatureRow icon="zap-off" title={noPowerLine(stay.tags)!} />
+            ) : null}
+            {shownFeatures.map((f) => (
+              <FeatureRow key={f.slug} icon={f.icon} title={f.label} />
+            ))}
+            {features.length > FEATURES_SHOWN ? (
+              <Button
+                variant="quiet"
+                label={allFeatures ? 'Show fewer' : `Show all ${features.length} features`}
+                onPress={() => setAllFeatures((v) => !v)}
+              />
+            ) : null}
+            {tags.isPending && !offline ? <Skeleton height={96} /> : null}
+            {tags.isError ? (
+              <>
+                <Text color="soft">We couldn&apos;t load the features.</Text>
+                <Button variant="quiet" label="Try again" onPress={() => void tags.refetch()} />
+              </>
+            ) : null}
+          </Section>
 
           <Section title="Where you'll be">
             <StayMap lat={stay.public_lat} lng={stay.public_lng} area={stay.areaName} />
           </Section>
 
           <Section title="Dates">
+            <Text>{chosenDatesLine(dates, today)}</Text>
             {taken.isError ? (
               <Text color="soft">
                 We couldn&apos;t check which nights are free. You can still choose dates.
@@ -338,9 +378,10 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
       <BookingBar
         price={bar.price}
         caption={bar.caption}
-        actionLabel={isTaken || quoteError ? 'Choose dates' : bar.actionLabel}
-        onAction={onBook}
-        loading={dates !== null && !isTaken && quote.isFetching}
+        actionLabel={action.label}
+        onAction={action.run}
+        disabled={action.disabled}
+        loading={dates !== null && !isTaken && !quoteError && quote.isFetching}
         note={barNote}
       />
 
@@ -369,13 +410,19 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
           today={today}
           unavailable={taken.data ? takenSet : NO_NIGHTS}
           maxNights={stay.max_nights}
+          minNights={stay.min_nights}
         />
       </EditorSheet>
 
       <Modal visible={photosOpen} animationType="fade" onRequestClose={() => setPhotosOpen(false)}>
         <SafeAreaView style={styles.full}>
           <View style={styles.fullBar}>
-            <IconButton icon="x" label="Close photos" onPress={() => setPhotosOpen(false)} />
+            <IconButton
+              icon="x"
+              label="Close photos"
+              variant="floating"
+              onPress={() => setPhotosOpen(false)}
+            />
           </View>
           <View style={styles.fullPhotos}>
             <PhotoSwiper photos={photos} title={stay.title} aspectRatio={3 / 4} />
@@ -399,8 +446,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: space.m,
     paddingTop: space.s,
+    zIndex: 1,
   },
-  round: { backgroundColor: colors.white, borderRadius: minTouch },
   body: { paddingHorizontal: screenMargin, paddingTop: space.xl, gap: space.xxl },
   head: { gap: space.xs },
   matches: {
@@ -419,6 +466,7 @@ const styles = StyleSheet.create({
     borderColor: colors.pale,
   },
   gap: { gap: space.s },
+  measure: { position: 'absolute', opacity: 0, left: 0, right: 0 },
   link: { minHeight: minTouch, justifyContent: 'center', alignSelf: 'flex-start' },
   section: { gap: space.m },
   full: { flex: 1, backgroundColor: colors.ink },

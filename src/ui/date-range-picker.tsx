@@ -15,6 +15,7 @@ type Props = {
   /** Nights that can't be booked. */
   unavailable?: ReadonlySet<IsoDate>;
   maxNights?: number;
+  minNights?: number;
   /** How many months to show from today's month. */
   months?: number;
 };
@@ -94,11 +95,12 @@ export function DateRangePicker({
   today,
   unavailable = NO_NIGHTS,
   maxNights = 90,
+  minNights = 1,
   months = 12,
 }: Props) {
   const ctx = useMemo<PickContext>(
-    () => ({ today, unavailable, maxNights }),
-    [today, unavailable, maxNights],
+    () => ({ today, unavailable, maxNights, minNights }),
+    [today, unavailable, maxNights, minNights],
   );
   const list = useMemo(() => monthsFrom(today, months), [today, months]);
   const onPick = useCallback(

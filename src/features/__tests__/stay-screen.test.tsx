@@ -59,9 +59,9 @@ const TAGS = [
 ].map(([slug, label, kind]) => ({ slug, label, kind }));
 
 const PLACES = [
-  { slug: 'lekki-phase-1', name: 'Lekki Phase 1', parent_slug: 'lekki' },
-  { slug: 'lekki', name: 'Lekki', parent_slug: 'lagos' },
-  { slug: 'lagos', name: 'Lagos', parent_slug: null },
+  { slug: 'lekki-phase-1', name: 'Lekki Phase 1', kind: 'area', parent_slug: 'lekki' },
+  { slug: 'lekki', name: 'Lekki', kind: 'zone', parent_slug: 'lagos' },
+  { slug: 'lagos', name: 'Lagos', kind: 'city', parent_slug: null },
 ];
 
 const QUOTE = {
@@ -131,7 +131,7 @@ describe('Stay', () => {
     await render(wrap(<StayScreen />));
     expect(await screen.findByText('Quiet two-bedroom off Admiralty Way')).toBeOnTheScreen();
     expect(screen.getByText('4 guests · 2 bedrooms · 2 beds · 2 bathrooms')).toBeOnTheScreen();
-    expect(screen.getByText('Lekki Phase 1')).toBeOnTheScreen();
+    expect(screen.getByText('Apartment in Lekki Phase 1, Lagos')).toBeOnTheScreen();
     expect(screen.getByText('Hosted by Tola')).toBeOnTheScreen();
     expect(screen.queryByText('Matches your search')).toBeNull();
     expect(screen.getByText('₦135,000')).toBeOnTheScreen();
@@ -179,7 +179,9 @@ describe('Stay', () => {
     taken = ['2026-12-26'];
     openWith({ check_in: '2026-12-25', check_out: '2026-12-27' });
     await render(wrap(<StayScreen />));
-    expect(await screen.findByText('These dates are taken. Choose other dates.')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('Someone just booked these dates. Pick other dates to continue.'),
+    ).toBeOnTheScreen();
     expect(screen.getByText('₦135,000')).toBeOnTheScreen();
     expect(urls.some((u) => u.includes('quote_booking'))).toBe(false);
   });
@@ -191,6 +193,34 @@ describe('Stay', () => {
     expect(
       await screen.findByText('This stay takes up to 28 nights. Choose other dates.'),
     ).toBeOnTheScreen();
+  });
+
+  it('offers Try again when the price fails, and nothing to tap when there are too many guests', async () => {
+    quote = () => json({ message: 'boom' }, 500);
+    openWith({ check_in: '2026-12-25', check_out: '2026-12-27' });
+    const first = await render(wrap(<StayScreen />));
+    // The price is retried twice (about 3 seconds) before it gives up.
+    expect(
+      await screen.findByRole('button', { name: 'Try again' }, { timeout: 6000 }),
+    ).toBeOnTheScreen();
+    await first.unmount();
+
+    quote = () => json({ code: 'P0001', message: 'too_many_guests' }, 400);
+    openWith({ check_in: '2026-12-25', check_out: '2026-12-27', guests: 9 });
+    await render(wrap(<StayScreen />));
+    expect(
+      await screen.findByText(
+        'This stay has room for up to 4 guests. Go back and search for fewer guests.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Book 25–27 Dec/ })).toBeDisabled();
+  }, 10_000);
+
+  it('shows the chosen dates and the line under the title', async () => {
+    openWith({ check_in: '2026-12-25', check_out: '2026-12-27' });
+    await render(wrap(<StayScreen />));
+    expect(await screen.findByText('25–27 Dec · 2 nights')).toBeOnTheScreen();
+    expect(screen.getByText('Apartment in Lekki Phase 1, Lagos')).toBeOnTheScreen();
   });
 
   it('says a paused or missing stay is not available', async () => {

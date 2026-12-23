@@ -296,7 +296,7 @@ export function quoteNote(
         ? `This stay takes ${stay.min_nights} to ${stay.max_nights} nights. Choose other dates.`
         : `This stay takes up to ${count(stay.max_nights, 'night')}. Choose other dates.`;
     case 'too_many_guests':
-      return `This stay has room for up to ${count(stay.max_guests, 'guest')}.`;
+      return `This stay has room for up to ${count(stay.max_guests, 'guest')}. Go back and search for fewer guests.`;
     case 'invalid_dates':
       return 'Choose dates from today onwards.';
     case 'listing_unavailable':
@@ -312,4 +312,30 @@ export function datesTaken(dates: ChosenDates, taken: ReadonlySet<IsoDate>): boo
     if (taken.has(d)) return true;
   }
   return false;
+}
+
+/** docs/06 wording for dates that were free when found but are taken now. */
+export const TAKEN_NOTE = 'Someone just booked these dates. Pick other dates to continue.';
+
+export type PlaceStep = { slug: string; name: string; kind: string };
+
+/** "Apartment in Lekki Phase 1, Lagos": the type, the area and its city. */
+export function whereLine(type: StayFacts['property_type'], chain: readonly PlaceStep[]): string {
+  const what = capitalise(TYPE_WORDS[type]);
+  const area = chain[0];
+  if (!area) return what;
+  const city = chain.find((p) => p.kind === 'city');
+  const where = city && city !== area ? `${area.name}, ${city.name}` : area.name;
+  return `${what} in ${where}`;
+}
+
+/** Power comes first on every stay page, so say when none is listed (docs/06). */
+export function noPowerLine(tags: readonly string[]): string | null {
+  return tags.some((t) => POWER.includes(t)) ? null : 'No backup power listed';
+}
+
+export function chosenDatesLine(dates: ChosenDates | null, today: IsoDate): string {
+  if (!dates) return 'No dates chosen yet';
+  const nights = nightsBetween(dates.checkIn, dates.checkOut);
+  return `${formatDateRange(dates.checkIn, dates.checkOut, today)} · ${count(nights, 'night')}`;
 }

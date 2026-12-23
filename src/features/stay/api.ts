@@ -54,7 +54,7 @@ export type Stay = StayRow & {
   host: { first_name: string; avatar_path: string | null } | null;
   areaName: string | null;
   /** The area and every place above it, for "Matches your search". */
-  placeChain: { slug: string; name: string }[];
+  placeChain: { slug: string; name: string; kind: string }[];
 };
 
 /** A stay the guest may see. Draft, paused and hidden sample stays come back as not_found. */
@@ -74,16 +74,17 @@ export async function fetchStay(id: string): Promise<Stay> {
       .select('first_name, avatar_path')
       .eq('id', row.host_id)
       .maybeSingle(),
-    supabase.from('places').select('slug, name, parent_slug'),
+    supabase.from('places').select('slug, name, kind, parent_slug'),
   ]);
   if (photos.error || host.error || places.error) throw new StayError('unavailable');
 
   const bySlug = new Map(places.data.map((p) => [p.slug, p]));
-  const placeChain: { slug: string; name: string }[] = [];
+  const placeChain: { slug: string; name: string; kind: string }[] = [];
   let slug: string | null = row.area_slug;
   while (slug && bySlug.has(slug) && placeChain.length < 10) {
-    const place: { slug: string; name: string; parent_slug: string | null } = bySlug.get(slug)!;
-    placeChain.push({ slug: place.slug, name: place.name });
+    const place: { slug: string; name: string; kind: string; parent_slug: string | null } =
+      bySlug.get(slug)!;
+    placeChain.push({ slug: place.slug, name: place.name, kind: place.kind });
     slug = place.parent_slug;
   }
   return {
