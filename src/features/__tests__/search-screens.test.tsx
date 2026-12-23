@@ -10,6 +10,7 @@ import { ExploreScreen } from '../explore/explore-screen';
 import type { SearchResult } from '../search/api';
 import { ResultsScreen } from '../search/results-screen';
 import { SearchScreen } from '../search/search-screen';
+import { handOff } from '../search/handoff';
 import { filters, listing, response } from '../search/test-data';
 
 jest.mock('expo-router', () => ({
@@ -107,7 +108,7 @@ describe('Search', () => {
     );
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/results',
-      params: { text: 'Abeg, Yaba, constant light, no pass 50k' },
+      params: { s: expect.any(String) },
     });
     await waitFor(async () =>
       expect(await AsyncStorage.getItem('homely.recent-searches')).toContain('Yaba'),
@@ -134,7 +135,7 @@ describe('Results', () => {
   ];
 
   function withText(text: string) {
-    jest.mocked(useLocalSearchParams).mockReturnValue({ text });
+    jest.mocked(useLocalSearchParams).mockReturnValue({ s: handOff(text) });
   }
 
   it('shows the count, the stays and the notes', async () => {
@@ -296,5 +297,16 @@ describe('Results', () => {
       await screen.findByText('Search is not working right now. Try again in a moment.'),
     ).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Place, Lekki' })).toBeOnTheScreen();
+  });
+
+  it('a link with text does not search until the person presses Search', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ text: 'villa in lekki' });
+    await render(wrap(<ResultsScreen />));
+    expect(searches).toHaveLength(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/search',
+      params: { text: 'villa in lekki' },
+    });
   });
 });

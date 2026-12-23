@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ResolvedFilters } from '@/lib/search-contract';
+import type { ResolvedFilters } from '@/lib/search-contract';
 import { colors, screenMargin, space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
@@ -48,28 +48,10 @@ import {
   toStayCard,
   type Field,
 } from './present';
+import { requestFromParams, type ResultsParams } from './results-params';
 
 const NOT_A_SEARCH = 'Tell us about the stay you want, like "studio in Yaba for two nights".';
 const NOTHING_FOUND = 'No stay matches all of this. Change one of the yellow parts.';
-
-/** The first request comes from the route: typed text, or a home row's filters. */
-export function requestFromParams(params: {
-  text?: string;
-  filters?: string;
-}): SearchRequest | null {
-  const text = params.text?.trim() || null;
-  let filters: ResolvedFilters | null = null;
-  if (params.filters) {
-    try {
-      const parsed = ResolvedFilters.safeParse(JSON.parse(params.filters));
-      if (parsed.success) filters = parsed.data;
-    } catch {
-      filters = null;
-    }
-  }
-  if (text === null && filters === null) return null;
-  return { text: text?.slice(0, 300) ?? null, filters, id: 0 };
-}
 
 function openStay(id: string) {
   router.push({ pathname: '/stay/[id]', params: { id } });
@@ -94,7 +76,7 @@ const ResultCard = memo(function ResultCard({
 });
 
 export function ResultsScreen() {
-  const params = useLocalSearchParams<{ text?: string; filters?: string }>();
+  const params = useLocalSearchParams<ResultsParams>();
   const [request, setRequest] = useState<SearchRequest | null>(() => requestFromParams(params));
   if (!request) {
     return (
@@ -103,7 +85,15 @@ export function ResultsScreen() {
           icon="search"
           title="Start a search"
           message={NOT_A_SEARCH}
-          action={{ label: 'Search', onPress: () => router.replace('/search') }}
+          action={{
+            label: 'Search',
+            // Text from a link is put in the box, never run until the person presses Search.
+            onPress: () =>
+              router.replace({
+                pathname: '/search',
+                params: params.text ? { text: params.text.slice(0, 300) } : {},
+              }),
+          }}
         />
       </SafeAreaView>
     );

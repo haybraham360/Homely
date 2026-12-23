@@ -1,5 +1,5 @@
 // Search (docs/07): one box, the keyboard up, examples that run when tapped, recent searches.
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { RequestBox } from '@/ui/request-box';
 import { Screen } from '@/ui/screen';
 import { Text } from '@/ui/text';
 
+import { handOff } from './handoff';
 import { addRecent, clearRecent, readRecent } from './recent';
 
 export const EXAMPLES = [
@@ -25,7 +26,7 @@ export function runSearch(text: string) {
   const clean = text.trim();
   if (!clean) return;
   void addRecent(clean);
-  router.push({ pathname: '/results', params: { text: clean } });
+  router.push({ pathname: '/results', params: { s: handOff(clean) } });
 }
 
 function Suggestion({ text, hint }: { text: string; hint: string }) {
@@ -43,7 +44,9 @@ function Suggestion({ text, hint }: { text: string; hint: string }) {
 }
 
 export function SearchScreen() {
-  const [text, setText] = useState('');
+  // A link may fill the box, but only the person pressing Search runs it.
+  const params = useLocalSearchParams<{ text?: string }>();
+  const [text, setText] = useState(() => (params.text ?? '').slice(0, MAX_TEXT));
   const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => {

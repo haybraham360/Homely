@@ -10,7 +10,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 1 Database and sample data | Done | 22 Dec 2026 | 3 migrations, local seed, 263 database tests incl. two real same-moment races. db-reviewer and security-reviewer findings fixed |
 | 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 109 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
 | 3 Search brain | Done except evals (on hold, no budget) | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 107 function tests. search-reviewer findings fixed (two rounds). Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
-| 4 Search screens | Built; waiting for phone checks | 23 Dec 2026 | Explore rows, Search, Results, one editor sheet per part, follow-up box, paging, every state. 163 unit tests, incl. proof that home rows, edits and paging never send text. ui-reviewer findings fixed. Runs on the simple parser (no Claude key) |
+| 4 Search screens | Built; waiting for phone checks | 23 Dec 2026 | Explore rows, Search, Results, one editor sheet per part, follow-up box, paging, every state. 163 unit tests, incl. proof that home rows, edits and paging never send text. ui-reviewer and security-reviewer findings fixed. Runs on the simple parser (no Claude key) |
 | 5 Stay page and map | Not started | | |
 | 6 Accounts and saved stays | Not started | | |
 | 7 Booking and payment | Not started | | |
@@ -19,6 +19,12 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 10 Hosting and stay import | Not started | | |
 | 11 Hardening | Not started | | |
 | 12 Launch | Not started | | |
+
+## Carry forward
+
+- Phase 6: pass the signed-in person's token to search (`postSearch`'s `accessToken`, in `Authorization` only), so signed-in people get the signed-in limit.
+- Later: `search_listings()` could return `is_sample`, so the "Sample stay" label doesn't depend on the photo path (needs a migration and db-reviewer).
+- `npm audit`: 18 high warnings, all in build and test tools pulled in by Expo and Jest, none in the app on the phone. Look again when Expo 58 updates them; never `npm audit fix --force`.
 
 ## Waiting on the owner
 
