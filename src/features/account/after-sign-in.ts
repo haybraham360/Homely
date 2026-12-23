@@ -15,17 +15,25 @@ export function askToSignIn(then?: () => void) {
   router.push('/sign-in');
 }
 
-/** Closes the sheet, back to where the person was, and finishes what they started. */
-export function finishSignIn() {
+/**
+ * Runs what the person started if they are signed in, or drops it if not. Safe to call more
+ * than once: the sheet calls it however it closes (button, swipe down or Android back).
+ */
+export function settleSignIn(signedIn: boolean) {
   const then = pending;
   pending = null;
+  if (signedIn) then?.();
+}
+
+/** Closes the sheet, back to where the person was, and finishes what they started. */
+export function finishSignIn() {
+  settleSignIn(true);
   closeSheet();
-  then?.();
 }
 
 /** Closed without signing in: nothing is done on their behalf. */
 export function cancelSignIn() {
-  pending = null;
+  settleSignIn(false);
   closeSheet();
 }
 

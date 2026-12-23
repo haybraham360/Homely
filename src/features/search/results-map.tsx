@@ -12,7 +12,7 @@ import { Button } from '@/ui/button';
 import { Notice } from '@/ui/notice';
 import { PricePin } from '@/ui/price-pin';
 import { ResultsSheet, type SheetHeight } from '@/ui/results-sheet';
-import { useSaveToggle } from '@/features/saved/hooks';
+import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { StayCard } from '@/ui/stay-card';
 import { Text } from '@/ui/text';
 
@@ -58,21 +58,23 @@ const SheetCard = memo(function SheetCard({
   filters,
   onOpen,
   width,
+  saved,
+  onToggleSave,
 }: {
   item: ListingRow;
   filters: ResolvedFilters;
   onOpen: (id: string) => void;
   width?: number;
+  saved: boolean;
+  onToggleSave: (id: string, save: boolean) => void;
 }) {
-  const heart = useSaveToggle();
-  const card = useMemo(() => toStayCard(item, filters), [item, filters]);
-  const stay = { ...card, saved: heart.isSaved(item.id) };
+  const stay = useMemo(() => ({ ...toStayCard(item, filters), saved }), [item, filters, saved]);
   return (
     <View style={[styles.card, width ? { width } : null]}>
       <StayCard
         stay={stay}
         onPress={() => onOpen(item.id)}
-        onToggleSave={() => heart.toggle(item.id)}
+        onToggleSave={() => onToggleSave(item.id, !saved)}
       />
     </View>
   );
@@ -177,17 +179,31 @@ export function ResultsMap({
     if (e.nativeEvent.action !== 'marker-press') setSelected(null);
   }
 
+  const heart = useSaveToggle();
   const renderItem = useCallback(
     ({ item }: { item: ListingRow }) => (
-      <SheetCard item={item} filters={filters} onOpen={onOpenStay} />
+      <SheetCard
+        item={item}
+        filters={filters}
+        onOpen={onOpenStay}
+        saved={isSaved(heart.savedIds, item.id)}
+        onToggleSave={heart.toggle}
+      />
     ),
-    [filters, onOpenStay],
+    [filters, onOpenStay, heart.savedIds, heart.toggle],
   );
   const renderPage = useCallback(
     ({ item }: { item: ListingRow }) => (
-      <SheetCard item={item} filters={filters} onOpen={onOpenStay} width={width} />
+      <SheetCard
+        item={item}
+        filters={filters}
+        onOpen={onOpenStay}
+        width={width}
+        saved={isSaved(heart.savedIds, item.id)}
+        onToggleSave={heart.toggle}
+      />
     ),
-    [filters, onOpenStay, width],
+    [filters, onOpenStay, width, heart.savedIds, heart.toggle],
   );
 
   const moreLine =

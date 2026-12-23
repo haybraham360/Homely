@@ -2,7 +2,7 @@
 // then a first name if the account has none, then back where they were.
 // Apple and Google sign-in join this sheet once the owner has set them up (PROGRESS.md).
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { space } from '@/theme';
@@ -13,8 +13,9 @@ import { Screen } from '@/ui/screen';
 import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
-import { cancelSignIn, finishSignIn } from './after-sign-in';
+import { cancelSignIn, finishSignIn, settleSignIn } from './after-sign-in';
 import { fetchFirstName, saveFirstName, sendCode, verifyCode } from './api';
+import { useSession } from './session';
 import {
   checkCode,
   checkEmail,
@@ -41,6 +42,14 @@ export function SignInScreen() {
   const [name, setName] = useState('');
   const [checkError, setCheckError] = useState<string | undefined>();
   const [now, setNow] = useState(() => Date.now());
+  const signedIn = useSession().session !== null;
+
+  // However the sheet closes (swipe down, Android back), finish or drop what the person started.
+  const signedInNow = useRef(signedIn);
+  useEffect(() => {
+    signedInNow.current = signedIn;
+  }, [signedIn]);
+  useEffect(() => () => settleSignIn(signedInNow.current), []);
 
   // Sign-in must answer even offline, with words, rather than wait silently.
   // What happens after each call is passed to mutate(), so nothing runs once the sheet is closed.

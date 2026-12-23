@@ -1,6 +1,6 @@
 // Saved stays. BUILD_PLAN Phase 6: "saving asks for one, then finishes the save".
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
@@ -10,7 +10,7 @@ import { Text } from '@/ui/text';
 import { askToSignIn } from '../account/after-sign-in';
 import { useSession } from '../account/session';
 import { fetchSavedIds, fetchSavedStays, saveStay, SavedError, unsaveStay } from '../saved/api';
-import { useSaveToggle } from '../saved/hooks';
+import { isSaved, useSaveToggle } from '../saved/hooks';
 import { SavedScreen } from '../saved/saved-screen';
 
 jest.mock('expo-router', () => ({
@@ -58,8 +58,8 @@ function Heart({ id }: { id: string }) {
   return (
     <Text
       accessibilityRole="button"
-      accessibilityLabel={heart.isSaved(id) ? 'Saved' : 'Save'}
-      onPress={() => heart.toggle(id)}
+      accessibilityLabel={isSaved(heart.savedIds, id) ? 'Saved' : 'Save'}
+      onPress={() => heart.toggle(id, !isSaved(heart.savedIds, id))}
     >
       heart
     </Text>
@@ -96,7 +96,7 @@ describe('the heart', () => {
     await render(wrap(<Heart id="stay-9" />));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('button', { name: 'Saved' })).toBeOnTheScreen();
-    expect(saveStay).toHaveBeenCalledWith('stay-9');
+    expect(saveStay).toHaveBeenCalledWith('stay-9', 'user-1');
   });
 
   it('a failed save changes back and says so', async () => {
@@ -115,7 +115,74 @@ describe('the heart', () => {
   });
 });
 
+describe('the heart, with taps close together', () => {
+  it('two quick taps reach the server in order, and the last one wins', async () => {
+    const order: string[] = [];
+    let finishSave: () => void = () => {};
+    jest.mocked(fetchSavedIds).mockResolvedValue([]);
+    jest
+      .mocked(saveStay)
+      .mockImplementation(
+        () => new Promise<void>((resolve) => (finishSave = () => (order.push('save'), resolve()))),
+      );
+    jest.mocked(unsaveStay).mockImplementation(async () => void order.push('remove'));
+    await render(wrap(<Heart id="stay-9" />));
+    await screen.findByRole('button', { name: 'Save' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Saved' }));
+    expect(unsaveStay).not.toHaveBeenCalled();
+    finishSave();
+    await waitFor(() => expect(order).toEqual(['save', 'remove']));
+  });
+});
+
 describe('Saved tab', () => {
+  it('a heart tapped before the saved list loads still removes, and the rest stay', async () => {
+    jest.mocked(fetchSavedIds).mockReturnValue(new Promise(() => {}));
+    jest
+      .mocked(fetchSavedStays)
+      .mockResolvedValue([
+        ROW,
+        { ...ROW, listing: { ...ROW.listing, id: 'stay-2', title: 'Garden studio in Yaba' } },
+      ]);
+    await render(wrap(<SavedScreen />));
+    await screen.findByText('Garden studio in Yaba');
+    await fireEvent.press(screen.getByRole('togglebutton', { name: /^Remove Quiet two-bedroom/ }));
+    expect(unsaveStay).toHaveBeenCalledWith('stay-1', 'user-1');
+    expect(saveStay).not.toHaveBeenCalled();
+    expect(screen.queryByText('Quiet two-bedroom off Admiralty Way')).toBeNull();
+    expect(screen.getByText('Garden studio in Yaba')).toBeOnTheScreen();
+  });
+
+  it('a removal that fails puts the stay back and says so', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    jest.mocked(unsaveStay).mockRejectedValue(new SavedError('offline'));
+    await render(wrap(<SavedScreen />));
+    await fireEvent.press(
+      await screen.findByRole('togglebutton', { name: /^Remove Quiet two-bedroom/ }),
+    );
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        'Not removed',
+        "You're offline. Connect to the internet, then try again.",
+      ),
+    );
+    expect(await screen.findByText('Quiet two-bedroom off Admiralty Way')).toBeOnTheScreen();
+  });
+
+  it('a failed refresh keeps the list', async () => {
+    await render(wrap(<SavedScreen />));
+    await screen.findByText('Quiet two-bedroom off Admiralty Way');
+    jest.mocked(fetchSavedStays).mockRejectedValue(new SavedError('unavailable'));
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    expect(screen.getByText('Quiet two-bedroom off Admiralty Way')).toBeOnTheScreen();
+    expect(
+      await screen.findByText("Saved stays aren't loading right now. Try again in a minute."),
+    ).toBeOnTheScreen();
+  });
+
   it('signed out, invites sign in with the approved empty wording', async () => {
     session.mockReturnValue(signedOut);
     await render(wrap(<SavedScreen />));
@@ -134,8 +201,8 @@ describe('Saved tab', () => {
     // From now on the server has nothing saved.
     jest.mocked(fetchSavedIds).mockResolvedValue([]);
     jest.mocked(fetchSavedStays).mockResolvedValue([]);
-    await fireEvent.press(screen.getByRole('togglebutton', { name: /^Save Quiet two-bedroom/ }));
-    expect(unsaveStay).toHaveBeenCalledWith('stay-1');
+    await fireEvent.press(screen.getByRole('togglebutton', { name: /^Remove Quiet two-bedroom/ }));
+    expect(unsaveStay).toHaveBeenCalledWith('stay-1', 'user-1');
     expect(await screen.findByText('Tap the heart on a stay to keep it here.')).toBeOnTheScreen();
   });
 

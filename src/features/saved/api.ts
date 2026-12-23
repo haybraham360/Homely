@@ -28,8 +28,9 @@ async function currentUserId(): Promise<string> {
   return id;
 }
 
-export async function saveStay(listingId: string): Promise<void> {
-  const userId = await currentUserId();
+/** `userId` is who tapped the heart. Without it, whoever is signed in now (after sign-in). */
+export async function saveStay(listingId: string, userId?: string): Promise<void> {
+  userId ??= await currentUserId();
   const { error } = await supabase
     .from('saved_listings')
     .insert({ user_id: userId, listing_id: listingId });
@@ -37,8 +38,8 @@ export async function saveStay(listingId: string): Promise<void> {
   if (error && error.code !== '23505') throw toError(error);
 }
 
-export async function unsaveStay(listingId: string): Promise<void> {
-  const userId = await currentUserId();
+export async function unsaveStay(listingId: string, userId?: string): Promise<void> {
+  userId ??= await currentUserId();
   const { error } = await supabase
     .from('saved_listings')
     .delete()

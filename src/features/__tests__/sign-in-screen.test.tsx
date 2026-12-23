@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { cancelSignIn, finishSignIn } from '../account/after-sign-in';
+import { cancelSignIn, finishSignIn, settleSignIn } from '../account/after-sign-in';
 import { fetchFirstName, saveFirstName, sendCode, verifyCode } from '../account/api';
 import { SignInScreen } from '../account/sign-in-screen';
 
@@ -14,7 +14,14 @@ jest.mock('../account/api', () => ({
   fetchFirstName: jest.fn(),
   saveFirstName: jest.fn(),
 }));
-jest.mock('../account/after-sign-in', () => ({ finishSignIn: jest.fn(), cancelSignIn: jest.fn() }));
+jest.mock('../account/after-sign-in', () => ({
+  finishSignIn: jest.fn(),
+  cancelSignIn: jest.fn(),
+  settleSignIn: jest.fn(),
+}));
+jest.mock('../account/session', () => ({
+  useSession: jest.fn(() => ({ ready: true, session: null })),
+}));
 
 const send = jest.mocked(sendCode);
 const verify = jest.mocked(verifyCode);
@@ -165,4 +172,10 @@ it('pressing Sign in twice checks the code once', async () => {
   await fireEvent(screen.getByLabelText('Code'), 'submitEditing');
   await fireEvent(screen.getByLabelText('Code'), 'submitEditing');
   expect(verify).toHaveBeenCalledTimes(1);
+});
+
+it('swiping the sheet away drops what the person started when not signed in', async () => {
+  await render(<SignInScreen />, { wrapper: wrap });
+  await screen.unmount();
+  expect(settleSignIn).toHaveBeenCalledWith(false);
 });

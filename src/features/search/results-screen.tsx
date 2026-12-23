@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useSaveToggle } from '@/features/saved/hooks';
+import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { stayHref } from '@/features/stay/stay-params';
 import type { ResolvedFilters } from '@/lib/search-contract';
 import { colors, minTouch, screenMargin, space } from '@/theme';
@@ -68,21 +68,23 @@ const ResultCard = memo(function ResultCard({
   item,
   filters,
   active,
+  saved,
+  onToggleSave,
 }: {
   item: ListingRow;
   filters: ResolvedFilters;
   active: boolean;
+  saved: boolean;
+  onToggleSave: (id: string, save: boolean) => void;
 }) {
-  const heart = useSaveToggle();
-  const card = useMemo(() => toStayCard(item, filters), [item, filters]);
-  const stay = { ...card, saved: heart.isSaved(item.id) };
+  const stay = useMemo(() => ({ ...toStayCard(item, filters), saved }), [item, filters, saved]);
   return (
     <View style={styles.item}>
       <StayCard
         stay={stay}
         active={active}
         onPress={() => openStay(item.id, filters)}
-        onToggleSave={() => heart.toggle(item.id)}
+        onToggleSave={() => onToggleSave(item.id, !saved)}
       />
     </View>
   );
@@ -210,12 +212,19 @@ function Results({
             : undefined,
   );
 
+  const heart = useSaveToggle();
   const renderItem = useCallback(
     ({ item }: { item: ListingRow }) =>
       first ? (
-        <ResultCard item={item} filters={first.filters} active={visible.has(item.id)} />
+        <ResultCard
+          item={item}
+          filters={first.filters}
+          active={visible.has(item.id)}
+          saved={isSaved(heart.savedIds, item.id)}
+          onToggleSave={heart.toggle}
+        />
       ) : null,
-    [first, visible],
+    [first, visible, heart.savedIds, heart.toggle],
   );
   const cities = (places.data ?? []).filter((p) => p.kind === 'city');
 

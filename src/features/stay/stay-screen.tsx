@@ -17,7 +17,7 @@ import type { DateRange } from '@/ui/date-range';
 import { EditorSheet } from '@/ui/editor-sheet';
 import { EmptyState } from '@/ui/empty-state';
 import { FeatureRow } from '@/ui/feature-row';
-import { useSaveToggle } from '@/features/saved/hooks';
+import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { IconButton } from '@/ui/icon-button';
 import { Notice } from '@/ui/notice';
 import { PhotoSwiper, type Photo } from '@/ui/photo-swiper';
@@ -237,8 +237,8 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             title={stay.title}
             aspectRatio={4 / 3}
             onPress={() => setPhotosOpen(true)}
-            saved={heart.isSaved(stay.id)}
-            onToggleSave={() => heart.toggle(stay.id)}
+            saved={isSaved(heart.savedIds, stay.id)}
+            onToggleSave={() => heart.toggle(stay.id, !isSaved(heart.savedIds, stay.id))}
           />
         </View>
 

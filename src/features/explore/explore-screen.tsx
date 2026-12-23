@@ -13,7 +13,7 @@ import { usePlaces } from '@/features/search/hooks';
 import { searchKeys } from '@/features/search/keys';
 import { errorWords, toStayCard } from '@/features/search/present';
 import { todayInLagos } from '@/lib/dates';
-import { useSaveToggle } from '@/features/saved/hooks';
+import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { stayHref } from '@/features/stay/stay-params';
 import { readStored, writeStored } from '@/lib/device-store';
 import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
@@ -100,9 +100,9 @@ function Row({
       caption={row.caption ?? undefined}
       stays={((value?.stays ?? []) as StayCardData[]).map((stay) => ({
         ...stay,
-        saved: heart.isSaved(stay.id),
+        saved: isSaved(heart.savedIds, stay.id),
       }))}
-      onToggleSave={heart.toggle}
+      onToggleSave={(id) => heart.toggle(id, !isSaved(heart.savedIds, id))}
       loading={!value}
       onPressTitle={() =>
         router.push({ pathname: '/results', params: { filters: JSON.stringify(row.filters) } })
