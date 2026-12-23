@@ -60,7 +60,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:db": "supabase test db",
-    "test:functions": "deno test --permit-no-files --allow-env supabase/functions",
+    "test:functions": "deno test --config supabase/functions/search/deno.json --allow-env --allow-read=data,evals,docs/reference supabase/functions && deno check --config supabase/functions/search/deno.json supabase/functions/search/index.ts",
     "db:start": "supabase start -x realtime,storage-api,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor",
     "db:stop": "supabase stop",
     "seed": "node scripts/seed.mts",

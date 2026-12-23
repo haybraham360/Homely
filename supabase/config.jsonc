@@ -450,6 +450,15 @@
     }
   },
 
+  // Per-function settings. search is open to anyone with the app's publishable key, which
+  // it checks itself (docs/05); a session, if sent, is used only for rate limits.
+  "functions": {
+    "search": {
+      "verify_jwt": false,
+      "import_map": "./functions/search/deno.json"
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
