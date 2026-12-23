@@ -59,7 +59,7 @@ export function SearchScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.fill}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <Screen
         header={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
@@ -88,7 +88,7 @@ export function SearchScreen() {
                 Recent searches
               </Text>
               <Button
-                label="Clear"
+                label="Clear recent searches"
                 variant="quiet"
                 hint="Removes recent searches from this phone"
                 onPress={() => {

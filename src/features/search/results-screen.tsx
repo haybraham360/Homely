@@ -2,7 +2,15 @@
 // Tapping a part opens its editor; edits and paging send filters only and never call Claude.
 // Only the first typed request and a typed follow-up send text.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -24,6 +32,7 @@ import { RequestBox } from '@/ui/request-box';
 import { SentenceBar, type SentencePiece } from '@/ui/sentence-bar';
 import { StayCardSkeleton } from '@/ui/skeleton';
 import { StayCard } from '@/ui/stay-card';
+import { useAnnounce } from '@/ui/use-announce';
 import { Text } from '@/ui/text';
 
 import { SearchError, type ListingRow, type SearchResult } from './api';
@@ -39,7 +48,6 @@ import {
   toStayCard,
   type Field,
 } from './present';
-import { addRecent } from './recent';
 
 const NOT_A_SEARCH = 'Tell us about the stay you want, like "studio in Yaba for two nights".';
 const NOTHING_FOUND = 'No stay matches all of this. Change one of the yellow parts.';
@@ -66,6 +74,24 @@ export function requestFromParams(params: {
 function openStay(id: string) {
   router.push({ pathname: '/stay/[id]', params: { id } });
 }
+
+/** One result. Memoised, so scrolling and paging redraw only the cards that changed. */
+const ResultCard = memo(function ResultCard({
+  item,
+  filters,
+  active,
+}: {
+  item: ListingRow;
+  filters: ResolvedFilters;
+  active: boolean;
+}) {
+  const stay = useMemo(() => toStayCard(item, filters), [item, filters]);
+  return (
+    <View style={styles.item}>
+      <StayCard stay={stay} active={active} onPress={() => openStay(item.id)} />
+    </View>
+  );
+});
 
 export function ResultsScreen() {
   const params = useLocalSearchParams<{ text?: string; filters?: string }>();
@@ -101,11 +127,16 @@ function Results({
   const [oneLine, setOneLine] = useState(false);
   const [changed, setChanged] = useState<{ key: string; id: number } | undefined>();
   const [visible, setVisible] = useState<ReadonlySet<string>>(new Set());
+  // The last answer that worked, so a failed change still shows a sentence to tap.
+  const [lastGood, setLastGood] = useState<SearchResult | undefined>(undefined);
   const followUpRef = useRef<ComponentRef<typeof TextInput>>(null);
   const lastY = useRef(0);
 
   const first: SearchResult | undefined = query.data?.pages[0];
-  const searching = query.isPending || query.isPlaceholderData;
+  // With no connection, TanStack pauses the request instead of failing it.
+  const paused = query.fetchStatus === 'paused';
+  const searching = (query.isPending || query.isPlaceholderData) && !paused;
+  const shown = first ?? lastGood;
 
   const listings: ListingRow[] = useMemo(() => {
     const seen = new Set<string>();
@@ -114,18 +145,19 @@ function Results({
       .filter((l) => !seen.has(l.id) && seen.add(l.id));
   }, [query.data]);
 
-  const filters = first?.filters ?? request.filters;
-  // While searching, show the guest's own words, or the last sentence for an edit.
+  const filters = shown?.filters ?? request.filters;
+  // While searching, show the guest's own words; otherwise the last sentence that worked.
   const pieces: SentencePiece[] =
     searching && request.text !== null
       ? [{ kind: 'text', text: request.text }]
-      : first
-        ? toPieces(first.sentence)
-        : [{ kind: 'text', text: 'Searching' }];
+      : shown
+        ? toPieces(shown.sentence)
+        : [{ kind: 'text', text: request.text ?? 'Searching' }];
 
   function run(next: Omit<SearchRequest, 'id'>, field?: Field) {
     setEditing(null);
     setPicker(null);
+    if (first) setLastGood(first);
     setRequest({ ...next, id: request.id + 1 });
     if (field) setChanged({ key: field, id: request.id + 1 });
   }
@@ -133,10 +165,9 @@ function Results({
   function sendFollowUp() {
     const text = followUp.trim();
     if (!text) return;
-    void addRecent(text);
     setFollowUp('');
     setFollowUpOpen(false);
-    run({ text, filters: first?.filters ?? request.filters });
+    run({ text, filters });
   }
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -151,7 +182,34 @@ function Results({
   }, []);
 
   const error =
-    query.error instanceof SearchError ? query.error.code : query.isError ? 'unavailable' : null;
+    query.error instanceof SearchError
+      ? query.error.code
+      : query.isError
+        ? 'unavailable'
+        : paused && !first
+          ? 'offline'
+          : null;
+
+  // Tell screen reader users when a search starts and how it ended.
+  useAnnounce(
+    searching
+      ? 'Searching'
+      : error
+        ? errorWords(error).title
+        : first?.outcome === 'results'
+          ? countLine(first.total, first.filters.sort)
+          : first?.outcome === 'nothing_found'
+            ? 'Nothing found'
+            : undefined,
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: ListingRow }) =>
+      first ? (
+        <ResultCard item={item} filters={first.filters} active={visible.has(item.id)} />
+      ) : null,
+    [first, visible],
+  );
   const cities = (places.data ?? []).filter((p) => p.kind === 'city');
 
   const header = (
@@ -182,11 +240,7 @@ function Results({
   let body: ReactNode = null;
   if (searching) {
     body = (
-      <View
-        style={styles.header}
-        accessibilityLabel="Searching"
-        accessibilityState={{ busy: true }}
-      >
+      <View style={styles.header} importantForAccessibility="no-hide-descendants">
         <StayCardSkeleton />
         <StayCardSkeleton />
       </View>
@@ -201,11 +255,24 @@ function Results({
       />
     );
   } else if (first?.outcome === 'nothing_found') {
-    body = <EmptyState icon="search" title="Nothing found" message={NOTHING_FOUND} />;
+    body = (
+      <View style={styles.header}>
+        {noticeLines(first).length > 0 ? <Notice messages={noticeLines(first)} /> : null}
+        <EmptyState
+          icon="search"
+          title="Nothing found"
+          message={NOTHING_FOUND}
+          action={{ label: 'Change search', onPress: () => setPicker('all') }}
+        />
+      </View>
+    );
   } else if (first?.outcome === 'place_not_covered') {
     body = (
       <View style={styles.header}>
         <Notice messages={noticeLines(first)} />
+        {places.isError ? (
+          <Button label="Show cities again" variant="quiet" onPress={() => void places.refetch()} />
+        ) : null}
         <View style={styles.cities}>
           {cities.map((c) => (
             <Button
@@ -239,19 +306,27 @@ function Results({
               pieces={pieces}
               oneLine={oneLine}
               changed={changed}
-              onPressPart={(key) => first && setEditing(fieldOf(key))}
+              onPressPart={(key) => shown && setEditing(fieldOf(key))}
               onPressBackground={() => {
                 setFollowUpOpen(true);
                 setTimeout(() => followUpRef.current?.focus(), 50);
               }}
               onAdd={
-                first && filters && unusedFields(filters).length > 0
+                shown && filters && unusedFields(filters).length > 0
                   ? () => setPicker('add')
                   : undefined
               }
-              onOpenAll={() => first && setPicker('all')}
+              onOpenAll={() => shown && setPicker('all')}
             />
           </View>
+          <IconButton
+            icon="edit-3"
+            label="Search again by typing"
+            onPress={() => {
+              setFollowUpOpen(true);
+              setTimeout(() => followUpRef.current?.focus(), 50);
+            }}
+          />
         </View>
         {followUpOpen ? (
           <RequestBox
@@ -273,15 +348,8 @@ function Results({
           data={listings}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={header}
-          renderItem={({ item }) => (
-            <View style={styles.item}>
-              <StayCard
-                stay={toStayCard(item, first!.filters)}
-                active={visible.has(item.id)}
-                onPress={() => openStay(item.id)}
-              />
-            </View>
-          )}
+          renderItem={renderItem}
+          extraData={visible}
           onEndReached={() => {
             if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
           }}

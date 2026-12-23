@@ -25,6 +25,13 @@ describe('homeRows', () => {
     expect(rows[1]!.caption).toBeNull();
   });
 
+  it('make the water row a real filter, only where we know the water', () => {
+    expect(rows[4]!.filters.near_slug).toBe('landmark-beach-area');
+    expect(homeRows({ slug: 'kano', name: 'Kano' }, '2026-12-22').map((r) => r.id)).not.toContain(
+      'water',
+    );
+  });
+
   it('keep money in kobo', () => {
     expect(rows[2]!.filters.nightly_max_kobo).toBe(8_000_000);
     expect(rows[2]!.filters.amenities).toEqual(['power_24_7']);

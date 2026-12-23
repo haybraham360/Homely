@@ -1,7 +1,7 @@
 // Explore, Search and Results with a stand-in server. The key promise from BUILD_PLAN Phase 4:
 // home rows and tapping a part never call Claude, so neither ever sends text.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -31,6 +31,8 @@ const three = [listing({ id: 'a' }), listing({ id: 'b' }), listing({ id: 'c' })]
 let searches: Body[] = [];
 let answer: (body: Body) => SearchResult | { status: number } = () =>
   response({ total: 3, listings: three });
+
+afterEach(() => onlineManager.setOnline(true));
 
 beforeEach(async () => {
   searches = [];
@@ -80,8 +82,16 @@ describe('Explore', () => {
     await waitFor(() => expect(screen.queryByText('24-hour power under ₦80,000')).toBeNull());
   });
 
-  it('says so when nothing can load', async () => {
+  it('says what went wrong when nothing can load', async () => {
     answer = () => ({ status: 500 });
+    await render(wrap(<ExploreScreen />));
+    expect(
+      await screen.findByText('Search is not working right now. Try again in a moment.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('says offline, rather than loading forever, when there is no connection', async () => {
+    onlineManager.setOnline(false);
     await render(wrap(<ExploreScreen />));
     expect(
       await screen.findByText("You're offline. We'll load this when you're back."),
@@ -108,7 +118,7 @@ describe('Search', () => {
     await AsyncStorage.setItem('homely.recent-searches', JSON.stringify(['studio in yaba']));
     await render(wrap(<SearchScreen />));
     expect(await screen.findByRole('button', { name: 'studio in yaba' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Clear' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear recent searches' }));
     expect(screen.queryByRole('button', { name: 'studio in yaba' })).toBeNull();
   });
 });
@@ -230,5 +240,61 @@ describe('Results', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Abuja' }));
     await waitFor(() => expect(searches.length).toBe(2));
     expect(searches[1]).toMatchObject({ text: null, filters: { place_slugs: ['abuja'] } });
+  });
+
+  it('says offline, rather than searching forever, when there is no connection', async () => {
+    withText('lekki');
+    onlineManager.setOnline(false);
+    await render(wrap(<ResultsScreen />));
+    expect(
+      await screen.findByText("You're offline. We'll load this when you're back."),
+    ).toBeOnTheScreen();
+  });
+
+  it('a follow-up is not saved as a recent search', async () => {
+    withText('lekki under 150k');
+    answer = () => response({ filters: lekki, sentence, total: 3, listings: three });
+    await render(wrap(<ResultsScreen />));
+    await screen.findByText('3 stays, best match first');
+    await fireEvent.press(screen.getByRole('button', { name: 'Search again by typing' }));
+    await fireEvent.changeText(
+      screen.getByLabelText('Change something in your search'),
+      'add a gym',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Update search' }));
+    await waitFor(() => expect(searches.at(-1)).toMatchObject({ text: 'add a gym' }));
+    expect(await AsyncStorage.getItem('homely.recent-searches')).toBeNull();
+  });
+
+  it('nothing found keeps the notes and offers Change search', async () => {
+    withText('lekki under 150k');
+    answer = () =>
+      response({
+        outcome: 'nothing_found',
+        filters: lekki,
+        sentence,
+        notes: ['We searched for 2 nights.'],
+      });
+    await render(wrap(<ResultsScreen />));
+    expect(await screen.findByText('We searched for 2 nights.')).toBeOnTheScreen();
+    // One in the sentence bar, one under "Nothing found".
+    expect(screen.getAllByRole('button', { name: 'Change search' })).toHaveLength(2);
+  });
+
+  it('keeps the last sentence when a change fails', async () => {
+    withText('lekki under 150k');
+    answer = (body) =>
+      body.text
+        ? response({ filters: lekki, sentence, total: 3, listings: three })
+        : { status: 500 };
+    await render(wrap(<ResultsScreen />));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Price, under ₦150,000 a night' }),
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove price limit' }));
+    expect(
+      await screen.findByText('Search is not working right now. Try again in a moment.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Place, Lekki' })).toBeOnTheScreen();
   });
 });

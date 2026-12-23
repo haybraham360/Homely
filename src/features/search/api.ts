@@ -77,8 +77,8 @@ export async function postSearch(input: SearchInput, deps: Deps = {}): Promise<S
       signal: controller.signal,
     });
   } catch {
-    // No connection, or no answer in time. Either way the guest can try again.
-    throw new SearchError('offline');
+    // No answer in time means the server is slow; anything else means no connection.
+    throw new SearchError(controller.signal.aborted ? 'unavailable' : 'offline');
   } finally {
     clearTimeout(timer);
   }

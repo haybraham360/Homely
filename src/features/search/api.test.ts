@@ -74,4 +74,16 @@ describe('postSearch', () => {
       'unavailable',
     );
   });
+
+  it('says unavailable, not offline, when the answer takes too long', async () => {
+    jest.useFakeTimers();
+    const fetchFn = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })) as unknown as typeof fetch;
+    const pending = codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }));
+    jest.advanceTimersByTime(15_000);
+    expect(await pending).toBe('unavailable');
+    jest.useRealTimers();
+  });
 });

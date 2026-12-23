@@ -8,7 +8,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
-import { postSearch, SearchError } from '@/features/search/api';
+import { postSearch, SearchError, type SearchErrorCode } from '@/features/search/api';
 import { usePlaces } from '@/features/search/hooks';
 import { searchKeys } from '@/features/search/keys';
 import { errorWords, toStayCard } from '@/features/search/present';
@@ -40,7 +40,12 @@ const CardSchema = z.object({
   priceCaption: z.string(),
   sample: z.boolean().optional(),
 });
-const RowSnapshotSchema = z.object({ total: z.number(), stays: z.array(CardSchema) });
+/** `key` is the row's filters, so a saved row is shown only for the same dates and city. */
+const RowSnapshotSchema = z.object({
+  key: z.string(),
+  total: z.number(),
+  stays: z.array(CardSchema),
+});
 const SnapshotSchema = z.object({
   city: z.string(),
   rows: z.record(z.string(), RowSnapshotSchema),
@@ -58,26 +63,37 @@ function Row({
 }: {
   row: HomeRow;
   saved: RowSnapshot | undefined;
-  onLoaded: (id: string, value: RowSnapshot | null) => void;
+  onLoaded: (id: string, value: RowSnapshot | SearchErrorCode) => void;
 }) {
+  const key = JSON.stringify(row.filters);
   const query = useQuery({
     queryKey: searchKeys.row(row.filters),
     queryFn: async (): Promise<RowSnapshot> => {
       const result = await postSearch(rowRequest(row));
       return {
+        key,
         total: result.total,
         stays: result.listings.map((l) => toStayCard(l, result.filters, 'compact')),
       };
     },
   });
+  // With no connection, TanStack pauses the request instead of failing it.
+  const paused = query.fetchStatus === 'paused' && !query.data;
+  const failed: SearchErrorCode | null = query.isError
+    ? query.error instanceof SearchError
+      ? query.error.code
+      : 'unavailable'
+    : paused
+      ? 'offline'
+      : null;
 
   useEffect(() => {
     if (query.data) onLoaded(row.id, query.data);
-    else if (query.isError) onLoaded(row.id, null);
-  }, [query.data, query.isError, row.id, onLoaded]);
+    else if (failed) onLoaded(row.id, failed);
+  }, [query.data, failed, row.id, onLoaded]);
 
-  const value = query.data ?? saved;
-  if (!value && query.isError) return null;
+  const value = query.data ?? (saved?.key === key ? saved : undefined);
+  if (!value && failed) return null;
   if (value && value.total < MIN_ROW_STAYS) return null;
   return (
     <StayShelf
@@ -96,9 +112,11 @@ function Row({
 export function ExploreScreen() {
   const [city, setCity] = useState<City>(LAGOS);
   const [snapshot, setSnapshot] = useState<Record<string, RowSnapshot>>({});
-  const [states, setStates] = useState<Record<string, 'ok' | 'failed'>>({});
+  const [states, setStates] = useState<Record<string, 'ok' | SearchErrorCode>>({});
   const [choosing, setChoosing] = useState(false);
-  const [today] = useState(() => todayInLagos());
+  // Rows wait for the saved city, so they don't load Lagos first by mistake.
+  const [ready, setReady] = useState(false);
+  const today = todayInLagos();
   const places = usePlaces();
   const queryClient = useQueryClient();
   const cities = (places.data ?? []).filter((p) => p.kind === 'city');
@@ -113,6 +131,7 @@ export function ExploreScreen() {
       const chosen = storedCity ?? LAGOS;
       setCity(chosen);
       if (stored && stored.city === chosen.slug) setSnapshot(stored.rows);
+      setReady(true);
     })();
     return () => {
       live = false;
@@ -120,9 +139,9 @@ export function ExploreScreen() {
   }, []);
 
   const onLoaded = useCallback(
-    (id: string, value: RowSnapshot | null) => {
-      setStates((s) => ({ ...s, [id]: value ? 'ok' : 'failed' }));
-      if (!value) return;
+    (id: string, value: RowSnapshot | SearchErrorCode) => {
+      setStates((s) => ({ ...s, [id]: typeof value === 'string' ? value : 'ok' }));
+      if (typeof value === 'string') return;
       setSnapshot((s) => {
         const next = { ...s, [id]: value };
         void writeStored(SNAPSHOT_KEY, { city: city.slug, rows: next });
@@ -141,8 +160,14 @@ export function ExploreScreen() {
     void writeStored(CITY_KEY, next);
   }
 
+  const failures = rows.map((r) => states[r.id]).filter((v) => v !== undefined && v !== 'ok');
   const allFailed =
-    rows.every((r) => states[r.id] === 'failed') && Object.keys(snapshot).length === 0;
+    failures.length === rows.length &&
+    rows.every((r) => snapshot[r.id]?.key !== JSON.stringify(r.filters));
+  // Offline first, as it is the most likely and the most useful to know.
+  const failure: SearchErrorCode = failures.includes('offline')
+    ? 'offline'
+    : ((failures[0] as SearchErrorCode | undefined) ?? 'unavailable');
   const allEmpty = rows.every((r) => {
     const value = snapshot[r.id];
     return states[r.id] === 'ok' && value !== undefined && value.total < MIN_ROW_STAYS;
@@ -175,7 +200,8 @@ export function ExploreScreen() {
           <View style={styles.margin}>
             <Notice
               tone="error"
-              messages={errorWords('offline').message}
+              title={errorWords(failure).title}
+              messages={errorWords(failure).message}
               action={{
                 label: 'Try again',
                 onPress: () => {
@@ -193,7 +219,7 @@ export function ExploreScreen() {
           </View>
         ) : null}
 
-        {rows.map((row) => (
+        {(ready ? rows : []).map((row) => (
           <Row
             key={`${city.slug}:${row.id}`}
             row={row}
@@ -223,7 +249,7 @@ export function ExploreScreen() {
             key={c.slug}
             accessibilityRole="radio"
             accessibilityLabel={c.name}
-            accessibilityState={{ selected: c.slug === city.slug }}
+            accessibilityState={{ checked: c.slug === city.slug }}
             onPress={() => chooseCity({ slug: c.slug, name: c.name })}
             style={styles.option}
           >

@@ -15,6 +15,9 @@ export type HomeRow = {
   filters: ResolvedFilters;
 };
 
+/** Cities with a waterside landmark in our places. Other cities have no water row. */
+const WATER_LANDMARKS: Record<string, string> = { lagos: 'landmark-beach-area' };
+
 /** A row with fewer stays than this is hidden. */
 export const MIN_ROW_STAYS = 3;
 
@@ -46,12 +49,21 @@ export function homeRows(city: City, today: string): HomeRow[] {
       caption: null,
       filters: withFilters({ ...place, amenities: ['wifi'], vibes: ['work_ready'] }),
     },
-    {
-      id: 'water',
-      title: 'Close to the water',
-      caption: null,
-      filters: withFilters({ ...place, vibes: ['near_beach', 'sea_view'] }),
-    },
+    ...(WATER_LANDMARKS[city.slug]
+      ? [
+          {
+            id: 'water',
+            title: 'Close to the water',
+            caption: null,
+            // Vibes only change the order, so the water is a real filter: near a waterside landmark.
+            filters: withFilters({
+              ...place,
+              near_slug: WATER_LANDMARKS[city.slug]!,
+              vibes: ['sea_view'],
+            }),
+          },
+        ]
+      : []),
   ];
 }
 

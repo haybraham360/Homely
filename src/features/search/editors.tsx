@@ -1,7 +1,7 @@
 // One editor sheet per part of the sentence (docs/07, Editors). Each edits a draft of the
 // filters; "Show 3 stays" counts the draft after a 300 ms pause, without calling Claude.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { addDays, formatMonth, todayInLagos } from '@/lib/dates';
 import { AMENITIES, PROPERTY_TYPES, VIBES, type ResolvedFilters } from '@/lib/search-contract';
@@ -135,7 +135,7 @@ function GroupTitle({ children }: { children: string }) {
 function placeMatches(places: Place[], query: string): Place[] {
   const q = query.trim().toLowerCase();
   const pickable = places.filter((p) => p.kind !== 'state');
-  if (!q) return pickable.filter((p) => p.kind === 'city' || p.kind === 'landmark');
+  if (!q) return pickable;
   return pickable.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 30);
 }
 
@@ -149,11 +149,28 @@ function PlaceEditor({
   const [query, setQuery] = useState('');
   const places = usePlaces();
   const list = placeMatches(places.data ?? [], query);
-  const areas = list.filter((p) => p.kind !== 'landmark');
+  const searching = query.trim().length > 0;
+  const cities = searching ? [] : list.filter((p) => p.kind === 'city');
+  const areas = list.filter((p) => p.kind !== 'landmark' && (searching || p.kind !== 'city'));
   const landmarks = list.filter((p) => p.kind === 'landmark');
+  const tick = (p: Place) => (
+    <Tick
+      key={p.slug}
+      label={p.name}
+      checked={draft.place_slugs.includes(p.slug)}
+      onPress={() =>
+        set({
+          ...draft,
+          place_slugs: toggle(draft.place_slugs, p.slug).slice(0, 20),
+          bounds: null,
+        })
+      }
+    />
+  );
 
+  // Full-height sheets don't scroll by themselves, so the list does.
   return (
-    <View>
+    <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled">
       <InputField
         label="Search our places"
         value={query}
@@ -163,21 +180,10 @@ function PlaceEditor({
       {places.isError ? (
         <Text color="soft">We couldn&apos;t load places. Close this and try again.</Text>
       ) : null}
-      {areas.length > 0 ? <GroupTitle>{query ? 'Places' : 'Cities'}</GroupTitle> : null}
-      {areas.map((p) => (
-        <Tick
-          key={p.slug}
-          label={p.name}
-          checked={draft.place_slugs.includes(p.slug)}
-          onPress={() =>
-            set({
-              ...draft,
-              place_slugs: toggle(draft.place_slugs, p.slug).slice(0, 20),
-              bounds: null,
-            })
-          }
-        />
-      ))}
+      {cities.length > 0 ? <GroupTitle>Cities</GroupTitle> : null}
+      {cities.map(tick)}
+      {areas.length > 0 ? <GroupTitle>{searching ? 'Places' : 'Popular areas'}</GroupTitle> : null}
+      {areas.map(tick)}
       {landmarks.length > 0 ? <GroupTitle>Near a landmark</GroupTitle> : null}
       {landmarks.map((p) => (
         <Tick
@@ -192,7 +198,7 @@ function PlaceEditor({
       {list.length === 0 && places.data ? (
         <Text color="soft">We don&apos;t have stays there yet. Try another name.</Text>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -227,7 +233,7 @@ function DatesEditor({
   const nights = draft.nights ?? 2;
 
   return (
-    <View style={styles.gap}>
+    <View style={[styles.gap, styles.fill]}>
       <Segmented
         label="Dates"
         options={[
@@ -255,14 +261,14 @@ function DatesEditor({
           }
         />
       ) : (
-        <View>
+        <ScrollView style={styles.fill}>
           <GroupTitle>Which month?</GroupTitle>
           {nextMonths(today, 6).map((m) => (
             <Pressable
               key={m}
               accessibilityRole="radio"
               accessibilityLabel={formatMonth(Number(m.slice(0, 4)), Number(m.slice(5, 7)))}
-              accessibilityState={{ selected: month === m }}
+              accessibilityState={{ checked: month === m }}
               onPress={() =>
                 set({
                   ...draft,
@@ -288,7 +294,7 @@ function DatesEditor({
             describe={(n) => `${n} ${n === 1 ? 'night' : 'nights'}`}
             onChange={(n) => set({ ...draft, nights: n })}
           />
-        </View>
+        </ScrollView>
       )}
     </View>
   );
@@ -444,21 +450,25 @@ export function FilterEditor({ field, filters, onClose, onApply }: Props) {
         'Per night is before fees. Whole stay includes every fee. The full total is shown on every stay.';
       break;
     case 'amenities':
-      body = AMENITY_GROUPS.map((group) => (
-        <View key={group.title}>
-          <GroupTitle>{group.title}</GroupTitle>
-          {group.items
-            .filter((a) => (AMENITIES as readonly string[]).includes(a))
-            .map((a) => (
-              <Tick
-                key={a}
-                label={amenityLabel(a)}
-                checked={draft.amenities.includes(a)}
-                onPress={() => set({ ...draft, amenities: toggle(draft.amenities, a) })}
-              />
-            ))}
-        </View>
-      ));
+      body = (
+        <ScrollView style={styles.fill}>
+          {AMENITY_GROUPS.map((group) => (
+            <View key={group.title}>
+              <GroupTitle>{group.title}</GroupTitle>
+              {group.items
+                .filter((a) => (AMENITIES as readonly string[]).includes(a))
+                .map((a) => (
+                  <Tick
+                    key={a}
+                    label={amenityLabel(a)}
+                    checked={draft.amenities.includes(a)}
+                    onPress={() => set({ ...draft, amenities: toggle(draft.amenities, a) })}
+                  />
+                ))}
+            </View>
+          ))}
+        </ScrollView>
+      );
       description = 'Stays without these are left out.';
       break;
     case 'vibes':
@@ -558,6 +568,7 @@ export function PartPicker({
 
 const styles = StyleSheet.create({
   gap: { gap: space.l },
+  fill: { flex: 1 },
   pair: { flexDirection: 'row', gap: space.m },
   half: { flex: 1 },
   groupTitle: { marginTop: space.l, marginBottom: space.xs },
