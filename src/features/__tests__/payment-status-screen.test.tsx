@@ -129,13 +129,24 @@ it('paid but the dates were taken: says how much is being refunded', async () =>
   ).toBeOnTheScreen();
 });
 
-it('hold ended with nothing paid: says nothing was charged and goes back to the stay', async () => {
-  jest.mocked(fetchBooking).mockResolvedValue(booking({ status: 'expired' }));
+it('hold ended with no payment started: says nothing was charged and goes back to the stay', async () => {
+  jest.mocked(fetchBooking).mockResolvedValue(booking({ status: 'expired', payments: [] }));
   await render(wrap(<PaymentStatusScreen />));
   expect(await screen.findByText('Hold ended')).toBeOnTheScreen();
   expect(screen.getByText(/Nothing was charged/)).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Back to the stay' }));
   expect(router.replace).toHaveBeenCalledWith({ pathname: '/stay/[id]', params: { id: 'stay-1' } });
+});
+
+it('hold ended while a payment was started: keeps asking Paystack, never says nothing was charged', async () => {
+  jest
+    .mocked(fetchBooking)
+    .mockResolvedValue(booking({ status: 'expired', payments: [{ status: 'initialized' }] }));
+  await render(wrap(<PaymentStatusScreen />));
+  expect(await screen.findByText('Hold ended')).toBeOnTheScreen();
+  expect(screen.queryByText(/Nothing was charged/)).toBeNull();
+  expect(screen.getByText(/or refund you in full/)).toBeOnTheScreen();
+  await waitFor(() => expect(checkPayment).toHaveBeenCalledWith(ID));
 });
 
 it('after a minute with nothing paid: safe to leave, with Try again while the hold lasts', async () => {
@@ -182,6 +193,54 @@ it('Try again pays for the same hold: same stay, dates, guests and total', async
     expected_total_kobo: 31_350_000,
   });
   expect(await screen.findByText('Checking your payment')).toBeOnTheScreen();
+});
+
+it('if Try again had to make a new booking, the screen follows the new one', async () => {
+  jest.useFakeTimers();
+  const NEW_ID = '9c0e1f22-1111-4c55-a1f0-5a7a1c0d2e44';
+  jest.mocked(startBooking).mockResolvedValue({
+    booking_id: NEW_ID,
+    hold_expires_at: inMinutes(15),
+    total_kobo: 31_350_000,
+    authorization_url: 'https://checkout.paystack.com/new',
+  });
+  jest
+    .mocked(WebBrowser.openAuthSessionAsync)
+    .mockResolvedValue({ type: WebBrowser.WebBrowserResultType.CANCEL });
+  await render(wrap(<PaymentStatusScreen />));
+  await screen.findByText('Checking your payment');
+  await act(async () => {
+    jest.advanceTimersByTime(CHECK_FOR_MS);
+  });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/trip/[id]',
+      params: { id: NEW_ID, from: 'payment' },
+    }),
+  );
+});
+
+it('no Try again in the last minute of a hold', async () => {
+  jest.useFakeTimers();
+  jest.mocked(fetchBooking).mockResolvedValue(booking({ hold_expires_at: inMinutes(0.5) }));
+  await render(wrap(<PaymentStatusScreen />));
+  await screen.findByText('Checking your payment');
+  await act(async () => {
+    jest.advanceTimersByTime(CHECK_FOR_MS - 31_000);
+  });
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+it('a failed refresh keeps the loaded booking on screen', async () => {
+  await render(wrap(<PaymentStatusScreen />));
+  await screen.findByText('Checking your payment');
+  jest.mocked(fetchBooking).mockRejectedValue(new Error('blip'));
+  await act(async () => {
+    await client.refetchQueries();
+  });
+  expect(screen.getByText('Checking your payment')).toBeOnTheScreen();
+  expect(screen.queryByText(/couldn't load your booking/)).toBeNull();
 });
 
 it('a booking that is not theirs or does not exist: not found', async () => {

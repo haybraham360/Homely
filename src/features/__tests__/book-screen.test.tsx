@@ -10,7 +10,7 @@ import { fetchProfile } from '../account/api';
 import { useSession } from '../account/session';
 import { BookError, savePhone, startBooking } from '../booking/api';
 import { BookScreen } from '../booking/book-screen';
-import { fetchQuote, fetchRefundRules, fetchStay } from '../stay/api';
+import { fetchQuote, fetchRefundRules, fetchStay, StayError } from '../stay/api';
 
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
@@ -185,6 +185,38 @@ it('when the dates were just taken, says so and offers other dates instead of pa
   ).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Choose other dates' })).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /Pay ₦/ })).toBeNull();
+});
+
+it('a hold already made at another price: pays that held total next time', async () => {
+  jest
+    .mocked(fetchProfile)
+    .mockResolvedValue({ first_name: 'Ada', last_name: '', phone: '+2348031234567' });
+  jest.mocked(startBooking).mockRejectedValueOnce(new BookError('price_changed', 30_000_000));
+  await render(wrap(<BookScreen />));
+  await fireEvent.press(await payButton());
+  const again = await screen.findByRole('button', { name: /Pay ₦300,000 with Paystack/ });
+  await fireEvent.press(again);
+  await waitFor(() => expect(startBooking).toHaveBeenCalledTimes(2));
+  expect(jest.mocked(startBooking).mock.calls[1]?.[0].expected_total_kobo).toBe(30_000_000);
+});
+
+it('own stay: no pay button, and a way back', async () => {
+  jest
+    .mocked(fetchProfile)
+    .mockResolvedValue({ first_name: 'Ada', last_name: '', phone: '+2348031234567' });
+  jest.mocked(startBooking).mockRejectedValueOnce(new BookError('own_listing'));
+  await render(wrap(<BookScreen />));
+  await fireEvent.press(await payButton());
+  expect(await screen.findByText(/your own stay/)).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Go back' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /Pay ₦/ })).toBeNull();
+});
+
+it('a stay that is gone says so, instead of blaming the connection', async () => {
+  jest.mocked(fetchStay).mockRejectedValue(new StayError('not_found'));
+  await render(wrap(<BookScreen />));
+  expect(await screen.findByText("This stay isn't available any more.")).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Go back' })).toBeOnTheScreen();
 });
 
 it('when payment cannot start, says nothing was charged', async () => {

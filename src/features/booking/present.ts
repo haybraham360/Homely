@@ -33,13 +33,15 @@ export type BookingSnapshot = {
   refunds: { amount_kobo: number }[];
 };
 
-export type PaymentState = 'waiting' | 'confirmed' | 'refunding' | 'hold_ended';
+export type PaymentState = 'waiting' | 'confirmed' | 'refunding' | 'hold_ended' | 'cancelled';
 
 /** Where a booking stands after paying (docs/07, Payment status). */
 export function paymentState(b: BookingSnapshot, nowMs: number): PaymentState {
   if (b.status === 'confirmed' || b.status === 'completed') return 'confirmed';
-  const paid = b.payments.some((p) => p.status === 'succeeded');
-  if (paid || b.refunds.length > 0) return 'refunding';
+  // Cancelling and its refunds are Phase 8's trip page; never call those "refunded in full".
+  if (b.status === 'cancelled') return 'cancelled';
+  // Money arrived for a hold that wasn't confirmed: confirm_payment() refunds it in full.
+  if (b.payments.some((p) => p.status === 'succeeded')) return 'refunding';
   if (b.status === 'held' && holdMinutesLeft(b.hold_expires_at, nowMs) > 0) return 'waiting';
   return 'hold_ended';
 }
@@ -59,7 +61,7 @@ export function holdLine(minutes: number): string {
 
 export function statusWords(
   state: PaymentState,
-  o: { totalKobo: number; refundKobo: number; stillChecking: boolean },
+  o: { totalKobo: number; refundKobo: number; stillChecking: boolean; paymentStarted?: boolean },
 ): { title: string; body: string } {
   switch (state) {
     case 'confirmed':
@@ -72,9 +74,20 @@ export function statusWords(
       };
     }
     case 'hold_ended':
+      // A payment may still be on its way: only say nothing was charged if none was started.
+      return o.paymentStarted
+        ? {
+            title: 'Hold ended',
+            body: "We held these dates for a short time and your payment hadn't arrived. If you did pay, we'll book the stay if the dates are still free, or refund you in full.",
+          }
+        : {
+            title: 'Hold ended',
+            body: 'We held these dates for a short time and no payment arrived. Nothing was charged. Go back to the stay to try again.',
+          };
+    case 'cancelled':
       return {
-        title: 'Hold ended',
-        body: 'We held these dates for a short time and no payment arrived. Nothing was charged. Go back to the stay to try again.',
+        title: 'Booking cancelled',
+        body: 'This booking was cancelled. You can see it, and any refund, in Trips.',
       };
     case 'waiting':
       return o.stillChecking

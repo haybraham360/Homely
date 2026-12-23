@@ -76,19 +76,32 @@ describe('paymentState', () => {
     expect(paymentState(snap({ payments: [] }), NOW)).toBe('waiting');
   });
 
-  it('is refunding when money arrived but the booking is not confirmed', () => {
+  it('is refunding when money arrived for a hold that is no longer held', () => {
     expect(
       paymentState(snap({ status: 'expired', payments: [{ status: 'succeeded' }] }), NOW),
     ).toBe('refunding');
-    expect(
-      paymentState(snap({ status: 'cancelled', refunds: [{ amount_kobo: 31_350_000 }] }), NOW),
-    ).toBe('refunding');
+    expect(paymentState(snap({ status: 'held', payments: [{ status: 'succeeded' }] }), NOW)).toBe(
+      'refunding',
+    );
   });
 
-  it('has ended when the hold ran out with nothing paid', () => {
+  it('a cancelled booking is its own state, never "refunding in full"', () => {
+    expect(
+      paymentState(
+        snap({
+          status: 'cancelled',
+          payments: [{ status: 'succeeded' }],
+          refunds: [{ amount_kobo: 5 }],
+        }),
+        NOW,
+      ),
+    ).toBe('cancelled');
+    expect(paymentState(snap({ status: 'cancelled' }), NOW)).toBe('cancelled');
+  });
+
+  it('has ended when the hold ran out with nothing received', () => {
     expect(paymentState(snap({ hold_expires_at: EARLIER }), NOW)).toBe('hold_ended');
     expect(paymentState(snap({ status: 'expired' }), NOW)).toBe('hold_ended');
-    expect(paymentState(snap({ status: 'cancelled' }), NOW)).toBe('hold_ended');
   });
 
   it('a completed stay counts as confirmed', () => {
@@ -145,14 +158,21 @@ describe('statusWords', () => {
     ).toMatch(/₦313,500/);
   });
 
-  it('says the hold ended and what to do', () => {
-    expect(
-      statusWords('hold_ended', { totalKobo: 1, refundKobo: 0, stillChecking: false }).body,
-    ).toMatch(/Nothing was charged/);
+  it('says nothing was charged only when no payment was ever started', () => {
+    const none = { totalKobo: 1, refundKobo: 0, stillChecking: false, paymentStarted: false };
+    expect(statusWords('hold_ended', none).body).toMatch(/Nothing was charged/);
+    const started = statusWords('hold_ended', { ...none, paymentStarted: true }).body;
+    expect(started).not.toMatch(/Nothing was charged/);
+    expect(started).toMatch(/refund you in full/);
+  });
+
+  it('a cancelled booking points to Trips', () => {
+    const o = { totalKobo: 1, refundKobo: 0, stillChecking: false };
+    expect(statusWords('cancelled', o).title).toBe('Booking cancelled');
   });
 
   it('never uses words docs/06 rules out', () => {
-    for (const state of ['waiting', 'confirmed', 'refunding', 'hold_ended'] as const) {
+    for (const state of ['waiting', 'confirmed', 'refunding', 'hold_ended', 'cancelled'] as const) {
       for (const stillChecking of [true, false]) {
         const w = statusWords(state, { totalKobo: 100, refundKobo: 100, stillChecking });
         expect(`${w.title} ${w.body}`).not.toMatch(/oops|sorry|!/i);

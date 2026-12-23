@@ -7,15 +7,16 @@ import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { formatDateRange, todayInLagos } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
+import { Icon } from '@/ui/icon';
 import { IconButton } from '@/ui/icon-button';
 import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
@@ -60,7 +61,7 @@ export function PaymentStatusScreen() {
         <EmptyState
           icon="user"
           title="Sign in to see this booking"
-          message="Sign in with the email you booked with."
+          message="Sign in with the account you booked with."
           action={{ label: 'Sign in', onPress: () => askToSignIn() }}
         />
       </Screen>
@@ -90,7 +91,9 @@ function Status({ id }: { id: string }) {
   const [clock, setClock] = useState(() => Date.now());
   const now = Math.max(clock, booking.dataUpdatedAt);
   const state = booking.data ? paymentState(booking.data, now) : null;
-  const waiting = state === 'waiting' || state === null;
+  // A started payment may still arrive after the hold's time: keep asking Paystack about it.
+  const pending = booking.data?.payments.some((p) => p.status === 'initialized') ?? false;
+  const asking = state === null || state === 'waiting' || (state === 'hold_ended' && pending);
 
   useEffect(() => {
     const tick = setInterval(() => setClock(Date.now()), CLOCK_TICK_MS);
@@ -103,11 +106,11 @@ function Status({ id }: { id: string }) {
   }, [round]);
 
   useEffect(() => {
-    if (!checking || !waiting) return;
+    if (!checking || !asking) return;
     void checkPayment(id);
     const ask = setInterval(() => void checkPayment(id), ASK_PAYSTACK_EVERY_MS);
     return () => clearInterval(ask);
-  }, [id, checking, waiting, round]);
+  }, [id, checking, asking, round]);
 
   const [problem, setProblem] = useState<BookErrorCode | null>(null);
   const retry = useMutation({
@@ -122,6 +125,7 @@ function Status({ id }: { id: string }) {
         expected_total_kobo: b.total_kobo,
       });
       await WebBrowser.openAuthSessionAsync(started.authorization_url, Linking.createURL('/trip'));
+      return started.booking_id;
     },
   });
 
@@ -136,7 +140,11 @@ function Status({ id }: { id: string }) {
     if (retry.isPending) return;
     setProblem(null);
     retry.mutate(b, {
-      onSuccess: checkAgain,
+      // If the hold had just ended, the server made a new booking: watch that one.
+      onSuccess: (bookingId) =>
+        bookingId === id
+          ? checkAgain()
+          : router.replace({ pathname: '/trip/[id]', params: { id: bookingId, from: 'payment' } }),
       onError: (e) => setProblem(e instanceof BookError ? e.code : 'payment_unavailable'),
     });
   }
@@ -146,9 +154,10 @@ function Status({ id }: { id: string }) {
         totalKobo: booking.data.total_kobo,
         refundKobo: booking.data.refunds.reduce((sum, r) => sum + r.amount_kobo, 0),
         stillChecking: checking,
+        paymentStarted: pending,
       })
     : null;
-  useAnnounce(words?.title);
+  useAnnounce(words ? `${words.title}. ${words.body}` : undefined);
 
   if (booking.isPending) {
     if (booking.fetchStatus === 'paused') {
@@ -171,7 +180,8 @@ function Status({ id }: { id: string }) {
       </Screen>
     );
   }
-  if (booking.isError) {
+  // A failed poll keeps what was loaded; only a first load that fails shows this.
+  if (booking.isError && !booking.data) {
     return (
       <Screen title="Your booking" header={close}>
         <Notice
@@ -202,7 +212,21 @@ function Status({ id }: { id: string }) {
 
   return (
     <Screen title={words.title} header={close}>
-      <View accessibilityLiveRegion="polite" style={styles.section}>
+      <View style={styles.section}>
+        {state === 'confirmed' ? (
+          <View style={styles.row}>
+            <Icon name="check-circle" color="success" />
+            <Text variant="bodyStrong" color="success">
+              Booked
+            </Text>
+          </View>
+        ) : null}
+        {checking && asking ? (
+          <View style={styles.row}>
+            <ActivityIndicator color={colors.indigo} accessibilityLabel="Checking" />
+            <Text color="soft">Checking with Paystack</Text>
+          </View>
+        ) : null}
         <Text>{words.body}</Text>
         {state === 'waiting' && minutesLeft > 0 ? (
           <Text color="soft">{holdLine(minutesLeft)}</Text>
@@ -216,12 +240,19 @@ function Status({ id }: { id: string }) {
         {state === 'confirmed' ? <Text>{`Booking code ${b.code}`}</Text> : null}
       </View>
 
+      {booking.fetchStatus === 'paused' ? (
+        <Notice
+          tone="warning"
+          messages="You're offline. If you paid, your payment is safe. We'll check again when you're back."
+        />
+      ) : null}
       {problem ? <Notice tone="error" messages={bookErrorWords(problem)} /> : null}
 
       <View style={styles.actions}>
         {state === 'waiting' && !checking ? (
           <>
-            {minutesLeft > 0 ? (
+            {/* Not in the hold's last minute: the hold could end before paying starts. */}
+            {minutesLeft > 1 ? (
               <Button
                 label="Try again"
                 onPress={() => tryAgain(b)}
@@ -233,8 +264,11 @@ function Status({ id }: { id: string }) {
             <Button label="Check again" variant="quiet" onPress={checkAgain} fullWidth />
           </>
         ) : null}
-        {state === 'confirmed' || state === 'refunding' ? (
+        {state === 'confirmed' || state === 'refunding' || state === 'cancelled' ? (
           <Button label="See your trips" onPress={goTrips} fullWidth />
+        ) : null}
+        {state === 'hold_ended' && pending && !checking ? (
+          <Button label="Check again" variant="quiet" onPress={checkAgain} fullWidth />
         ) : null}
         {state === 'hold_ended' ? (
           <Button
@@ -251,5 +285,6 @@ function Status({ id }: { id: string }) {
 const styles = StyleSheet.create({
   section: { gap: space.s, marginBottom: space.l },
   card: { gap: space.xs, marginBottom: space.l },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   actions: { gap: space.m },
 });
