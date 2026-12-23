@@ -14,7 +14,12 @@ describe('toPieces', () => {
     ]);
     expect(pieces[2]).toEqual({ kind: 'part', key: 'place', text: 'Lekki', label: 'Place' });
     expect(pieces[4]).toEqual({ kind: 'part', key: 'place:4', text: 'Ajah', label: 'Place' });
-    expect(pieces[6]).toEqual({ kind: 'part', key: 'price', text: 'under ₦150,000 a night', label: 'Price' });
+    expect(pieces[6]).toEqual({
+      kind: 'part',
+      key: 'price',
+      text: 'under ₦150,000 a night',
+      label: 'Price',
+    });
     expect(fieldOf('place:4')).toBe('place');
     expect(fieldOf('price')).toBe('price');
   });
@@ -31,8 +36,13 @@ describe('noticeLines', () => {
   });
 
   it('adds the simple-search line, then the server notes', () => {
-    const lines = noticeLines(response({ used_fallback: true, notes: ['We searched for 2 nights.'] }));
-    expect(lines).toEqual(['We kept this search simple. Tap any part to correct it.', 'We searched for 2 nights.']);
+    const lines = noticeLines(
+      response({ used_fallback: true, notes: ['We searched for 2 nights.'] }),
+    );
+    expect(lines).toEqual([
+      'We kept this search simple. Tap any part to correct it.',
+      'We searched for 2 nights.',
+    ]);
   });
 
   it('has nothing to say for a plain search', () => {
@@ -71,7 +81,11 @@ describe('toStayCard', () => {
       filters({ check_in: '2026-12-25', check_out: '2026-12-27' }),
       'compact',
     );
-    expect([card.details, card.price, card.priceCaption]).toEqual(['2 bedrooms, 24-hour power', '₦313,500', 'total']);
+    expect([card.details, card.price, card.priceCaption]).toEqual([
+      '2 bedrooms, 24-hour power',
+      '₦313,500',
+      'total',
+    ]);
   });
 
   it('marks sample stays and uses the plain placeholder photo', () => {
@@ -82,9 +96,9 @@ describe('toStayCard', () => {
   });
 
   it('names a studio as a studio', () => {
-    expect(toStayCard(listing({ bedrooms: 0, property_type: 'studio' }), filters(), 'compact').details).toBe(
-      'Studio, 24-hour power',
-    );
+    expect(
+      toStayCard(listing({ bedrooms: 0, property_type: 'studio' }), filters(), 'compact').details,
+    ).toBe('Studio, 24-hour power');
   });
 });
 

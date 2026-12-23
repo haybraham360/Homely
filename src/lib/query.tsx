@@ -1,6 +1,11 @@
 // TanStack Query for all server data. Online state comes from expo-network and app focus
 // from AppState, as TanStack's React Native guide shows.
-import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import * as Network from 'expo-network';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
@@ -9,7 +14,9 @@ onlineManager.setEventListener((setOnline) => {
   Network.getNetworkStateAsync()
     .then((state) => setOnline(state.isConnected !== false))
     .catch(() => undefined);
-  const subscription = Network.addNetworkStateListener((state) => setOnline(state.isConnected !== false));
+  const subscription = Network.addNetworkStateListener((state) =>
+    setOnline(state.isConnected !== false),
+  );
   return () => subscription.remove();
 });
 

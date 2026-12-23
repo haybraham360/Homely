@@ -59,11 +59,3 @@ export function homeRows(city: City, today: string): HomeRow[] {
 export function rowRequest(row: HomeRow): SearchInput {
   return { text: null, filters: row.filters, offset: 0 };
 }
-
-/** Rows still loading stay visible; loaded rows with too few stays are hidden. */
-export function visibleRows(rows: HomeRow[], countOf: (row: HomeRow) => number | undefined): HomeRow[] {
-  return rows.filter((row) => {
-    const count = countOf(row);
-    return count === undefined || count >= MIN_ROW_STAYS;
-  });
-}

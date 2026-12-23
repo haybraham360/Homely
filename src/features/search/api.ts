@@ -6,7 +6,7 @@ import { getEnv } from '@/lib/env';
 import { ResolvedFilters, SearchResponse } from '@/lib/search-contract';
 
 /** One stay from search_listings(). Only the fields the app uses. */
-export const ListingRow = z.object({
+export const ListingRowSchema = z.object({
   id: z.string(),
   title: z.string(),
   property_type: z.string(),
@@ -25,9 +25,9 @@ export const ListingRow = z.object({
   public_lat: z.number(),
   public_lng: z.number(),
 });
-export type ListingRow = z.infer<typeof ListingRow>;
+export type ListingRow = z.infer<typeof ListingRowSchema>;
 
-const Result = SearchResponse.extend({ listings: z.array(ListingRow) });
+const Result = SearchResponse.extend({ listings: z.array(ListingRowSchema) });
 export type SearchResult = z.infer<typeof Result>;
 
 export type SearchInput = {

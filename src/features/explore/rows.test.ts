@@ -1,4 +1,4 @@
-import { homeRows, rowRequest, visibleRows } from './rows';
+import { homeRows, rowRequest } from './rows';
 
 const lagos = { slug: 'lagos', name: 'Lagos' };
 
@@ -17,7 +17,10 @@ describe('homeRows', () => {
   });
 
   it('use the coming Friday to Sunday, and say which dates the totals are for', () => {
-    expect([rows[0]!.filters.check_in, rows[0]!.filters.check_out]).toEqual(['2026-12-25', '2026-12-27']);
+    expect([rows[0]!.filters.check_in, rows[0]!.filters.check_out]).toEqual([
+      '2026-12-25',
+      '2026-12-27',
+    ]);
     expect(rows[0]!.caption).toBe('Totals for 25–27 Dec');
     expect(rows[1]!.caption).toBeNull();
   });
@@ -33,19 +36,5 @@ describe('homeRows', () => {
       expect(request.text).toBeNull();
       expect(request.filters).toBe(row.filters);
     }
-  });
-});
-
-describe('visibleRows', () => {
-  it('hides a row with fewer than three stays', () => {
-    const rows = homeRows(lagos, '2026-12-22');
-    const counts = new Map([
-      ['weekend', 3],
-      ['family', 2],
-      ['power', 0],
-      ['work', 7],
-    ]);
-    // "water" is still loading, so it stays until its count is known.
-    expect(visibleRows(rows, (r) => counts.get(r.id)).map((r) => r.id)).toEqual(['weekend', 'work', 'water']);
   });
 });

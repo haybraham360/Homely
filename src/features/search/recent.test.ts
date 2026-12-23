@@ -2,15 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { addRecent, clearRecent, readRecent } from './recent';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-
 beforeEach(() => AsyncStorage.clear());
 
 describe('recent searches', () => {
   it('keeps the newest first, at most five, without repeats', async () => {
-    for (const text of ['one', 'two', 'three', 'four', 'five', 'six', 'Two ']) await addRecent(text);
+    for (const text of ['one', 'two', 'three', 'four', 'five', 'six', 'Two '])
+      await addRecent(text);
     expect(await readRecent()).toEqual(['Two', 'six', 'five', 'four', 'three']);
   });
 

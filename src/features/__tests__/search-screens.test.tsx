@@ -1,0 +1,234 @@
+// Explore, Search and Results with a stand-in server. The key promise from BUILD_PLAN Phase 4:
+// home rows and tapping a part never call Claude, so neither ever sends text.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import type { ReactNode } from 'react';
+
+import { ExploreScreen } from '../explore/explore-screen';
+import type { SearchResult } from '../search/api';
+import { ResultsScreen } from '../search/results-screen';
+import { SearchScreen } from '../search/search-screen';
+import { filters, listing, response } from '../search/test-data';
+
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
+}));
+
+type Body = { text: string | null; filters: unknown; offset: number };
+
+const PLACES = [
+  { slug: 'lagos', name: 'Lagos', kind: 'city', parent_slug: 'lagos-state' },
+  { slug: 'abuja', name: 'Abuja', kind: 'city', parent_slug: 'fct' },
+  { slug: 'lekki', name: 'Lekki', kind: 'area', parent_slug: 'lagos-island' },
+];
+
+const three = [listing({ id: 'a' }), listing({ id: 'b' }), listing({ id: 'c' })];
+
+let searches: Body[] = [];
+let answer: (body: Body) => SearchResult | { status: number } = () =>
+  response({ total: 3, listings: three });
+
+beforeEach(async () => {
+  searches = [];
+  answer = () => response({ total: 3, listings: three });
+  await AsyncStorage.clear();
+  jest.mocked(router.push).mockClear();
+  global.fetch = jest.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes('/rest/v1/places')) {
+      return new Response(JSON.stringify(PLACES), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    const body = JSON.parse(String(init?.body)) as Body;
+    searches.push(body);
+    const out = answer(body);
+    if ('status' in out)
+      return new Response(JSON.stringify({ error: { code: 'x', message: 'x' } }), out);
+    return new Response(JSON.stringify(out), { status: 200 });
+  }) as typeof fetch;
+});
+
+function wrap(children: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+describe('Explore', () => {
+  it('shows the search bar and rows, and rows never send text', async () => {
+    await render(wrap(<ExploreScreen />));
+    expect(await screen.findByText('Free this weekend in Lagos')).toBeOnTheScreen();
+    await waitFor(() => expect(searches.length).toBe(5));
+    expect(searches.every((s) => s.text === null)).toBe(true);
+    expect(screen.getByRole('button', { name: /Where do you want to stay\?/ })).toBeOnTheScreen();
+  });
+
+  it('hides a row with fewer than three stays', async () => {
+    answer = (body) =>
+      (body.filters as { amenities: string[] }).amenities.includes('power_24_7')
+        ? response({ total: 2, listings: three.slice(0, 2) })
+        : response({ total: 3, listings: three });
+    await render(wrap(<ExploreScreen />));
+    expect(await screen.findByText('Room for the whole family')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByText('24-hour power under ₦80,000')).toBeNull());
+  });
+
+  it('says so when nothing can load', async () => {
+    answer = () => ({ status: 500 });
+    await render(wrap(<ExploreScreen />));
+    expect(
+      await screen.findByText("You're offline. We'll load this when you're back."),
+    ).toBeOnTheScreen();
+  });
+});
+
+describe('Search', () => {
+  it('runs an example when tapped and remembers it', async () => {
+    await render(wrap(<SearchScreen />));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Abeg, Yaba, constant light, no pass 50k' }),
+    );
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/results',
+      params: { text: 'Abeg, Yaba, constant light, no pass 50k' },
+    });
+    await waitFor(async () =>
+      expect(await AsyncStorage.getItem('homely.recent-searches')).toContain('Yaba'),
+    );
+  });
+
+  it('shows recent searches with a way to clear them', async () => {
+    await AsyncStorage.setItem('homely.recent-searches', JSON.stringify(['studio in yaba']));
+    await render(wrap(<SearchScreen />));
+    expect(await screen.findByRole('button', { name: 'studio in yaba' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByRole('button', { name: 'studio in yaba' })).toBeNull();
+  });
+});
+
+describe('Results', () => {
+  const lekki = filters({ place_slugs: ['lekki'], nightly_max_kobo: 15_000_000 });
+  const sentence: SearchResult['sentence'] = [
+    { text: 'Stays', field: null },
+    { text: ' in ', field: null },
+    { text: 'Lekki', field: 'place' },
+    { text: ', ', field: null },
+    { text: 'under ₦150,000 a night', field: 'price' },
+  ];
+
+  function withText(text: string) {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ text });
+  }
+
+  it('shows the count, the stays and the notes', async () => {
+    withText('lekki under 150k');
+    answer = () =>
+      response({
+        filters: lekki,
+        sentence,
+        total: 3,
+        listings: three,
+        used_fallback: true,
+        loosened: ['Raised the price limit to ₦180,000'],
+      });
+    await render(wrap(<ResultsScreen />));
+    expect(await screen.findByText('3 stays, best match first')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Nothing matched exactly, so we raised the price limit to ₦180,000.'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText('We kept this search simple. Tap any part to correct it.'),
+    ).toBeOnTheScreen();
+    expect(searches[0]).toEqual({ text: 'lekki under 150k', filters: null, offset: 0 });
+  });
+
+  it('tapping a part and changing it sends filters only, never text', async () => {
+    withText('lekki under 150k');
+    answer = () => response({ filters: lekki, sentence, total: 3, listings: three });
+    await render(wrap(<ResultsScreen />));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Price, under ₦150,000 a night' }),
+    );
+    expect(await screen.findByText('Price')).toBeOnTheScreen();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350));
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Show 3 stays' }));
+    await waitFor(() => expect(searches.length).toBeGreaterThanOrEqual(3));
+    expect(searches.slice(1).every((s) => s.text === null)).toBe(true);
+  });
+
+  it('removing a part runs the search without it', async () => {
+    withText('lekki under 150k');
+    answer = () => response({ filters: lekki, sentence, total: 3, listings: three });
+    await render(wrap(<ResultsScreen />));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Price, under ₦150,000 a night' }),
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove price limit' }));
+    await waitFor(() =>
+      expect(
+        searches.some(
+          (s) => s.text === null && (s.filters as typeof lekki).nightly_max_kobo === null,
+        ),
+      ).toBe(true),
+    );
+  });
+
+  const states: [string, Partial<SearchResult> | { status: number }, string][] = [
+    [
+      'nothing found',
+      { outcome: 'nothing_found' },
+      'No stay matches all of this. Change one of the yellow parts.',
+    ],
+    [
+      'not a search',
+      { outcome: 'not_a_search' },
+      'Tell us about the stay you want, like "studio in Yaba for two nights".',
+    ],
+    [
+      'place not covered',
+      {
+        outcome: 'place_not_covered',
+        notes: ["We don't have stays in Owerri yet. Try one of these cities."],
+      },
+      "We don't have stays in Owerri yet. Try one of these cities.",
+    ],
+    [
+      'limit reached',
+      { status: 429 },
+      "You've searched a lot in a short time. Try again in a few minutes.",
+    ],
+    ['server error', { status: 500 }, 'Search is not working right now. Try again in a moment.'],
+  ];
+
+  it.each(states)('shows the %s state', async (_name, reply, words) => {
+    withText('anything');
+    answer = () =>
+      'status' in reply ? (reply as { status: number }) : response(reply as Partial<SearchResult>);
+    await render(wrap(<ResultsScreen />));
+    expect(await screen.findByText(words)).toBeOnTheScreen();
+  });
+
+  it('offers covered cities when a place is not covered, and searching one sends no text', async () => {
+    withText('owerri');
+    answer = (body) =>
+      body.text
+        ? response({
+            outcome: 'place_not_covered',
+            notes: ["We don't have stays in Owerri yet. Try one of these cities."],
+          })
+        : response({ total: 3, listings: three });
+    await render(wrap(<ResultsScreen />));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Abuja' }));
+    await waitFor(() => expect(searches.length).toBe(2));
+    expect(searches[1]).toMatchObject({ text: null, filters: { place_slugs: ['abuja'] } });
+  });
+});

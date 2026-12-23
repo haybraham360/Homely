@@ -101,7 +101,9 @@ export function toStayCard(
   let details: string;
   if (size === 'compact') {
     const highlight = HIGHLIGHTS.find(has);
-    details = [rooms(row), highlight ? lowerFirst(amenityWord(highlight)) : null].filter(Boolean).join(', ');
+    details = [rooms(row), highlight ? lowerFirst(amenityWord(highlight)) : null]
+      .filter(Boolean)
+      .join(', ');
   } else {
     const asked = f.amenities.filter(has).map(amenityWord);
     const features = asked.length > 0 ? asked : [rooms(row)];
@@ -131,15 +133,24 @@ export function toStayCard(
 export function errorWords(code: SearchErrorCode): { title: string; message: string } {
   switch (code) {
     case 'offline':
-      return { title: 'No connection', message: "You're offline. We'll load this when you're back." };
+      return {
+        title: 'No connection',
+        message: "You're offline. We'll load this when you're back.",
+      };
     case 'rate_limited':
       return {
         title: 'Search limit reached',
         message: "You've searched a lot in a short time. Try again in a few minutes.",
       };
     case 'invalid_request':
-      return { title: "Search didn't work", message: "We couldn't run that search. Change it and try again." };
+      return {
+        title: "Search didn't work",
+        message: "We couldn't run that search. Change it and try again.",
+      };
     case 'unavailable':
-      return { title: "Search didn't work", message: 'Search is not working right now. Try again in a moment.' };
+      return {
+        title: "Search didn't work",
+        message: 'Search is not working right now. Try again in a moment.',
+      };
   }
 }

@@ -25,3 +25,16 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
 }));
+
+// Phone storage and network status, as simple stand-ins.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
+  addNetworkStateListener: () => ({ remove: () => {} }),
+}));
+
+// Local-only settings, so the app's clients can be built. Never real keys.
+process.env.EXPO_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321';
+process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';

@@ -30,7 +30,11 @@ describe('postSearch', () => {
     expect(calls[0]!.url).toBe('http://127.0.0.1:54321/functions/v1/search');
     expect(headers.apikey).toBe('sb_publishable_test');
     expect(headers.authorization).toBeUndefined();
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ text: '2 bedroom lekki', filters: null, offset: 0 });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({
+      text: '2 bedroom lekki',
+      filters: null,
+      offset: 0,
+    });
   });
 
   it('reads the stays back', async () => {
@@ -49,7 +53,9 @@ describe('postSearch', () => {
     ];
     for (const [status, code] of cases) {
       const { fetchFn } = replying(status, { error: { code: 'x', message: 'raw server words' } });
-      expect(await codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }))).toBe(code);
+      expect(await codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }))).toBe(
+        code,
+      );
     }
   });
 
@@ -57,11 +63,15 @@ describe('postSearch', () => {
     const fetchFn = (async () => {
       throw new TypeError('Network request failed');
     }) as unknown as typeof fetch;
-    expect(await codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }))).toBe('offline');
+    expect(await codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }))).toBe(
+      'offline',
+    );
   });
 
   it('refuses an answer that does not match the contract', async () => {
     const { fetchFn } = replying(200, { outcome: 'results' });
-    expect(await codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }))).toBe('unavailable');
+    expect(await codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }))).toBe(
+      'unavailable',
+    );
   });
 });

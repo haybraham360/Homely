@@ -1,6 +1,11 @@
 // Server data for search, through TanStack Query. Only a typed request ever reaches Claude;
 // counts, home rows, edits and paging send filters only.
-import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import type { ResolvedFilters } from '@/lib/search-contract';
@@ -16,7 +21,13 @@ export { PAGE_SIZE } from './paging';
 export type SearchRequest = { text: string | null; filters: ResolvedFilters | null; id: number };
 
 export function useSearchResults(request: SearchRequest) {
-  return useInfiniteQuery<SearchResult, SearchError, InfiniteData<SearchResult, PageParam>, readonly unknown[], PageParam>({
+  return useInfiniteQuery<
+    SearchResult,
+    SearchError,
+    InfiniteData<SearchResult, PageParam>,
+    readonly unknown[],
+    PageParam
+  >({
     queryKey: searchKeys.results(request.text, request.filters, request.id),
     initialPageParam: null,
     queryFn: ({ pageParam }) =>
@@ -30,6 +41,8 @@ export function useSearchResults(request: SearchRequest) {
     refetchOnReconnect: false,
     refetchOnMount: false,
     retry: false,
+    // Keep the last answer on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 }
 

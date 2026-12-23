@@ -43,7 +43,7 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.pale },
       }}
     >
-      <Tabs.Screen name="index" options={tab('Explore', 'search')} />
+      <Tabs.Screen name="(explore)" options={tab('Explore', 'search')} />
       <Tabs.Screen name="saved" options={tab('Saved', 'heart')} />
       <Tabs.Screen name="trips" options={tab('Trips', 'briefcase')} />
       <Tabs.Screen name="messages" options={tab('Messages', 'message-square')} />

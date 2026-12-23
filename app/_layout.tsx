@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { QueryProvider } from '@/lib/query';
 import { fontFiles } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -22,8 +23,10 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <QueryProvider>
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ headerShown: false }} />
+      </QueryProvider>
     </GestureHandlerRootView>
   );
 }
