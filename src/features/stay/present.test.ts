@@ -2,10 +2,12 @@ import { EMPTY_FILTERS, withFilters } from '@/features/search/filters';
 
 import {
   bookingBar,
+  datesTaken,
   factsLine,
   houseRules,
   matchesSearch,
   orderFeatures,
+  quoteNote,
   refundCutoffs,
   refundLines,
   type StayFacts,
@@ -304,5 +306,36 @@ describe('bookingBar', () => {
       actionLabel: 'Book 25–26 Dec',
       canBook: false,
     });
+  });
+});
+
+describe('quoteNote', () => {
+  it('says what to change for each reason quote_booking() refuses', () => {
+    expect(quoteNote('invalid_nights', stay({ min_nights: 2, max_nights: 7 }))).toBe(
+      'This stay takes 2 to 7 nights. Choose other dates.',
+    );
+    expect(quoteNote('invalid_nights', stay({ min_nights: 1, max_nights: 28 }))).toBe(
+      'This stay takes up to 28 nights. Choose other dates.',
+    );
+    expect(quoteNote('too_many_guests', stay({ max_guests: 4 }))).toBe(
+      'This stay has room for up to 4 guests.',
+    );
+    expect(quoteNote('invalid_dates', stay())).toBe('Choose dates from today onwards.');
+    expect(quoteNote('listing_unavailable', stay())).toBe(
+      "This stay isn't taking bookings right now.",
+    );
+    expect(quoteNote('unavailable', stay())).toBe(
+      "We couldn't get the price right now. Try again in a moment.",
+    );
+  });
+});
+
+describe('datesTaken', () => {
+  const taken = new Set(['2026-12-26']);
+  it('is true when any chosen night is taken', () => {
+    expect(datesTaken({ checkIn: '2026-12-25', checkOut: '2026-12-27' }, taken)).toBe(true);
+  });
+  it('allows checking out on a taken night', () => {
+    expect(datesTaken({ checkIn: '2026-12-24', checkOut: '2026-12-26' }, taken)).toBe(false);
   });
 });

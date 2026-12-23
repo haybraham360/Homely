@@ -38,3 +38,13 @@ jest.mock('expo-network', () => ({
 // Local-only settings, so the app's clients can be built. Never real keys.
 process.env.EXPO_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321';
 process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+
+// Maps draw natively; in tests they are plain views.
+jest.mock('react-native-maps', () => {
+  const { createElement } = require('react');
+  const { View } = require('react-native');
+  const MapView = (props) => createElement(View, props);
+  const Circle = () => null;
+  const Marker = (props) => createElement(View, props);
+  return { __esModule: true, default: MapView, Circle, Marker, PROVIDER_GOOGLE: 'google' };
+});

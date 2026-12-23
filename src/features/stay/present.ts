@@ -169,7 +169,11 @@ export function orderFeatures(
   return have
     .map((slug, i) => ({ slug, i }))
     .sort((a, b) => rank(a.slug) - rank(b.slug) || a.i - b.i)
-    .map(({ slug }) => ({ slug, label: labels[slug] ?? slug, icon: FEATURE_ICONS[slug] ?? 'check' }));
+    .map(({ slug }) => ({
+      slug,
+      label: labels[slug] ?? slug,
+      icon: FEATURE_ICONS[slug] ?? 'check',
+    }));
 }
 
 /** "14:00:00" → "2 pm", "11:30:00" → "11:30 am". */
@@ -278,4 +282,34 @@ export function bookingBar(
     actionLabel,
     canBook: true,
   };
+}
+
+/** What to do when quote_booking() refuses. Codes come from api.ts; wording lives here only. */
+export function quoteNote(
+  code:
+    'listing_unavailable' | 'invalid_dates' | 'invalid_nights' | 'too_many_guests' | 'unavailable',
+  stay: StayFacts,
+): string {
+  switch (code) {
+    case 'invalid_nights':
+      return stay.min_nights > 1
+        ? `This stay takes ${stay.min_nights} to ${stay.max_nights} nights. Choose other dates.`
+        : `This stay takes up to ${count(stay.max_nights, 'night')}. Choose other dates.`;
+    case 'too_many_guests':
+      return `This stay has room for up to ${count(stay.max_guests, 'guest')}.`;
+    case 'invalid_dates':
+      return 'Choose dates from today onwards.';
+    case 'listing_unavailable':
+      return "This stay isn't taking bookings right now.";
+    case 'unavailable':
+      return "We couldn't get the price right now. Try again in a moment.";
+  }
+}
+
+/** True when any night from check-in up to (not including) check-out is taken. */
+export function datesTaken(dates: ChosenDates, taken: ReadonlySet<IsoDate>): boolean {
+  for (let d = dates.checkIn; d < dates.checkOut; d = addDays(d, 1)) {
+    if (taken.has(d)) return true;
+  }
+  return false;
 }

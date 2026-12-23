@@ -1,0 +1,427 @@
+// The stay page (docs/07, Stay): photos, facts, "Matches your search", host, description,
+// features, approximate map, dates, house rules and cancellation rules, with a fixed booking bar.
+// Prices come only from quote_booking(); nothing is added up here.
+import * as Linking from 'expo-linking';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { todayInLagos } from '@/lib/dates';
+import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
+import { Avatar } from '@/ui/avatar';
+import { BookingBar } from '@/ui/booking-bar';
+import { Button } from '@/ui/button';
+import { DateRangePicker } from '@/ui/date-range-picker';
+import type { DateRange } from '@/ui/date-range';
+import { EditorSheet } from '@/ui/editor-sheet';
+import { EmptyState } from '@/ui/empty-state';
+import { FeatureRow } from '@/ui/feature-row';
+import { IconButton } from '@/ui/icon-button';
+import { Notice } from '@/ui/notice';
+import { PhotoSwiper, type Photo } from '@/ui/photo-swiper';
+import { Screen } from '@/ui/screen';
+import { Skeleton } from '@/ui/skeleton';
+import { Text } from '@/ui/text';
+import { useAnnounce } from '@/ui/use-announce';
+
+import type { QuoteErrorCode, Stay, StayError } from './api';
+import { useAvailable, useQuote, useRefundRules, useStay, useTagLabels, useTaken } from './hooks';
+import {
+  bookingBar,
+  datesTaken,
+  factsLine,
+  houseRules,
+  matchesSearch,
+  orderFeatures,
+  quoteNote,
+  refundLines,
+  type ChosenDates,
+} from './present';
+import { filtersFromParam, type StayParams } from './stay-params';
+import { StayMap } from './stay-map';
+
+const FEATURES_SHOWN = 4;
+const LONG_DESCRIPTION = 220;
+const NO_NIGHTS: ReadonlySet<string> = new Set();
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+function BackButton() {
+  return <IconButton icon="chevron-left" label="Back" onPress={goBack} />;
+}
+
+export function StayScreen() {
+  const params = useLocalSearchParams<StayParams>();
+  const id = params.id ?? '';
+  const stay = useStay(id);
+
+  if (stay.data) return <StayPage stay={stay.data} rawFilters={params.filters} />;
+
+  if (stay.isPending && stay.fetchStatus === 'paused') {
+    return (
+      <Screen header={<BackButton />}>
+        <EmptyState
+          icon="wifi-off"
+          title="No connection"
+          message="You're offline. We'll load this stay when you're back."
+        />
+      </Screen>
+    );
+  }
+  if (stay.isError) {
+    const gone = (stay.error as StayError).code === 'not_found';
+    return (
+      <Screen header={<BackButton />}>
+        {gone ? (
+          <EmptyState
+            icon="home"
+            title="This stay isn't available"
+            message="The host may have paused it. Go back to keep looking."
+            action={{ label: 'Go back', onPress: goBack }}
+          />
+        ) : (
+          <EmptyState
+            icon="alert-circle"
+            title="This stay didn't load"
+            message="Something went wrong on our side. Try again in a moment."
+            action={{ label: 'Try again', onPress: () => void stay.refetch() }}
+          />
+        )}
+      </Screen>
+    );
+  }
+  return (
+    <Screen header={<BackButton />}>
+      <View accessibilityLabel="Loading this stay" style={styles.loading}>
+        <Skeleton height={240} />
+        <Skeleton height={28} />
+        <Skeleton height={20} />
+        <Skeleton height={120} />
+      </View>
+    </Screen>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text variant="title" accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undefined }) {
+  const today = todayInLagos();
+  const filters = useMemo(() => filtersFromParam(rawFilters), [rawFilters]);
+  const [dates, setDates] = useState<ChosenDates | null>(() =>
+    filters?.check_in && filters.check_out
+      ? { checkIn: filters.check_in, checkOut: filters.check_out }
+      : null,
+  );
+  const [picking, setPicking] = useState(false);
+  const [draft, setDraft] = useState<DateRange>({});
+  const [allFeatures, setAllFeatures] = useState(false);
+  const [fullDescription, setFullDescription] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
+
+  const guests = filters?.guests ?? 1;
+  const tags = useTagLabels();
+  const rules = useRefundRules();
+  const taken = useTaken(stay.id, today, true);
+  const takenSet = useMemo(() => new Set(taken.data ?? []), [taken.data]);
+  const isTaken = dates !== null && datesTaken(dates, takenSet);
+  const searchedDates =
+    filters?.check_in && filters.check_out
+      ? { checkIn: filters.check_in, checkOut: filters.check_out }
+      : null;
+  const available = useAvailable(stay.id, searchedDates);
+  // Wait for the taken nights, so a price is never asked for dates that are already gone.
+  const quote = useQuote(stay.id, dates, guests, !taken.isPending && !isTaken);
+  const searchQuote = useQuote(stay.id, searchedDates, guests, filters?.total_max_kobo != null);
+
+  const labels = tags.data?.labels ?? {};
+  const placeName =
+    filters?.place_slugs.length && stay.placeChain.some((p) => filters.place_slugs.includes(p.slug))
+      ? stay.areaName
+      : null;
+  const matches = matchesSearch(stay, filters, {
+    placeName,
+    available: available.data ?? null,
+    totalKobo: searchQuote.data?.total_kobo ?? null,
+    labels,
+    today,
+  });
+  const features = tags.data
+    ? orderFeatures(stay.tags, filters?.amenities ?? [], labels, tags.data.amenities)
+    : [];
+  const shownFeatures = allFeatures ? features : features.slice(0, FEATURES_SHOWN);
+
+  const bar = bookingBar(stay, dates, isTaken ? null : (quote.data ?? null), today);
+  const quoteError = quote.isError ? (quote.error as StayError<QuoteErrorCode>).code : null;
+  const barNote = isTaken
+    ? 'These dates are taken. Choose other dates.'
+    : quoteError
+      ? quoteNote(quoteError, stay)
+      : undefined;
+  useAnnounce(barNote);
+
+  const photos: Photo[] =
+    stay.photos.length > 0 ? stay.photos.map(() => ({ uri: null })) : [{ uri: null }];
+  const host = stay.host?.first_name ?? null;
+  const longDescription = stay.description.length > LONG_DESCRIPTION;
+
+  function openCalendar() {
+    setDraft(dates ? { checkIn: dates.checkIn, checkOut: dates.checkOut } : {});
+    setPicking(true);
+  }
+
+  function onBook() {
+    if (!dates || isTaken || quoteError) {
+      openCalendar();
+      return;
+    }
+    // Booking and payment arrive in Phase 7.
+    Alert.alert('Booking opens soon', "You can't book in this test version yet.");
+  }
+
+  async function share() {
+    const url = Linking.createURL(`/stay/${stay.id}`);
+    try {
+      await Share.share({ message: `${stay.title} on Homely\n${url}` });
+    } catch {
+      // Closing the share sheet is not an error worth showing.
+    }
+  }
+
+  return (
+    <View style={styles.page}>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View>
+          <PhotoSwiper
+            photos={photos}
+            title={stay.title}
+            aspectRatio={4 / 3}
+            onPress={() => setPhotosOpen(true)}
+          />
+          <SafeAreaView edges={['top']} style={styles.photoBar} pointerEvents="box-none">
+            <View style={styles.round}>
+              <BackButton />
+            </View>
+            <View style={styles.round}>
+              <IconButton icon="share" label="Share this stay" onPress={() => void share()} />
+            </View>
+          </SafeAreaView>
+        </View>
+
+        <View style={styles.body}>
+          {stay.is_sample ? (
+            <Notice
+              tone="warning"
+              title="Sample stay"
+              messages="For testing only. It isn't a real place, and real guests never see it."
+            />
+          ) : null}
+
+          <View style={styles.head}>
+            <Text variant="title" accessibilityRole="header">
+              {stay.title}
+            </Text>
+            {stay.areaName ? <Text color="soft">{stay.areaName}</Text> : null}
+            <Text>{factsLine(stay)}</Text>
+          </View>
+
+          {matches.length > 0 ? (
+            <View style={styles.matches}>
+              <Text variant="heading" accessibilityRole="header">
+                Matches your search
+              </Text>
+              {matches.map((m) => (
+                <Text key={m}>{m}</Text>
+              ))}
+            </View>
+          ) : null}
+
+          {host ? (
+            <View style={styles.host}>
+              <Avatar name={host} photoUri={null} />
+              <Text variant="heading">Hosted by {host}</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.gap}>
+            <Text numberOfLines={fullDescription ? undefined : 4}>{stay.description}</Text>
+            {longDescription ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={fullDescription ? 'Show less' : 'Read more'}
+                onPress={() => setFullDescription((v) => !v)}
+                style={styles.link}
+              >
+                <Text variant="heading" color="mid">
+                  {fullDescription ? 'Show less' : 'Read more'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {features.length > 0 ? (
+            <Section title="What you'll have">
+              {shownFeatures.map((f) => (
+                <FeatureRow key={f.slug} icon={f.icon} title={f.label} />
+              ))}
+              {features.length > FEATURES_SHOWN ? (
+                <Button
+                  variant="quiet"
+                  label={allFeatures ? 'Show fewer' : `Show all ${features.length} features`}
+                  onPress={() => setAllFeatures((v) => !v)}
+                />
+              ) : null}
+            </Section>
+          ) : tags.isError ? (
+            <Section title="What you'll have">
+              <Text color="soft">
+                We couldn&apos;t load the features. Pull back and open the stay again.
+              </Text>
+            </Section>
+          ) : null}
+
+          <Section title="Where you'll be">
+            <StayMap lat={stay.public_lat} lng={stay.public_lng} area={stay.areaName} />
+          </Section>
+
+          <Section title="Dates">
+            {taken.isError ? (
+              <Text color="soft">
+                We couldn&apos;t check which nights are free. You can still choose dates.
+              </Text>
+            ) : null}
+            <Button
+              variant="quiet"
+              icon="calendar"
+              label={dates ? 'Change dates' : 'Choose dates'}
+              onPress={openCalendar}
+            />
+          </Section>
+
+          <Section title="House rules">
+            {houseRules(stay).map((r) => (
+              <Text key={r}>{r}</Text>
+            ))}
+          </Section>
+
+          <Section title="Cancelling">
+            {rules.data ? (
+              refundLines(dates?.checkIn ?? null, today, rules.data).map((l) => (
+                <Text key={l}>{l}</Text>
+              ))
+            ) : rules.isError ? (
+              <Text color="soft">
+                We couldn&apos;t load the cancellation rules. Try again in a moment.
+              </Text>
+            ) : (
+              <Skeleton height={60} />
+            )}
+            <Text variant="small" color="soft">
+              From check-in day, contact support to cancel.
+            </Text>
+          </Section>
+        </View>
+      </ScrollView>
+
+      <BookingBar
+        price={bar.price}
+        caption={bar.caption}
+        actionLabel={isTaken || quoteError ? 'Choose dates' : bar.actionLabel}
+        onAction={onBook}
+        loading={dates !== null && !isTaken && quote.isFetching}
+        note={barNote}
+      />
+
+      <EditorSheet
+        visible={picking}
+        onClose={() => setPicking(false)}
+        title="Choose dates"
+        description="Crossed-out nights are taken."
+        primaryLabel="Use these dates"
+        primaryDisabled={!draft.checkIn || !draft.checkOut}
+        onPrimary={() => {
+          if (draft.checkIn && draft.checkOut)
+            setDates({ checkIn: draft.checkIn, checkOut: draft.checkOut });
+          setPicking(false);
+        }}
+        removeLabel={dates ? 'Clear dates' : undefined}
+        onRemove={() => {
+          setDates(null);
+          setPicking(false);
+        }}
+        snapPoints={['full']}
+      >
+        <DateRangePicker
+          value={draft}
+          onChange={setDraft}
+          today={today}
+          unavailable={taken.data ? takenSet : NO_NIGHTS}
+          maxNights={stay.max_nights}
+        />
+      </EditorSheet>
+
+      <Modal visible={photosOpen} animationType="fade" onRequestClose={() => setPhotosOpen(false)}>
+        <SafeAreaView style={styles.full}>
+          <View style={styles.fullBar}>
+            <IconButton icon="x" label="Close photos" onPress={() => setPhotosOpen(false)} />
+          </View>
+          <View style={styles.fullPhotos}>
+            <PhotoSwiper photos={photos} title={stay.title} aspectRatio={3 / 4} />
+          </View>
+        </SafeAreaView>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.white },
+  scroll: { paddingBottom: space.xxxl },
+  loading: { gap: space.l },
+  photoBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.m,
+    paddingTop: space.s,
+  },
+  round: { backgroundColor: colors.white, borderRadius: minTouch },
+  body: { paddingHorizontal: screenMargin, paddingTop: space.xl, gap: space.xxl },
+  head: { gap: space.xs },
+  matches: {
+    gap: space.xs,
+    paddingLeft: space.m,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.danfo,
+  },
+  host: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingVertical: space.m,
+    borderTopWidth: hairline,
+    borderBottomWidth: hairline,
+    borderColor: colors.pale,
+  },
+  gap: { gap: space.s },
+  link: { minHeight: minTouch, justifyContent: 'center', alignSelf: 'flex-start' },
+  section: { gap: space.m },
+  full: { flex: 1, backgroundColor: colors.ink },
+  fullBar: { flexDirection: 'row', paddingHorizontal: space.m },
+  fullPhotos: { flex: 1, justifyContent: 'center' },
+});

@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { stayHref } from '@/features/stay/stay-params';
 import type { ResolvedFilters } from '@/lib/search-contract';
 import { colors, screenMargin, space } from '@/theme';
 import { Button } from '@/ui/button';
@@ -53,8 +54,8 @@ import { requestFromParams, type ResultsParams } from './results-params';
 const NOT_A_SEARCH = 'Tell us about the stay you want, like "studio in Yaba for two nights".';
 const NOTHING_FOUND = 'No stay matches all of this. Change one of the yellow parts.';
 
-function openStay(id: string) {
-  router.push({ pathname: '/stay/[id]', params: { id } });
+function openStay(id: string, filters: ResolvedFilters) {
+  router.push(stayHref(id, filters));
 }
 
 /** One result. Memoised, so scrolling and paging redraw only the cards that changed. */
@@ -70,7 +71,7 @@ const ResultCard = memo(function ResultCard({
   const stay = useMemo(() => toStayCard(item, filters), [item, filters]);
   return (
     <View style={styles.item}>
-      <StayCard stay={stay} active={active} onPress={() => openStay(item.id)} />
+      <StayCard stay={stay} active={active} onPress={() => openStay(item.id, filters)} />
     </View>
   );
 });

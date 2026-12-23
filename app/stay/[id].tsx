@@ -1,3 +1,3 @@
-import { StayPlaceholderScreen } from '@/features/stay/stay-placeholder-screen';
+import { StayScreen } from '@/features/stay/stay-screen';
 
-export default StayPlaceholderScreen;
+export default StayScreen;

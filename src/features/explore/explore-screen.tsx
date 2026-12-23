@@ -13,6 +13,7 @@ import { usePlaces } from '@/features/search/hooks';
 import { searchKeys } from '@/features/search/keys';
 import { errorWords, toStayCard } from '@/features/search/present';
 import { todayInLagos } from '@/lib/dates';
+import { stayHref } from '@/features/stay/stay-params';
 import { readStored, writeStored } from '@/lib/device-store';
 import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
 import { Button } from '@/ui/button';
@@ -51,10 +52,6 @@ const SnapshotSchema = z.object({
   rows: z.record(z.string(), RowSnapshotSchema),
 });
 type RowSnapshot = z.infer<typeof RowSnapshotSchema>;
-
-function openStay(id: string) {
-  router.push({ pathname: '/stay/[id]', params: { id } });
-}
 
 function Row({
   row,
@@ -104,7 +101,7 @@ function Row({
       onPressTitle={() =>
         router.push({ pathname: '/results', params: { filters: JSON.stringify(row.filters) } })
       }
-      onPressStay={openStay}
+      onPressStay={(id) => router.push(stayHref(id, row.filters))}
     />
   );
 }

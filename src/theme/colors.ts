@@ -12,3 +12,6 @@ export const colors = {
   error: '#B3261E',
   success: '#1B6B45',
 } as const;
+
+/** The approximate-area circle on maps: `mid` at 18% so streets still show through. */
+export const mapAreaFill = 'rgba(63, 91, 169, 0.18)';
