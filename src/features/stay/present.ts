@@ -169,12 +169,12 @@ export function orderFeatures(
   return have
     .map((slug, i) => ({ slug, i }))
     .sort((a, b) => rank(a.slug) - rank(b.slug) || a.i - b.i)
-    .map(({ slug }) => ({ slug, label: labels[slug], icon: FEATURE_ICONS[slug] ?? 'check' }));
+    .map(({ slug }) => ({ slug, label: labels[slug] ?? slug, icon: FEATURE_ICONS[slug] ?? 'check' }));
 }
 
 /** "14:00:00" → "2 pm", "11:30:00" → "11:30 am". */
 function clock(time: string): string {
-  const [h, m] = time.split(':').map(Number);
+  const [h = 0, m = 0] = time.split(':').map(Number);
   const hour = h % 12 === 0 ? 12 : h % 12;
   const half = h < 12 ? 'am' : 'pm';
   return m === 0 ? `${hour} ${half}` : `${hour}:${String(m).padStart(2, '0')} ${half}`;
