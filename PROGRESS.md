@@ -51,7 +51,7 @@ Claude Code updates this at the end of every working session. Keep it short.
   3. Tell Claude Code it is done. Claude Code then asks before each paid eval run (about 2 US cents).
 
 - Keep Docker Desktop running while building. Disk space is tight (about 2.5 GB free on 23 Dec).
-- **Phase 5 phone checks** (Expo Go, search server running on the Mac):
+- **Phase 5 phone checks** (Expo Go, search server running on the Mac). 23 Dec: the owner's iPhone opens the app; Explore rows, search, the stay page and the map work. The List button covered the map's count line; fixed. Still to try: checks 2, 4 and 5 below, and Android (its Expo Go fails with "Failed to download remote update"; update Expo Go to the SDK 58 version and clear its storage).
   1. Open a stay from a search with dates: the total and "Book 25–27 Dec" show, and "Matches your search" lists what you asked for.
   2. Open the dates sheet: taken nights are crossed out, and a stay with a 2-night minimum won't end after 1 night.
   3. In Results tap Map: pins show prices, close pins group, the sheet pulls up, and after moving the map "Search this area" finds stays there.
