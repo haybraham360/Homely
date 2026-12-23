@@ -2,7 +2,7 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 4, search screens. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
+**Current phase:** 5, stay page and map. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 109 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
 | 3 Search brain | Done except evals (on hold, no budget) | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 107 function tests. search-reviewer findings fixed (two rounds). Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
 | 4 Search screens | Built; waiting for phone checks | 23 Dec 2026 | Explore rows, Search, Results, one editor sheet per part, follow-up box, paging, every state. 163 unit tests, incl. proof that home rows, edits and paging never send text. ui-reviewer and security-reviewer findings fixed. Runs on the simple parser (no Claude key) |
-| 5 Stay page and map | Not started | | |
+| 5 Stay page and map | Built; reviews running, then phone checks and the first development build | 23 Dec 2026 | Stay page in docs/07 order with the `quote_booking()` total, a dates sheet with taken nights (`unavailable_nights()`), cancellation dates from `refund_rules()`, approximate map. Map view with price pins, grouped pins, the same stays in a pull-up sheet, and Search this area. 223 unit tests, incl. no address or phone ever requested. db-reviewer and ui-reviewer (stay page) findings fixed |
 | 6 Accounts and saved stays | Not started | | |
 | 7 Booking and payment | Not started | | |
 | 8 Trips, cancellations and jobs | Not started | | |
@@ -51,7 +51,14 @@ Claude Code updates this at the end of every working session. Keep it short.
   3. Tell Claude Code it is done. Claude Code then asks before each paid eval run (about 2 US cents).
 
 - Keep Docker Desktop running while building. Disk space is tight (about 2.5 GB free on 23 Dec).
-- Phase 5: a free Supabase account (hosted staging), plus Google Maps keys and an Expo account.
+- **Phase 5 phone checks** (Expo Go, search server running on the Mac):
+  1. Open a stay from a search with dates: the total and "Book 25–27 Dec" show, and "Matches your search" lists what you asked for.
+  2. Open the dates sheet: taken nights are crossed out, and a stay with a 2-night minimum won't end after 1 night.
+  3. In Results tap Map: pins show prices, close pins group, the sheet pulls up, and after moving the map "Search this area" finds stays there.
+  4. Airplane mode on an open stay shows "You're offline…".
+  5. With the largest text and a screen reader: Back is read first, "Read more" appears when the description is cut.
+- **Phase 5 development build (owner, when ready):** an Expo account (free), and two Google Maps keys restricted to the app. Until then the app runs in Expo Go, where iPhones show Apple Maps.
+- Later: a free Supabase account for the hosted staging database.
 
 ## Known problems
 
