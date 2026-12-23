@@ -56,7 +56,7 @@ export function signInWords(code: SignInErrorCode): string {
     case 'code_wrong':
       return "That code didn't work. It may have run out after 10 minutes. Check it, or send a new code.";
     case 'too_many':
-      return "You've asked for several codes. Wait a minute, then try again.";
+      return "You've asked for several codes. Use the newest one in your email, or try again later.";
     case 'email_invalid':
       return "We can't send a code to that address. Check it and try again.";
     case 'offline':
@@ -70,4 +70,10 @@ export function signInWords(code: SignInErrorCode): string {
 export function resendWait(sentAt: number | null, now: number): number {
   if (sentAt === null) return 0;
   return Math.max(0, Math.ceil(RESEND_SECONDS - (now - sentAt) / 1000));
+}
+
+export function signOutWords(error: unknown): string {
+  return signInErrorCode(error) === 'offline'
+    ? signInWords('offline')
+    : "Signing out isn't working right now. Try again in a minute.";
 }

@@ -3,12 +3,15 @@ import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { EmptyState } from '@/ui/empty-state';
 import { Screen } from '@/ui/screen';
+import { Skeleton } from '@/ui/skeleton';
 
 export function MessagesScreen() {
   const { ready, session } = useSession();
   return (
     <Screen title="Messages">
-      {!ready ? null : session ? (
+      {!ready ? (
+        <Skeleton height={96} />
+      ) : session ? (
         <EmptyState
           icon="message-square"
           title="No messages yet"

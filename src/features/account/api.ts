@@ -39,5 +39,6 @@ export async function saveFirstName(userId: string, firstName: string): Promise<
 
 /** Signs out on this phone only. Other phones stay signed in. */
 export async function signOut(): Promise<void> {
-  await supabase.auth.signOut({ scope: 'local' });
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) throw error;
 }

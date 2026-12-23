@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { AccountScreen } from '../account/account-screen';
@@ -11,9 +12,15 @@ import { TripsScreen } from '../trips/trips-screen';
 
 jest.mock('../account/session', () => ({ useSession: jest.fn() }));
 jest.mock('../account/after-sign-in', () => ({ askToSignIn: jest.fn() }));
-jest.mock('@/lib/supabase', () => ({ supabase: { auth: { signOut: jest.fn() } } }));
+jest.mock('@/lib/supabase', () => ({
+  supabase: { auth: { signOut: jest.fn(async () => ({ error: null })) } },
+}));
 
 const session = jest.mocked(useSession);
+
+function withQueries(children: React.ReactNode) {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+}
 const signedOut = { ready: true, session: null };
 const signedIn = {
   ready: true,
@@ -51,18 +58,20 @@ describe('tab placeholder screens', () => {
   });
 
   it('Account invites sign in, and once signed in shows who and offers sign out', async () => {
-    await render(<AccountScreen />);
+    await render(withQueries(<AccountScreen />));
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(askToSignIn).toHaveBeenCalledTimes(1);
 
     session.mockReturnValue(signedIn);
-    await render(<AccountScreen />);
+    await render(withQueries(<AccountScreen />));
     expect(screen.getByText('Signed in as ada@example.com')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    const { supabase } = jest.requireMock('@/lib/supabase');
+    await waitFor(() => expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' }));
   });
 
   it('Account links to the gallery in development', async () => {
-    await render(<AccountScreen />);
+    await render(withQueries(<AccountScreen />));
     await fireEvent.press(screen.getByRole('button', { name: 'Component gallery' }));
     expect(router.push).toHaveBeenCalledWith('/gallery');
   });

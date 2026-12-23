@@ -6,6 +6,7 @@ import {
   resendWait,
   signInErrorCode,
   signInWords,
+  signOutWords,
   type SignInErrorCode,
 } from './sign-in';
 
@@ -92,5 +93,20 @@ describe('resendWait', () => {
   });
   it('is zero before anything was sent', () => {
     expect(resendWait(null, 5_000)).toBe(0);
+  });
+});
+
+describe('signOutWords', () => {
+  it('says offline when offline, and never "signing in"', () => {
+    expect(signOutWords({ name: 'AuthRetryableFetchError' })).toBe(signInWords('offline'));
+    expect(signOutWords({ code: 'x' })).toBe(
+      "Signing out isn't working right now. Try again in a minute.",
+    );
+  });
+});
+
+describe('too many codes', () => {
+  it('does not promise that a minute is enough', () => {
+    expect(signInWords('too_many')).not.toMatch(/minute/);
   });
 });

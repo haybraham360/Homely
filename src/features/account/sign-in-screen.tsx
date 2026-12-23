@@ -11,6 +11,7 @@ import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
 import { Screen } from '@/ui/screen';
 import { Text } from '@/ui/text';
+import { useAnnounce } from '@/ui/use-announce';
 
 import { cancelSignIn, finishSignIn } from './after-sign-in';
 import { fetchFirstName, saveFirstName, sendCode, verifyCode } from './api';
@@ -42,33 +43,28 @@ export function SignInScreen() {
   const [now, setNow] = useState(() => Date.now());
 
   // Sign-in must answer even offline, with words, rather than wait silently.
+  // What happens after each call is passed to mutate(), so nothing runs once the sheet is closed.
   const send = useMutation({
     mutationFn: (address: string) => sendCode(address),
     networkMode: 'always',
-    onSuccess: (_data, address) => {
-      const sentAt = Date.now();
-      setNow(sentAt);
-      setCode('');
-      setStep({ step: 'code', email: address, sentAt });
-    },
   });
   const verify = useMutation({
     mutationFn: async (input: { email: string; code: string }) => {
       const userId = await verifyCode(input.email, input.code);
-      return { userId, firstName: await fetchFirstName(userId) };
+      // Signed in from here. If the name can't be read, don't ask for it again now:
+      // the person can add it from Account.
+      const firstName = await fetchFirstName(userId).catch(() => null);
+      return { userId, firstName };
     },
     networkMode: 'always',
-    onSuccess: ({ userId, firstName }) => {
-      if (firstName.trim()) finishSignIn();
-      else setStep({ step: 'name', userId });
-    },
   });
   const save = useMutation({
     mutationFn: (input: { userId: string; firstName: string }) =>
       saveFirstName(input.userId, input.firstName),
     networkMode: 'always',
-    onSuccess: () => finishSignIn(),
   });
+  const [sentNote, setSentNote] = useState<string | undefined>();
+  useAnnounce(sentNote);
 
   const sentAt = step.step === 'code' ? step.sentAt : null;
   const wait = resendWait(sentAt, now);
@@ -86,29 +82,62 @@ export function SignInScreen() {
   function sendTo(text: string) {
     const checked = checkEmail(text);
     setCheckError(checked.ok ? undefined : checked.error);
-    if (checked.ok) send.mutate(checked.value);
+    if (checked.ok) sendCodeTo(checked.value, false);
+  }
+
+  function sendCodeTo(address: string, again: boolean) {
+    if (send.isPending) return;
+    send.mutate(address, {
+      onSuccess: () => {
+        const sentAt = Date.now();
+        setNow(sentAt);
+        setCode('');
+        setStep({ step: 'code', email: address, sentAt });
+        setSentNote(
+          again ? `We sent a new code to ${address}.` : `We sent a 6-digit code to ${address}.`,
+        );
+      },
+    });
   }
 
   function signIn(address: string) {
     const checked = checkCode(code);
     setCheckError(checked.ok ? undefined : checked.error);
-    if (checked.ok) verify.mutate({ email: address, code: checked.value });
+    if (!checked.ok || verify.isPending) return;
+    verify.mutate(
+      { email: address, code: checked.value },
+      {
+        onSuccess: ({ userId, firstName }) => {
+          if (firstName === null || firstName.trim()) finishSignIn();
+          else setStep({ step: 'name', userId });
+        },
+      },
+    );
   }
 
   function saveName(userId: string) {
     const checked = checkFirstName(name);
     setCheckError(checked.ok ? undefined : checked.error);
-    if (checked.ok) save.mutate({ userId, firstName: checked.value });
+    if (!checked.ok || save.isPending) return;
+    save.mutate({ userId, firstName: checked.value }, { onSuccess: () => finishSignIn() });
   }
 
   function startAgain() {
     send.reset();
     verify.reset();
     setCheckError(undefined);
+    setSentNote(undefined);
     setStep({ step: 'email' });
   }
 
-  const close = <IconButton icon="x" label="Close" onPress={cancelSignIn} />;
+  // At the name step the person is already signed in, so closing still finishes what they started.
+  const close = (
+    <IconButton
+      icon="x"
+      label="Close"
+      onPress={step.step === 'name' ? finishSignIn : cancelSignIn}
+    />
+  );
 
   return (
     <KeyboardAvoidingView
@@ -167,6 +196,7 @@ export function SignInScreen() {
               keyboardType="number-pad"
               autoComplete="one-time-code"
               textContentType="oneTimeCode"
+              autoFocus
               maxLength={7}
               returnKeyType="done"
               onSubmitEditing={() => signIn(step.email)}
@@ -178,17 +208,22 @@ export function SignInScreen() {
               fullWidth
             />
             <Button
-              label={wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+              label={wait > 0 ? `Send a new code in ${wait} seconds` : 'Send a new code'}
               variant="quiet"
               disabled={wait > 0}
               loading={send.isPending}
               onPress={() => {
                 verify.reset();
                 setCheckError(undefined);
-                send.mutate(step.email);
+                sendCodeTo(step.email, true);
               }}
               fullWidth
             />
+            {sentNote?.startsWith('We sent a new code') ? (
+              <Text variant="small" color="soft">
+                {sentNote}
+              </Text>
+            ) : null}
             <Button label="Use a different email" variant="quiet" onPress={startAgain} fullWidth />
           </>
         ) : null}
@@ -212,6 +247,8 @@ export function SignInScreen() {
               error={checkError ?? wordsFor(save.error)}
               autoComplete="given-name"
               textContentType="givenName"
+              autoCapitalize="words"
+              autoFocus
               maxLength={FIRST_NAME_MAX}
               returnKeyType="done"
               onSubmitEditing={() => saveName(step.userId)}

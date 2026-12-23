@@ -3,12 +3,15 @@ import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { EmptyState } from '@/ui/empty-state';
 import { Screen } from '@/ui/screen';
+import { Skeleton } from '@/ui/skeleton';
 
 export function TripsScreen() {
   const { ready, session } = useSession();
   return (
     <Screen title="Trips">
-      {!ready ? null : session ? (
+      {!ready ? (
+        <Skeleton height={96} />
+      ) : session ? (
         <EmptyState icon="briefcase" title="No trips yet" message="Stays you book show here." />
       ) : (
         <EmptyState

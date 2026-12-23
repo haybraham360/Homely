@@ -54,7 +54,7 @@ it('sends a code to the tidied address and says where it went', async () => {
   expect(send).toHaveBeenCalledWith('ada@example.com');
   expect(screen.getByText(/We sent a 6-digit code to ada@example.com/)).toBeTruthy();
   // Another code can't be asked for straight away.
-  expect(screen.getByRole('button', { name: /Send a new code in \d+s/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Send a new code in \d+ seconds/ })).toBeDisabled();
 });
 
 it('a wrong code says so and keeps the person on the code step', async () => {
@@ -125,4 +125,44 @@ it('a new code can be sent once a minute has passed', async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+it('closing while the code is checked stays where the person was', async () => {
+  let pass: (id: string) => void = () => {};
+  verify.mockReturnValue(new Promise((resolve) => (pass = resolve)));
+  await reachCodeStep();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.unmount();
+  await act(async () => pass('user-1'));
+  expect(finishSignIn).not.toHaveBeenCalled();
+});
+
+it('a good code still signs in when the name cannot be read', async () => {
+  firstName.mockRejectedValue({ message: 'Network request failed' });
+  await reachCodeStep();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  await waitFor(() => expect(finishSignIn).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText(/offline/)).toBeNull();
+});
+
+it('closing at the name step still finishes what the person started', async () => {
+  firstName.mockResolvedValue('');
+  await reachCodeStep();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.findByText("What's your first name?");
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(finishSignIn).toHaveBeenCalledTimes(1);
+  expect(cancelSignIn).not.toHaveBeenCalled();
+});
+
+it('pressing Sign in twice checks the code once', async () => {
+  verify.mockReturnValue(new Promise(() => {}));
+  await reachCodeStep();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await fireEvent(screen.getByLabelText('Code'), 'submitEditing');
+  await fireEvent(screen.getByLabelText('Code'), 'submitEditing');
+  expect(verify).toHaveBeenCalledTimes(1);
 });
