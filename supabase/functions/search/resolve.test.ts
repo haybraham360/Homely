@@ -38,7 +38,10 @@ Deno.test('places: excluded places and near are checked too', () => {
   );
   assertEquals(r.filters.excluded_place_slugs, ['lagos-island']);
   assertEquals(r.filters.near_slug, null);
-  assertEquals(r.notes, ["We couldn't find atlantis on our map, so we searched without it."]);
+  assertEquals(r.notes, [
+    "We couldn't find atlantis on our map, so we couldn't leave it out.",
+    "We couldn't find atlantis on our map, so we searched without it.",
+  ]);
 });
 
 Deno.test('dates: a good range passes', () => {
@@ -210,4 +213,46 @@ Deno.test('checkFilters: repeated amenities and vibes are removed', () => {
     { refs, today: TODAY },
   );
   assertEquals([r.filters.amenities, r.filters.vibes, r.filters.property_types], [['wifi', 'pool'], ['quiet'], ['villa']]);
+});
+
+Deno.test('review: numbers lowered to the limit say so', () => {
+  const r = resolveParsed(parsed({ guests: 50, events: true }), ctx);
+  assertEquals(r.filters.guests, 30);
+  assertEquals(r.notes, ['We can search for up to 30 guests, so we searched for 30.']);
+  const n = resolveParsed(parsed({ nights: 120 }), ctx);
+  assertEquals(n.notes, ['Stays can be up to 90 nights, so we searched for 90.']);
+  const b = resolveParsed(parsed({ bedrooms_min: 20 }), ctx);
+  assertEquals(b.notes, ['We can search for up to 15 bedrooms, so we searched for 15.']);
+});
+
+Deno.test('review: an unknown landmark with no place is not covered, and is named', () => {
+  const r = resolveParsed(parsed({ near: 'Unilag Akoka', property_types: ['studio'] }), ctx);
+  assertEquals(r.outcome, 'place_not_covered');
+  assertEquals(r.notes, ["We don't have stays in Unilag Akoka yet. Try one of these cities."]);
+});
+
+Deno.test('review: a place we do not cover keeps the rest of the search', () => {
+  const r = resolveParsed(parsed({ places: ['Owerri'], bedrooms_min: 2, check_in: '2026-12-25', check_out: '2026-12-27' }), ctx);
+  assertEquals(r.outcome, 'place_not_covered');
+  assertEquals([r.filters.place_slugs, r.filters.bedrooms_min, r.filters.check_in], [[], 2, '2026-12-25']);
+});
+
+Deno.test('review: an unknown place to leave out is mentioned', () => {
+  const r = resolveParsed(parsed({ places: ['lagos'], excluded_places: ['ajegunle'] }), ctx);
+  assertEquals(r.notes, ["We couldn't find ajegunle on our map, so we couldn't leave it out."]);
+});
+
+Deno.test('review: checkFilters drops a total limit with no nights, and a minimum above the maximum', () => {
+  const r = checkFilters({ ...EMPTY_FILTERS, place_slugs: ['lekki'], total_max_kobo: 40_000_000 }, { refs, today: TODAY });
+  assertEquals(r.filters.total_max_kobo, null);
+  assertEquals(r.notes, ['Tell us how many nights so we can check your total budget.']);
+  const past = checkFilters(
+    { ...EMPTY_FILTERS, check_in: '2026-12-01', check_out: '2026-12-03', total_max_kobo: 40_000_000 },
+    { refs, today: TODAY },
+  );
+  assertEquals(past.filters.total_max_kobo, null);
+  const m = checkFilters({ ...EMPTY_FILTERS, nightly_min_kobo: 9_000_000, nightly_max_kobo: 5_000_000 }, { refs, today: TODAY });
+  assertEquals([m.filters.nightly_min_kobo, m.filters.nightly_max_kobo], [null, 5_000_000]);
+  const k = checkFilters({ ...EMPTY_FILTERS, keywords: 'big <b>compound</b>' }, { refs, today: TODAY });
+  assertEquals(k.filters.keywords, 'big bcompound/b');
 });

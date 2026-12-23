@@ -276,3 +276,24 @@ Deno.test('oversized requests are refused before any work', async () => {
   assertEquals((await json(huge)).error.code, 'invalid_request');
   assertEquals(f.buckets.length, 0);
 });
+
+Deno.test('review: the text sent to Claude has phone numbers and emails blanked', async () => {
+  const f = fake();
+  let sent = '';
+  f.deps.claude = (params) => {
+    sent = JSON.stringify(params.messages);
+    return claudeReturns(parsed({ places: ['yaba'] }), f)(params, { timeout: 1 });
+  };
+  await createHandler(f.deps)(post({ text: 'yaba, call 08031234567 or a@b.co', filters: null }));
+  assert(sent.includes('[phone]') && sent.includes('[email]') && !sent.includes('0803'), sent);
+});
+
+Deno.test('review: paging never reads text, and blank text with filters is no text', async () => {
+  const f = fake();
+  f.deps.claude = claudeReturns(parsed({ places: ['ikoyi'] }), f);
+  const filters = { ...EMPTY_FILTERS, place_slugs: ['yaba'] };
+  const paged = await json(await createHandler(f.deps)(post({ text: 'ikoyi', filters, offset: 20 })));
+  assertEquals([f.claudeCalls, paged.filters.place_slugs], [0, ['yaba']]);
+  const blank = await createHandler(f.deps)(post({ text: '   ', filters }));
+  assertEquals([blank.status, f.claudeCalls], [200, 0]);
+});

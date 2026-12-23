@@ -68,6 +68,13 @@ function clamp(value: number | null, min: number, max: number): number | null {
   return Math.min(n, max);
 }
 
+/** Like clamp, but tells the guest when a number was lowered to the limit. */
+function capped(value: number | null, min: number, max: number, notes: string[], note: string): number | null {
+  const n = clamp(value, min, max);
+  if (n !== null && value !== null && Math.round(value) > max) notes.push(note);
+  return n;
+}
+
 function unique<T>(items: readonly T[]): T[] {
   return [...new Set(items)];
 }
@@ -99,7 +106,7 @@ function fixDates(input: DateFields, today: string, notes: string[]): DateFields
   let checkOut = validDate(input.check_out);
   let windowFrom = validDate(input.window_from);
   let windowTo = validDate(input.window_to);
-  let nights = clamp(input.nights, 1, MAX_NIGHTS);
+  let nights = capped(input.nights, 1, MAX_NIGHTS, notes, `Stays can be up to ${MAX_NIGHTS} nights, so we searched for ${MAX_NIGHTS}.`);
 
   const unreadable =
     (input.check_in !== null && checkIn === null) || (input.check_out !== null && checkOut === null);
@@ -190,17 +197,31 @@ export function checkFilters(
   const notes: string[] = [];
   const dates = fixDates(filters, ctx.today, notes);
   const near = filters.near_slug !== null && ctx.refs.placeBySlug.has(filters.near_slug) ? filters.near_slug : null;
+  // A total limit means nothing without a length of stay.
+  let totalMax = filters.total_max_kobo;
+  const hasNights = dates.nights !== null || (dates.check_in !== null && dates.check_out !== null);
+  if (totalMax !== null && !hasNights) {
+    totalMax = null;
+    notes.push('Tell us how many nights so we can check your total budget.');
+  }
+  let nightlyMin = filters.nightly_min_kobo;
+  if (nightlyMin !== null && filters.nightly_max_kobo !== null && nightlyMin > filters.nightly_max_kobo) {
+    nightlyMin = null;
+    notes.push('The lowest price was above the highest, so we kept only the highest.');
+  }
   return {
     filters: {
       ...filters,
       ...dates,
+      total_max_kobo: totalMax,
+      nightly_min_kobo: nightlyMin,
       place_slugs: knownSlugs(ctx.refs, filters.place_slugs),
       property_types: unique(filters.property_types),
       amenities: unique(filters.amenities),
       vibes: unique(filters.vibes),
       excluded_place_slugs: knownSlugs(ctx.refs, filters.excluded_place_slugs),
       near_slug: near,
-      keywords: filters.keywords?.trim() || null,
+      keywords: filters.keywords?.replace(/[<>]/g, '').trim() || null,
     },
     notes,
   };
@@ -219,6 +240,7 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
   const placeSlugs: string[] = [];
   const uncovered: string[] = [];
   let near: string | null = null;
+  let unknownNear: string | null = null;
   for (const words of parsed.places) {
     const place = findPlace(refs, words);
     if (place === null) {
@@ -233,7 +255,7 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
   if (parsed.near !== null) {
     const place = findPlace(refs, parsed.near);
     if (place === null) {
-      notes.push(`We couldn't find ${guestWords(parsed.near)} on our map, so we searched without it.`);
+      unknownNear = guestWords(parsed.near) || null;
     } else {
       near = place.slug;
     }
@@ -241,19 +263,20 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
   const excluded: string[] = [];
   for (const words of parsed.excluded_places) {
     const place = findPlace(refs, words);
-    if (place !== null && place.kind !== 'landmark') excluded.push(place.slug);
+    if (place !== null && place.kind !== 'landmark') {
+      excluded.push(place.slug);
+    } else if (place === null && guestWords(words)) {
+      notes.push(`We couldn't find ${guestWords(words)} on our map, so we couldn't leave it out.`);
+    }
   }
 
-  if (uncovered.length > 0) {
-    const names = uncovered.join(' or ');
-    if (placeSlugs.length === 0 && near === null) {
-      return {
-        outcome: 'place_not_covered',
-        filters: { ...EMPTY_FILTERS },
-        notes: [`We don't have stays in ${names} yet. Try one of these cities.`],
-      };
-    }
-    notes.push(`We don't have stays in ${names} yet, so we left it out.`);
+  // Nothing we know of was named, but something we don't was: say we don't cover it.
+  let notCovered: string | null = null;
+  if (placeSlugs.length === 0 && near === null && (uncovered.length > 0 || unknownNear !== null)) {
+    notCovered = [...uncovered, ...(unknownNear === null ? [] : [unknownNear])].join(' or ');
+  } else {
+    if (uncovered.length > 0) notes.push(`We don't have stays in ${uncovered.join(' or ')} yet, so we left it out.`);
+    if (unknownNear !== null) notes.push(`We couldn't find ${unknownNear} on our map, so we searched without it.`);
   }
 
   // Dates
@@ -292,33 +315,40 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
     notes.push(`We can't check for: ${cannot.join(', ')}. Ask the host before you book.`);
   }
 
-  const keywords = parsed.keywords?.replace(/\s+/g, ' ').trim().slice(0, 100) || null;
+  const keywords = parsed.keywords?.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100) || null;
+  const guests = capped(parsed.guests, 1, 30, notes, 'We can search for up to 30 guests, so we searched for 30.');
+  const bedrooms = capped(parsed.bedrooms_min, 0, 15, notes, 'We can search for up to 15 bedrooms, so we searched for 15.');
 
-  return {
-    outcome: 'results',
-    notes,
-    filters: {
-      place_slugs: unique(placeSlugs).slice(0, MAX_PLACES),
-      excluded_place_slugs: unique(excluded).slice(0, MAX_PLACES),
-      near_slug: near,
-      ...dates,
-      guests: clamp(parsed.guests, 1, 30),
-      bedrooms_min: clamp(parsed.bedrooms_min, 0, 15),
-      beds_min: clamp(parsed.beds_min, 1, 40),
-      bathrooms_min: clamp(parsed.bathrooms_min, 1, 20),
-      property_types: only(PROPERTY_TYPES, parsed.property_types),
-      amenities: only(AMENITIES, parsed.amenities),
-      vibes: only(VIBES, parsed.vibes),
-      nightly_min_kobo: nightlyMin,
-      nightly_max_kobo: nightlyMax,
-      total_max_kobo: totalMax,
-      // "Search this area" clears the place, so the map area stays only while no place is named.
-      bounds: placeSlugs.length === 0 && near === null ? (current?.bounds ?? null) : null,
-      pets: parsed.pets,
-      events: parsed.events,
-      smoking: parsed.smoking,
-      sort: parsed.sort,
-      keywords,
-    },
+  const filters: ResolvedFilters = {
+    place_slugs: unique(placeSlugs).slice(0, MAX_PLACES),
+    excluded_place_slugs: unique(excluded).slice(0, MAX_PLACES),
+    near_slug: near,
+    ...dates,
+    guests,
+    bedrooms_min: bedrooms,
+    beds_min: clamp(parsed.beds_min, 1, 40),
+    bathrooms_min: clamp(parsed.bathrooms_min, 1, 20),
+    property_types: only(PROPERTY_TYPES, parsed.property_types),
+    amenities: only(AMENITIES, parsed.amenities),
+    vibes: only(VIBES, parsed.vibes),
+    nightly_min_kobo: nightlyMin,
+    nightly_max_kobo: nightlyMax,
+    total_max_kobo: totalMax,
+    // "Search this area" clears the place, so the map area stays only while no place is named.
+    bounds: placeSlugs.length === 0 && near === null ? (current?.bounds ?? null) : null,
+    pets: parsed.pets,
+    events: parsed.events,
+    smoking: parsed.smoking,
+    sort: parsed.sort,
+    keywords,
   };
+  if (notCovered !== null) {
+    // Keep the rest of the search, so the guest can pick a city and carry on.
+    return {
+      outcome: 'place_not_covered',
+      filters,
+      notes: [`We don't have stays in ${notCovered} yet. Try one of these cities.`],
+    };
+  }
+  return { outcome: 'results', notes, filters };
 }

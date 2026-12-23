@@ -126,9 +126,11 @@ export function createHandler(deps: SearchDeps) {
       return error(400, 'invalid_request', 'The request is not JSON.');
     }
     // Trim to 300 characters before checking, as docs/03 says, rather than refusing.
+    // Blank text is no text, and the next page never reads text: it only repeats the filters.
     if (body && typeof body === 'object' && typeof (body as { text?: unknown }).text === 'string') {
-      const b = body as { text: string };
-      b.text = b.text.trim().slice(0, MAX_TEXT);
+      const b = body as { text: string | null; offset?: unknown };
+      b.text = (body as { text: string }).text.trim().slice(0, MAX_TEXT) || null;
+      if (typeof b.offset === 'number' && b.offset > 0) b.text = null;
     }
     const request = SearchRequest.safeParse(body);
     if (!request.success) return error(400, 'invalid_request', 'The search request is not valid.');
@@ -164,7 +166,8 @@ export function createHandler(deps: SearchDeps) {
         if (deps.claude && await claudeAllowed(deps, userId !== null)) {
           const result = await parseWithClaude(
             deps.claude,
-            { text, refs, today, current },
+            // Claude never sees phone numbers or email addresses.
+            { text: redact(text), refs, today, current },
             { now: deps.now, deadline: deps.now() + CLAUDE_TIME_MS },
           );
           parsed = result?.parsed ?? null;

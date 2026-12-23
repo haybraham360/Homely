@@ -54,7 +54,7 @@ Deno.test('skips steps that would change nothing', () => {
 
 Deno.test('price: whole-stay limits rise too, and stay whole naira', () => {
   const steps = loosenSteps({ ...EMPTY_FILTERS, total_max_kobo: 33_333_300, nights: 3 }, refs);
-  assertEquals(steps.map((s) => s.change), ['Raised the price limit to ₦400,000']);
+  assertEquals(steps.map((s) => s.change), ['Raised the total price limit to ₦400,000']);
   assertEquals(steps[0]!.filters.total_max_kobo, 40_000_000);
 });
 
@@ -65,4 +65,9 @@ Deno.test('area: each place widens to its parent; bedrooms 1 becomes any', () =>
     'Included stays with any number of bedrooms',
   ]);
   assertEquals(steps[1]!.filters.bedrooms_min, null);
+});
+
+Deno.test('review: a raised whole-stay limit says it is the total', () => {
+  const steps = loosenSteps({ ...EMPTY_FILTERS, total_max_kobo: 40_000_000, nights: 3 }, refs);
+  assertEquals(steps.map((s) => s.change), ['Raised the total price limit to ₦480,000']);
 });

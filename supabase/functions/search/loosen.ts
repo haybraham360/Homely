@@ -40,7 +40,11 @@ export function loosenSteps(start: ResolvedFilters, refs: Refs): LoosenStep[] {
     const nightly = f.nightly_max_kobo === null ? null : raise(f.nightly_max_kobo);
     const total = f.total_max_kobo === null ? null : raise(f.total_max_kobo);
     f = { ...f, nightly_max_kobo: nightly, total_max_kobo: total };
-    steps.push({ filters: f, change: `Raised the price limit to ${formatNaira((total ?? nightly)!)}` });
+    const change =
+      total !== null
+        ? `Raised the total price limit to ${formatNaira(total)}`
+        : `Raised the price limit to ${formatNaira(nightly!)}`;
+    steps.push({ filters: f, change });
   }
 
   // 3. Each area widened to its parent

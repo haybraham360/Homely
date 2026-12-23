@@ -95,3 +95,35 @@ Deno.test('on every eval case, never sets a budget, date or place the guest did 
     }
   }
 });
+
+Deno.test('review: counts after "max" or "less than" are not budgets', () => {
+  for (const text of ['max 4 guests in yaba', 'at most 3 nights in ikeja', 'less than 2 bedroom lekki', 'we be 4, max 4 guests for yaba']) {
+    assertEquals(read(text).budget_max_naira, null, text);
+  }
+  assertEquals(read('under 50').budget_max_naira, null);
+  assertEquals(read('under 50000').budget_max_naira, 50000);
+  assertEquals(read('under ₦9,500').budget_max_naira, 9500);
+});
+
+Deno.test('review: "not", "no" and "without" are respected', () => {
+  const p = read('somewhere in Lagos but not on the island');
+  assertEquals([p.places, p.excluded_places], [['lagos'], ['lagos-island']]);
+  const q = read('abeg no gen, i need quiet place for ikoyi');
+  assertEquals([q.amenities, q.vibes, q.places], [[], ['quiet'], ['ikoyi']]);
+  assertEquals(read('quiet place for ikoyi, no generator noise abeg').amenities, []);
+});
+
+Deno.test('review: "next tomorrow" and "day after tomorrow" are two days away', () => {
+  assertEquals(read('next tomorrow for VI, 2 nights').check_in, '2026-12-24');
+  assertEquals(read('day after tomorrow').check_in, '2026-12-24');
+});
+
+Deno.test('review: adults and children add up; infants are not counted', () => {
+  assertEquals(read('2 adults 3 kids + 1 infant, ikoyi').guests, 5);
+  assertEquals(read('two adults and one child').guests, 3);
+});
+
+Deno.test('review: "budget" and "outside" alone do not add a vibe', () => {
+  assertEquals(read('budget 600k abuja').vibes, []);
+  assertEquals(read('outside lagos').vibes, []);
+});

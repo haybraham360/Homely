@@ -89,6 +89,25 @@ function findPhrases<T>(text: string, phrases: [string, T][]): Hit<T>[] {
   return hits.sort((a, b) => a.at - b.at);
 }
 
+/**
+ * Tag synonyms that are everyday words with another meaning ("budget 600k" is money,
+ * "outside lagos" is a place). The simple parser skips them; Claude reads them in context.
+ */
+const AMBIGUOUS_TAG_WORDS = new Set(['budget', 'outside']);
+
+/** Words that turn the next few words around: "not on the island", "no gen". */
+const NEGATIONS = new Set(['not', 'no', 'without', 'except']);
+/** Phrases that start with a negation word but are not one: "no pass 80k", "not more than". */
+const NOT_NEGATIONS = new Set(['pass', 'more']);
+
+/** Whether one of the three words before a match at `at` says "not". */
+function negated(text: string, at: number): boolean {
+  const before = text.slice(0, at + 1).trim().split(' ').slice(-3);
+  return before.some((word, i) => NEGATIONS.has(word) && !NOT_NEGATIONS.has(before[i + 1] ?? ''));
+}
+
+const NOT_MONEY = '(?:guests?|people|persons?|adults?|kids?|children|nights?|bed(?:room)?s?|bdrms?|br|rooms?|bath(?:room)?s?) ';
+
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
@@ -114,7 +133,11 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
   for (const [words, place] of refs.placeByWords) {
     if (!AMBIGUOUS_PLACE_WORDS.has(words)) placePhrases.push([words, place.slug]);
   }
-  const places = findPhrases(t, placePhrases).map((h) => refs.placeBySlug.get(h.value)!);
+  const placeHits = findPhrases(t, placePhrases);
+  const places = placeHits.filter((h) => !negated(t, h.at)).map((h) => refs.placeBySlug.get(h.value)!);
+  const left = placeHits.filter((h) => negated(t, h.at)).map((h) => refs.placeBySlug.get(h.value)!);
+  const leftOut = unique(left.filter((p) => p.kind !== 'landmark').map((p) => p.slug));
+  if (leftOut.length) out.excluded_places = unique([...out.excluded_places, ...leftOut]);
   const areas = unique(places.filter((p) => p.kind !== 'landmark').map((p) => p.slug));
   const landmark = places.find((p) => p.kind === 'landmark');
   if (areas.length) out.places = areas;
@@ -126,8 +149,12 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
   // Rooms, guests, nights
   const bedrooms = t.match(new RegExp(` ${N} ?(?:bedrooms?|beds?|bdrms?|br|rooms?) `));
   if (bedrooms) out.bedrooms_min = toNumber(bedrooms[1]!);
-  const guests = t.match(new RegExp(` ${N} (?:guests?|people|persons?|adults?|pax|of us) `));
+  const guests = t.match(new RegExp(` ${N} (?:guests?|people|persons?|pax|of us) `));
+  const adults = t.match(new RegExp(` ${N} adults? `));
+  const kids = t.match(new RegExp(` ${N} (?:kids?|children|child|pikin|pickin) `));
+  // Babies don't count towards guests, so "1 infant" is ignored.
   if (guests) out.guests = toNumber(guests[1]!);
+  else if (adults || kids) out.guests = (adults ? toNumber(adults[1]!) : 0) + (kids ? toNumber(kids[1]!) : 0);
   const nights = t.match(new RegExp(` ${N} nights? `));
   if (nights) out.nights = toNumber(nights[1]!);
 
@@ -137,6 +164,11 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
     out.check_out = addDays(today, 1);
     out.window_from = null;
     out.window_to = null;
+  } else if (/ (?:next|day after) (?:tomorrow|tmrw|tmr) /.test(t)) {
+    out.check_in = addDays(today, 2);
+    out.check_out = null;
+    out.window_from = null;
+    out.window_to = null;
   } else if (/ (?:tomorrow|tmrw|tmr) /.test(t)) {
     out.check_in = addDays(today, 1);
     out.check_out = null;
@@ -144,12 +176,18 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
     out.window_to = null;
   }
 
-  // Budget: only after a word that says it is a limit
-  const budget = t.match(
-    / (?:under|below|max|maximum|not more than|no pass|less than|at most|within) (?:of )?₦? ?(\d+(?:\.\d+)?) ?(k|m|million)? /,
-  );
+  // Budget: only after a word that says it is a limit, and only when it looks like money
+  // (₦, k, m or at least 1,000), never a count ("max 4 guests").
+  const budget = [
+    ...t.matchAll(
+      new RegExp(
+        ` (?:under|below|max|maximum|not more than|no pass|less than|at most|within) (?:of )?(₦)? ?(\\d+(?:\\.\\d+)?) ?(k|m|million)? (?!${NOT_MONEY})`,
+        'g',
+      ),
+    ),
+  ].find((m) => m[1] !== undefined || m[3] !== undefined || Number(m[2]) >= 1000);
   if (budget) {
-    out.budget_max_naira = amount(budget[1]!, budget[2]);
+    out.budget_max_naira = amount(budget[2]!, budget[3]);
     out.budget_min_naira = null;
     out.budget_basis = / (?:total|for everything|all in|whole (?:trip|stay)) /.test(t) ? 'whole_stay' : 'per_night';
   }
@@ -161,9 +199,12 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
   // Tags: labels, slugs and synonyms
   const tagPhrases: [string, string][] = [];
   for (const tag of refs.tags) {
-    for (const words of [tag.label, tag.slug.replace(/_/g, ' '), ...tag.synonyms]) tagPhrases.push([words, tag.slug]);
+    for (const words of [tag.label, tag.slug.replace(/_/g, ' '), ...tag.synonyms]) {
+      if (!AMBIGUOUS_TAG_WORDS.has(words)) tagPhrases.push([words, tag.slug]);
+    }
   }
   for (const hit of findPhrases(t, tagPhrases)) {
+    if (negated(t, hit.at)) continue;
     const tag = refs.tagBySlug.get(hit.value)!;
     if (tag.kind === 'amenity') out.amenities = unique([...out.amenities, tag.slug as ParsedSearch['amenities'][number]]);
     else out.vibes = unique([...out.vibes, tag.slug as ParsedSearch['vibes'][number]]);
