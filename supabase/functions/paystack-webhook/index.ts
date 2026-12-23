@@ -1,9 +1,8 @@
 // The paystack-webhook Edge Function: real connections for handler.ts.
 // verify_jwt is off: Paystack has no Supabase key. The signature on the raw body is the check.
 import { createClient } from '@supabase/supabase-js';
-import { paystackDeps, paystackSecret } from '../_shared/paystack-env.ts';
-import { verify } from '../_shared/paystack.ts';
-import { settlePayment } from '../_shared/settle.ts';
+import { paystackSecret } from '../_shared/paystack-env.ts';
+import { liveSettle } from '../_shared/settle-live.ts';
 import { keys } from '../_shared/supabase-keys.ts';
 import { createHandler } from './handler.ts';
 
@@ -43,21 +42,6 @@ Deno.serve(
         .update({ processed_at: new Date().toISOString() }).eq('body_sha256', sha256).is('processed_at', null);
       if (error) throw new Error('mark event failed');
     },
-    settle: (reference) =>
-      settlePayment({
-        verify: (ref) => verify(paystackDeps(), ref),
-        confirm: async (ref, amountKobo, currency, transactionId, channel) => {
-          const { data, error } = await admin.rpc('confirm_payment', {
-            p_reference: ref,
-            p_amount_kobo: amountKobo,
-            p_currency: currency,
-            p_provider_id: transactionId,
-            p_channel: channel ?? '',
-          });
-          if (error || typeof data !== 'string') throw new Error('confirm_payment failed');
-          return data;
-        },
-        alert: (event) => console.error(JSON.stringify({ event, alert: true })),
-      }, reference),
+    settle: liveSettle(admin),
   }),
 );

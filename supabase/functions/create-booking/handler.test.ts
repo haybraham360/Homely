@@ -17,6 +17,7 @@ function fake(over: Partial<CreateBookingDeps> = {}) {
       calls.push(`limit:${bucket}:${windowSeconds}:${max}`);
       return Promise.resolve(true);
     },
+    paymentsReady: () => true,
     createBooking: (userId, input) => {
       calls.push(`hold:${userId}:${input.listing_id}:${input.check_in}:${input.check_out}:${input.guests}`);
       return Promise.resolve({ id: BOOKING, hold_expires_at: HOLD_ENDS, total_kobo: 4_500_000 });
@@ -174,11 +175,18 @@ Deno.test('if Paystack cannot start the payment, the guest is told payment is un
   assertEquals([res.status, (await read(res)).error?.code], [503, 'payment_unavailable']);
 });
 
-Deno.test('an account with no email cannot be sent to Paystack', async () => {
+Deno.test('an account with no email holds nothing, since Paystack needs one', async () => {
   const { deps, calls } = fake({ readUser: () => Promise.resolve({ id: 'user-1', email: null }) });
   const res = await createHandler(deps)(post());
   assertEquals([res.status, (await read(res)).error?.code], [503, 'payment_unavailable']);
-  assertEquals(calls.some((c) => c.startsWith('paystack:')), false);
+  assertEquals(calls.some((c) => c.startsWith('hold:') || c.startsWith('paystack:')), false);
+});
+
+Deno.test('with Paystack not set up, no dates are held', async () => {
+  const { deps, calls } = fake({ paymentsReady: () => false });
+  const res = await createHandler(deps)(post());
+  assertEquals([res.status, (await read(res)).error?.code], [503, 'payment_unavailable']);
+  assertEquals(calls.some((c) => c.startsWith('hold:')), false);
 });
 
 Deno.test('an unexpected database error is not shown to the guest', async () => {

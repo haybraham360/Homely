@@ -24,6 +24,8 @@ export type CreateBookingDeps = {
   /** The person for a session token, or null when it isn't a valid sign-in. */
   readUser: (token: string) => Promise<{ id: string; email: string | null } | null>;
   hitRateLimit: (bucket: string, windowSeconds: number, max: number) => Promise<boolean>;
+  /** Whether a usable Paystack key is set up. Checked before any dates are held. */
+  paymentsReady: () => boolean;
   /** create_booking(). Throws BookingRefusal with the database's code. */
   createBooking: (userId: string, input: BookingInput) => Promise<Hold>;
   /** start_payment(). Returns the amount to charge. Throws BookingRefusal. */
@@ -87,16 +89,18 @@ export function createHandler(deps: CreateBookingDeps) {
         return error(429, 'rate_limited');
       }
 
+      // Nothing is held unless the payment can start: Paystack needs an email and a usable key.
+      if (!user.email || !deps.paymentsReady()) {
+        log(user.email ? 'create_booking_payments_not_ready' : 'create_booking_no_email');
+        return error(503, 'payment_unavailable');
+      }
+
       const hold = await deps.createBooking(user.id, input);
       if (hold.total_kobo !== input.expected_total_kobo) {
         // The hold stays, so the guest can look at the new total and pay without losing the dates.
         return error(409, 'price_changed', { total_kobo: hold.total_kobo });
       }
 
-      if (!user.email) {
-        log('create_booking_no_email');
-        return error(503, 'payment_unavailable');
-      }
       const reference = deps.newReference();
       const amountKobo = await deps.startPayment(hold.id, user.id, reference);
       const { authorizationUrl } = await deps.initialize({

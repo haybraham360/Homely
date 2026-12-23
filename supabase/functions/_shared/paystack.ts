@@ -13,7 +13,7 @@ export type PaystackDeps = {
   timeoutMs: number;
 };
 
-export type FailReason = 'bad_amount' | 'bad_reference' | 'refused' | 'bad_reply' | 'unavailable';
+export type FailReason = 'bad_amount' | 'bad_reference' | 'refused' | 'bad_reply' | 'unavailable' | 'wrong_mode';
 
 export class PaystackError extends Error {
   constructor(readonly reason: FailReason) {
@@ -101,9 +101,11 @@ export async function initialize(deps: PaystackDeps, input: StartInput): Promise
 export async function verify(deps: PaystackDeps, reference: string): Promise<Transaction | null> {
   if (!REFERENCE.test(reference)) throw new PaystackError('bad_reference');
   const r = await call(deps, `/transaction/verify/${encodeURIComponent(reference)}`, { method: 'GET' });
-  if (r.httpStatus === 404) return null;
   if (r.httpStatus >= 500) throw new PaystackError('unavailable');
   const body = record(r.body);
+  // Paystack may answer an unknown reference with 404 or with 400 "Transaction reference not found".
+  if (r.httpStatus === 404) return null;
+  if (r.httpStatus === 400 && typeof body?.message === 'string' && /not found/i.test(body.message)) return null;
   if (r.httpStatus !== 200 || body?.status !== true) throw new PaystackError('refused');
   const d = record(body.data);
   if (
@@ -112,6 +114,9 @@ export async function verify(deps: PaystackDeps, reference: string): Promise<Tra
   ) {
     throw new PaystackError('bad_reply');
   }
+  // A test payment never counts for a live key, nor a live one for a test key.
+  const mode = deps.secretKey.startsWith('sk_live_') ? 'live' : 'test';
+  if (d.domain !== mode) throw new PaystackError('wrong_mode');
   return {
     status: d.status,
     amountKobo: d.amount,

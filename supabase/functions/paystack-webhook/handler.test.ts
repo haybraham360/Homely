@@ -116,7 +116,7 @@ Deno.test('if Paystack does not yet report the payment as a success, it is tried
 });
 
 Deno.test('every other settle result is final: marked done and answered 200', async () => {
-  const results: SettleResult[] = ['confirmed', 'already_confirmed', 'needs_refund', 'amount_mismatch', 'unknown_reference'];
+  const results: SettleResult[] = ['confirmed', 'already_confirmed', 'needs_refund', 'amount_mismatch', 'unknown_reference', 'failed'];
   for (const r of results) {
     const { deps, calls } = fake({ settle: () => Promise.resolve(r) });
     assertEquals((await send(createHandler(deps), CHARGE)).status, 200);
@@ -172,4 +172,15 @@ Deno.test('events are saved under the SHA-256 of the exact body', async () => {
   await send(createHandler(deps), CHARGE);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(CHARGE));
   assertEquals(saved, [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join(''));
+});
+
+Deno.test('the card token and customer details are not kept with the event', async () => {
+  let kept: unknown = null;
+  const { deps } = fake({ saveEvent: (_sha, _event, payload) => { kept = payload; return Promise.resolve('new'); } });
+  const body = JSON.stringify({
+    event: 'charge.success',
+    data: { reference: 'homely-1', amount: 100, authorization: { authorization_code: 'AUTH_x' }, customer: { email: 'a@b.test' } },
+  });
+  await send(createHandler(deps), body);
+  assertEquals(kept, { event: 'charge.success', data: { reference: 'homely-1', amount: 100 } });
 });

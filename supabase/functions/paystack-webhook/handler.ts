@@ -27,6 +27,14 @@ function log(event: string) {
   console.error(JSON.stringify({ event }));
 }
 
+/** Kept events never hold the reusable card token or the customer's details (docs/13). */
+function withoutCardOrCustomer(body: Record<string, unknown>): Record<string, unknown> {
+  const data = body.data;
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return body;
+  const { authorization: _card, customer: _customer, ...rest } = data as Record<string, unknown>;
+  return { ...body, data: rest };
+}
+
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -65,7 +73,7 @@ export function createHandler(deps: WebhookDeps) {
       const event = body.event;
 
       const sha = await sha256Hex(raw);
-      if ((await deps.saveEvent(sha, event, payload)) === 'processed') return status(200);
+      if ((await deps.saveEvent(sha, event, withoutCardOrCustomer(body))) === 'processed') return status(200);
 
       if (event === 'charge.success') {
         const data = body.data as Record<string, unknown> | null | undefined;
@@ -77,6 +85,7 @@ export function createHandler(deps: WebhookDeps) {
         }
         const result = await deps.settle(reference);
         // Paystack reported success but its verify endpoint doesn't yet: let Paystack try again.
+        // A final answer (failed, reversed) is marked done below like any other.
         if (result === 'not_paid') {
           log('webhook_charge_not_yet_verified');
           return status(500);

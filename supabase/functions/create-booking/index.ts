@@ -2,7 +2,7 @@
 // verify_jwt is off (supabase/config.jsonc), as for delete-account: handler.ts checks the
 // publishable key and reads the person from their session itself. Secrets never leave the server.
 import { createClient } from '@supabase/supabase-js';
-import { paystackDeps } from '../_shared/paystack-env.ts';
+import { paystackDeps, paystackSecret } from '../_shared/paystack-env.ts';
 import { initialize } from '../_shared/paystack.ts';
 import { keys } from '../_shared/supabase-keys.ts';
 import { BookingRefusal, createHandler, type Hold } from './handler.ts';
@@ -52,6 +52,13 @@ Deno.serve(
       });
       if (error) throw new Error('hit_rate_limit failed');
       return data === true;
+    },
+    paymentsReady: () => {
+      try {
+        return paystackSecret().length > 0;
+      } catch {
+        return false;
+      }
     },
     createBooking: async (userId, input) => {
       const { data, error } = await admin.rpc('create_booking', {

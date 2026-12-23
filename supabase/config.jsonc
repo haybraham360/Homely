@@ -478,6 +478,10 @@
     "payment-return": {
       "verify_jwt": false,
       "import_map": "./functions/payment-return/deno.json"
+    },
+    "check-payment": {
+      "verify_jwt": false,
+      "import_map": "./functions/check-payment/deno.json"
     }
   },
 

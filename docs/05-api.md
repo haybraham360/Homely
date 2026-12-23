@@ -7,7 +7,8 @@ All are Supabase Edge Functions. Each checks its input with Zod.
 | Function | Who calls it | `verify_jwt` |
 |---|---|---|
 | `search` | Anyone | off, checks the publishable key itself |
-| `create-booking` | Signed in | on |
+| `create-booking` | Signed in | off, checks the publishable key and reads the person from their session itself (docs/13) |
+| `check-payment` | Signed in | off, as `create-booking` (docs/13) |
 | `cancel-booking` | Signed in | on |
 | `delete-account` | Signed in | off, checks the publishable key and reads the person from their session itself (docs/13) |
 | `payment-return` | Browser, after Paystack | off, public |
@@ -30,6 +31,11 @@ Errors: `rate_limited`, `invalid_request` (also a missing or wrong key, 401), `s
 
 **Out:** `{ booking_id, hold_expires_at, total_kobo, authorization_url }`
 **Errors:** `dates_unavailable`, `price_changed` (with `total_kobo`), `invalid_dates`, `invalid_nights`, `too_many_guests`, `own_listing`, `listing_unavailable`, `bookings_paused`, `payment_unavailable`, `rate_limited`, `not_signed_in`, `invalid_request`. `verify_jwt` off (docs/13).
+
+## check-payment
+Added in Phase 7 (docs/13). The payment status screen calls it so a booking is confirmed even if the webhook never arrives.
+**In:** `{ booking_id }`. For the session person's own booking only, runs `settlePayment()` on up to 3 unpaid payments from the last two days, newest first, stopping once one confirms. Rate limit: 60 per hour per person.
+**Out:** `{ checked }`. The app then reads the booking itself. **Errors:** `booking_not_found` (also someone else's booking), `rate_limited`, `not_signed_in`, `invalid_request`, `unavailable`
 
 ## paystack-webhook
 See docs/08. Returns 200 once the event is handled or was already handled, 401 for a bad signature, 500 if handling failed so Paystack tries again. Also 400 for a signed body that isn't an event, 413 for a body over 256 KB. `verify_jwt` off (docs/13).

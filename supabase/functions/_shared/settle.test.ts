@@ -17,7 +17,7 @@ function fake(tx: Transaction | null, dbResult = 'confirmed') {
       confirms.push(args);
       return Promise.resolve(dbResult);
     },
-    alert: (event) => alerts.push(event),
+    alert: (event, reference) => alerts.push(`${event}:${reference}`),
   };
   return { deps, confirms, alerts };
 }
@@ -29,9 +29,17 @@ Deno.test('a successful payment is confirmed with the amount and currency Paysta
 });
 
 Deno.test('a payment that is not a success is never confirmed', async () => {
-  for (const status of ['abandoned', 'failed', 'ongoing', 'pending', 'reversed', 'processing', 'SUCCESS']) {
+  for (const status of ['abandoned', 'ongoing', 'pending', 'processing', 'queued', 'SUCCESS', 'new_word']) {
     const { deps, confirms } = fake({ ...PAID, status });
     assertEquals(await settlePayment(deps, 'homely-1'), 'not_paid');
+    assertEquals(confirms.length, 0);
+  }
+});
+
+Deno.test('a failed or reversed payment is final: reported as failed, never confirmed', async () => {
+  for (const status of ['failed', 'reversed']) {
+    const { deps, confirms } = fake({ ...PAID, status });
+    assertEquals(await settlePayment(deps, 'homely-1'), 'failed');
     assertEquals(confirms.length, 0);
   }
 });
@@ -46,9 +54,9 @@ Deno.test('each database result is passed back, and the ones an operator must se
   const cases: [string, string | null][] = [
     ['confirmed', null],
     ['already_confirmed', null],
-    ['needs_refund', 'payment_needs_refund'],
-    ['amount_mismatch', 'payment_amount_mismatch'],
-    ['unknown_reference', 'payment_unknown_reference'],
+    ['needs_refund', 'payment_needs_refund:homely-1'],
+    ['amount_mismatch', 'payment_amount_mismatch:homely-1'],
+    ['unknown_reference', 'payment_unknown_reference:homely-1'],
   ];
   for (const [result, alert] of cases) {
     const { deps, alerts } = fake(PAID, result);

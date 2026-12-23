@@ -81,7 +81,7 @@ Deno.test('verify reads back status, amount, currency and the transaction', asyn
   const f = fakeFetch(200, {
     status: true,
     data: {
-      id: 987, status: 'success', amount: 4_500_000, currency: 'NGN', reference: 'homely-1',
+      id: 987, status: 'success', amount: 4_500_000, currency: 'NGN', reference: 'homely-1', domain: 'test',
       channel: 'card', paid_at: '2026-12-23T10:00:00.000Z',
     },
   }, seen);
@@ -98,14 +98,32 @@ Deno.test('verify reports an unknown reference as not found, not as a failure to
   assertEquals(t, null);
 });
 
+Deno.test('verify reads Paystack\'s 400 "reference not found" as not found too', async () => {
+  const t = await verify(deps(fakeFetch(400, { status: false, message: 'Transaction reference not found.' })), 'homely-x');
+  assertEquals(t, null);
+  assertEquals(await rejects(verify(deps(fakeFetch(400, { status: false, message: 'Invalid key' })), 'homely-x')), 'refused');
+});
+
+Deno.test('a test payment never counts for a live key, nor a live payment for a test key', async () => {
+  const tx = (domain: unknown) => ({
+    status: true,
+    data: { id: 1, status: 'success', amount: 100, currency: 'NGN', reference: 'homely-1', domain },
+  });
+  const live = (f: typeof fetch): PaystackDeps => ({ secretKey: 'sk_live_x', fetch: f, timeoutMs: 1000 });
+  assertEquals(await rejects(verify(live(fakeFetch(200, tx('test'))), 'homely-1')), 'wrong_mode');
+  assertEquals(await rejects(verify(deps(fakeFetch(200, tx('live'))), 'homely-1')), 'wrong_mode');
+  assertEquals(await rejects(verify(deps(fakeFetch(200, tx(undefined))), 'homely-1')), 'wrong_mode');
+  assertEquals((await verify(live(fakeFetch(200, tx('live'))), 'homely-1'))?.status, 'success');
+});
+
 Deno.test('verify refuses a reference with characters Paystack does not allow', async () => {
   assertEquals(await rejects(verify(deps(fakeFetch(200, {})), '../balance')), 'bad_reference');
 });
 
 Deno.test('verify does not trust an answer for a different reference or a non-whole amount', async () => {
-  const other = { status: true, data: { id: 1, status: 'success', amount: 100, currency: 'NGN', reference: 'homely-2' } };
+  const other = { status: true, data: { id: 1, status: 'success', amount: 100, currency: 'NGN', reference: 'homely-2', domain: 'test' } };
   assertEquals(await rejects(verify(deps(fakeFetch(200, other)), 'homely-1')), 'bad_reply');
-  const frac = { status: true, data: { id: 1, status: 'success', amount: 100.5, currency: 'NGN', reference: 'homely-1' } };
+  const frac = { status: true, data: { id: 1, status: 'success', amount: 100.5, currency: 'NGN', reference: 'homely-1', domain: 'test' } };
   assertEquals(await rejects(verify(deps(fakeFetch(200, frac)), 'homely-1')), 'bad_reply');
 });
 
