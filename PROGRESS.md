@@ -10,7 +10,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 1 Database and sample data | Done | 22 Dec 2026 | 3 migrations, local seed, 263 database tests incl. two real same-moment races. db-reviewer and security-reviewer findings fixed |
 | 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 109 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
 | 3 Search brain | Done except evals (on hold, no budget) | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 107 function tests. search-reviewer findings fixed (two rounds). Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
-| 4 Search screens | In progress | 23 Dec 2026 | |
+| 4 Search screens | Built; waiting for phone checks | 23 Dec 2026 | Explore rows, Search, Results, one editor sheet per part, follow-up box, paging, every state. 163 unit tests, incl. proof that home rows, edits and paging never send text. ui-reviewer findings fixed. Runs on the simple parser (no Claude key) |
 | 5 Stay page and map | Not started | | |
 | 6 Accounts and saved stays | Not started | | |
 | 7 Booking and payment | Not started | | |
@@ -28,6 +28,13 @@ Claude Code updates this at the end of every working session. Keep it short.
   3. With VoiceOver or TalkBack, each yellow part is one button, photo swipes say "Photo 1 of 3", the results sheet changes height, and calendar days say check-in and check-out.
   4. The price editor: the field stays above the keyboard and "Show 3 stays" can be reached.
   5. With reduced motion on, the marker and the results sheet change at once.
+
+- **Phase 4 phone checks** (search server running on the Mac, `.env.local` pointing at it):
+  1. Search "2 bedroom lekki under 150k", tap the yellow price, change it, and see new results.
+  2. Scroll results past 20 stays; swiping and scrolling stay smooth on a low-cost Android phone.
+  3. Each editor sheet scrolls, and its button stays visible with the keyboard up.
+  4. Airplane mode, before and after opening the app, shows "You're offline…".
+  5. With the largest text size and a screen reader, the sentence parts, "Change search" and the pencil button can all be reached.
 
 - **Phase 3 Claude key and eval run (on hold until there is budget; the app works without it):**
   1. Sign in at platform.claude.com, set a monthly spending limit (for example $5), and create an API key.
