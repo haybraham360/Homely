@@ -10,15 +10,17 @@ import * as Network from 'expo-network';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
-onlineManager.setEventListener((setOnline) => {
-  Network.getNetworkStateAsync()
-    .then((state) => setOnline(state.isConnected !== false))
-    .catch(() => undefined);
-  const subscription = Network.addNetworkStateListener((state) =>
-    setOnline(state.isConnected !== false),
-  );
-  return () => subscription.remove();
-});
+// Phones only: on the web TanStack watches the browser itself, and on the server there is nothing to watch.
+if (Platform.OS !== 'web')
+  onlineManager.setEventListener((setOnline) => {
+    Network.getNetworkStateAsync()
+      .then((state) => setOnline(state.isConnected !== false))
+      .catch(() => undefined);
+    const subscription = Network.addNetworkStateListener((state) =>
+      setOnline(state.isConnected !== false),
+    );
+    return () => subscription.remove();
+  });
 
 function onAppStateChange(status: AppStateStatus) {
   if (Platform.OS !== 'web') focusManager.setFocused(status === 'active');
