@@ -474,6 +474,10 @@
     "paystack-webhook": {
       "verify_jwt": false,
       "import_map": "./functions/paystack-webhook/deno.json"
+    },
+    "payment-return": {
+      "verify_jwt": false,
+      "import_map": "./functions/payment-return/deno.json"
     }
   },
 

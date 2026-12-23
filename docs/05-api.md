@@ -35,7 +35,7 @@ Errors: `rate_limited`, `invalid_request` (also a missing or wrong key, 401), `s
 See docs/08. Returns 200 once the event is handled or was already handled, 401 for a bad signature, 500 if handling failed so Paystack tries again. Also 400 for a signed body that isn't an event, 413 for a body over 256 KB. `verify_jwt` off (docs/13).
 
 ## payment-return
-A plain page that sends the browser to `homely://trip/{booking_id}?from=payment`, with a button if that doesn't happen by itself. It changes nothing.
+Sends the browser to `homely://trip/{booking_id}?from=payment` with a redirect and a one-line text fallback (no HTML page on Supabase's default domain, docs/13). It changes nothing. `verify_jwt` off.
 
 ## cancel-booking
 **In:** `{ booking_id, preview: boolean }`. With `preview`, return the refund without cancelling. Put that calculation in one SQL function that `cancel_booking()` also uses, so the two can't disagree.
