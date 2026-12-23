@@ -127,3 +127,24 @@ Deno.test('review: "budget" and "outside" alone do not add a vibe', () => {
   assertEquals(read('budget 600k abuja').vibes, []);
   assertEquals(read('outside lagos').vibes, []);
 });
+
+Deno.test('re-review: everyday "no" and "not" do not leave the place out', () => {
+  for (const [text, place] of [
+    ['no wahala, lekki 2 bedroom this weekend', 'lekki'],
+    ['abeg no vex, ikoyi tonight', 'ikoyi'],
+    ['I no mind yaba', 'yaba'],
+    ['not too expensive lekki', 'lekki'],
+  ] as const) {
+    const p = read(text);
+    assertEquals([p.places, p.excluded_places], [[place], []], text);
+  }
+  assertEquals(read('lekki, no party, pool').amenities, ['pool']);
+  assertEquals(read('ikoyi but no be lekki').excluded_places, ['lekki']);
+  assertEquals(read('lagos without the island').excluded_places, ['lagos-island']);
+});
+
+Deno.test('re-review: "within 500m of the beach" is a distance, not a budget', () => {
+  assertEquals(read('within 500m of the beach in lekki').budget_max_naira, null);
+  assertEquals(read('within 5m walk of the mall').budget_max_naira, null);
+  assertEquals(read('within 100k for lekki').budget_max_naira, 100000);
+});

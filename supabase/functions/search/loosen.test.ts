@@ -71,3 +71,8 @@ Deno.test('review: a raised whole-stay limit says it is the total', () => {
   const steps = loosenSteps({ ...EMPTY_FILTERS, total_max_kobo: 40_000_000, nights: 3 }, refs);
   assertEquals(steps.map((s) => s.change), ['Raised the total price limit to ₦480,000']);
 });
+
+Deno.test('re-review: with both price limits, the change names both', () => {
+  const steps = loosenSteps({ ...EMPTY_FILTERS, nightly_max_kobo: 15_000_000, total_max_kobo: 40_000_000, nights: 3 }, refs);
+  assertEquals(steps.map((s) => s.change), ['Raised the price limit to ₦180,000 a night and ₦480,000 in total']);
+});

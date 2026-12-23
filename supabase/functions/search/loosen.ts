@@ -41,9 +41,11 @@ export function loosenSteps(start: ResolvedFilters, refs: Refs): LoosenStep[] {
     const total = f.total_max_kobo === null ? null : raise(f.total_max_kobo);
     f = { ...f, nightly_max_kobo: nightly, total_max_kobo: total };
     const change =
-      total !== null
-        ? `Raised the total price limit to ${formatNaira(total)}`
-        : `Raised the price limit to ${formatNaira(nightly!)}`;
+      total !== null && nightly !== null
+        ? `Raised the price limit to ${formatNaira(nightly)} a night and ${formatNaira(total)} in total`
+        : total !== null
+          ? `Raised the total price limit to ${formatNaira(total)}`
+          : `Raised the price limit to ${formatNaira(nightly!)}`;
     steps.push({ filters: f, change });
   }
 

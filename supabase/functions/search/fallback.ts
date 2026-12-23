@@ -95,16 +95,29 @@ function findPhrases<T>(text: string, phrases: [string, T][]): Hit<T>[] {
  */
 const AMBIGUOUS_TAG_WORDS = new Set(['budget', 'outside']);
 
-/** Words that turn the next few words around: "not on the island", "no gen". */
+/** Words that leave out what comes next: "not on the island", "no gen", "no be lekki". */
 const NEGATIONS = new Set(['not', 'no', 'without', 'except']);
 /** Phrases that start with a negation word but are not one: "no pass 80k", "not more than". */
 const NOT_NEGATIONS = new Set(['pass', 'more']);
+/** Small words allowed between "not" and the thing left out. */
+const FILLERS = new Set(['on', 'the', 'in', 'at', 'near', 'around', 'inside', 'a', 'an', 'any', 'be', 'from']);
 
-/** Whether one of the three words before a match at `at` says "not". */
+/**
+ * Whether a match at `at` is left out: a negation word comes straight before it, with only
+ * small words between. So "no wahala, lekki" and "not too expensive lekki" keep Lekki.
+ */
 function negated(text: string, at: number): boolean {
-  const before = text.slice(0, at + 1).trim().split(' ').slice(-3);
-  return before.some((word, i) => NEGATIONS.has(word) && !NOT_NEGATIONS.has(before[i + 1] ?? ''));
+  const before = text.slice(0, at + 1).trim().split(' ');
+  for (let i = before.length - 1; i >= 0 && i >= before.length - 4; i--) {
+    const word = before[i]!;
+    if (NEGATIONS.has(word)) return !NOT_NEGATIONS.has(before[i + 1] ?? '');
+    if (!FILLERS.has(word)) return false;
+  }
+  return false;
 }
+
+/** After "within", a number then these words is a distance: "within 500m of the beach". */
+const DISTANCE_WORDS = new Set(['of', 'from', 'to', 'walk', 'walking', 'away', 'drive', 'radius']);
 
 const NOT_MONEY = '(?:guests?|people|persons?|adults?|kids?|children|nights?|bed(?:room)?s?|bdrms?|br|rooms?|bath(?:room)?s?) ';
 
@@ -181,11 +194,13 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
   const budget = [
     ...t.matchAll(
       new RegExp(
-        ` (?:under|below|max|maximum|not more than|no pass|less than|at most|within) (?:of )?(₦)? ?(\\d+(?:\\.\\d+)?) ?(k|m|million)? (?!${NOT_MONEY})`,
+        ` (?:under|below|max|maximum|not more than|no pass|less than|at most|within) (?:of )?(₦)? ?(\\d+(?:\\.\\d+)?) ?(k|m|million)? (?!${NOT_MONEY})(?=(\\S*))`,
         'g',
       ),
     ),
-  ].find((m) => m[1] !== undefined || m[3] !== undefined || Number(m[2]) >= 1000);
+  ]
+    .filter((m) => !(m[3] === 'm' && DISTANCE_WORDS.has(m[4] ?? '')))
+    .find((m) => m[1] !== undefined || m[3] !== undefined || Number(m[2]) >= 1000);
   if (budget) {
     out.budget_max_naira = amount(budget[2]!, budget[3]);
     out.budget_min_naira = null;

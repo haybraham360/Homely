@@ -218,7 +218,7 @@ Deno.test('checkFilters: repeated amenities and vibes are removed', () => {
 Deno.test('review: numbers lowered to the limit say so', () => {
   const r = resolveParsed(parsed({ guests: 50, events: true }), ctx);
   assertEquals(r.filters.guests, 30);
-  assertEquals(r.notes, ['We can search for up to 30 guests, so we searched for 30.']);
+  assertEquals(r.notes, ['We can search for up to 30 guests, so we searched for 30. Ask the host if everyone can stay.']);
   const n = resolveParsed(parsed({ nights: 120 }), ctx);
   assertEquals(n.notes, ['Stays can be up to 90 nights, so we searched for 90.']);
   const b = resolveParsed(parsed({ bedrooms_min: 20 }), ctx);
@@ -228,7 +228,17 @@ Deno.test('review: numbers lowered to the limit say so', () => {
 Deno.test('review: an unknown landmark with no place is not covered, and is named', () => {
   const r = resolveParsed(parsed({ near: 'Unilag Akoka', property_types: ['studio'] }), ctx);
   assertEquals(r.outcome, 'place_not_covered');
-  assertEquals(r.notes, ["We don't have stays in Unilag Akoka yet. Try one of these cities."]);
+  assertEquals(r.notes, ["We couldn't find Unilag Akoka on our map. Try an area or city."]);
+});
+
+Deno.test('re-review: a place we do not cover keeps the other notes after its own', () => {
+  const r = resolveParsed(parsed({ places: ['Owerri'], check_in: '2026-12-25', guests: 40 }), ctx);
+  assertEquals(r.outcome, 'place_not_covered');
+  assertEquals(r.notes, [
+    "We don't have stays in Owerri yet. Try one of these cities.",
+    'We searched for 2 nights. Change the dates if you need a different stay.',
+    'We can search for up to 30 guests, so we searched for 30. Ask the host if everyone can stay.',
+  ]);
 });
 
 Deno.test('review: a place we do not cover keeps the rest of the search', () => {

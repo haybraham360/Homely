@@ -272,8 +272,12 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
 
   // Nothing we know of was named, but something we don't was: say we don't cover it.
   let notCovered: string | null = null;
-  if (placeSlugs.length === 0 && near === null && (uncovered.length > 0 || unknownNear !== null)) {
-    notCovered = [...uncovered, ...(unknownNear === null ? [] : [unknownNear])].join(' or ');
+  if (placeSlugs.length === 0 && near === null && uncovered.length > 0) {
+    notCovered = `We don't have stays in ${uncovered.join(' or ')} yet. Try one of these cities.`;
+    if (unknownNear !== null) notes.push(`We couldn't find ${unknownNear} on our map, so we searched without it.`);
+  } else if (placeSlugs.length === 0 && near === null && unknownNear !== null) {
+    // A landmark we don't know may well be in an area we cover, so don't say we don't cover it.
+    notCovered = `We couldn't find ${unknownNear} on our map. Try an area or city.`;
   } else {
     if (uncovered.length > 0) notes.push(`We don't have stays in ${uncovered.join(' or ')} yet, so we left it out.`);
     if (unknownNear !== null) notes.push(`We couldn't find ${unknownNear} on our map, so we searched without it.`);
@@ -316,7 +320,7 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
   }
 
   const keywords = parsed.keywords?.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100) || null;
-  const guests = capped(parsed.guests, 1, 30, notes, 'We can search for up to 30 guests, so we searched for 30.');
+  const guests = capped(parsed.guests, 1, 30, notes, 'We can search for up to 30 guests, so we searched for 30. Ask the host if everyone can stay.');
   const bedrooms = capped(parsed.bedrooms_min, 0, 15, notes, 'We can search for up to 15 bedrooms, so we searched for 15.');
 
   const filters: ResolvedFilters = {
@@ -343,12 +347,8 @@ export function resolveParsed(parsed: ParsedSearch, ctx: Ctx): Resolved {
     keywords,
   };
   if (notCovered !== null) {
-    // Keep the rest of the search, so the guest can pick a city and carry on.
-    return {
-      outcome: 'place_not_covered',
-      filters,
-      notes: [`We don't have stays in ${notCovered} yet. Try one of these cities.`],
-    };
+    // Keep the rest of the search and its notes, so the guest can pick a city and carry on.
+    return { outcome: 'place_not_covered', filters, notes: [notCovered, ...notes] };
   }
   return { outcome: 'results', notes, filters };
 }

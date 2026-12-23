@@ -24,3 +24,14 @@ Deno.test('slashes count as phone separators; budget ranges are not phone number
   assertEquals(redact('budget 50000-80000 naira'), 'budget 50000-80000 naira');
   assertEquals(redact('budget 150000 - 1200000'), 'budget 150000 - 1200000');
 });
+
+Deno.test('re-review: written date ranges are not phone numbers', () => {
+  for (const text of [
+    'lekki 24.12.2026 - 27.12.2026, 2 guests',
+    '25/12/2026-28/12/2026 ikoyi',
+    '2026-12-24 - 2026-12-27',
+  ]) {
+    assertEquals(redact(text), text);
+  }
+  assertEquals(redact('0803-123-4567 or 24.12.2026'), '[phone] or 24.12.2026');
+});
