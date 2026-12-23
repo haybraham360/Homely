@@ -9,7 +9,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 0 Foundation | Done | 22 Dec 2026 | Opens in Expo Go on the owner's phone. `npm run check` passes from a fresh clone in GitHub Actions. Security review: nothing serious, fixes applied |
 | 1 Database and sample data | Done | 22 Dec 2026 | 3 migrations, local seed, 263 database tests incl. two real same-moment races. db-reviewer and security-reviewer findings fixed |
 | 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 109 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
-| 3 Search brain | Waiting for evals | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 84 function tests. Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
+| 3 Search brain | Waiting for evals | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 107 function tests. search-reviewer findings fixed (two rounds). Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
 | 4 Search screens | Not started | | |
 | 5 Stay page and map | Not started | | |
 | 6 Accounts and saved stays | Not started | | |
