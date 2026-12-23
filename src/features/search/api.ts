@@ -1,8 +1,9 @@
 // Calls the search Edge Function (docs/05-api.md). The publishable key goes in `apikey`;
-// `Authorization` is only ever a signed-in person's token, which arrives in Phase 6.
+// `Authorization` is only ever a signed-in person's token, so signed-in people get their own limit.
 import { z } from 'zod';
 
 import { getEnv } from '@/lib/env';
+import { supabase } from '@/lib/supabase';
 import { ResolvedFilters, SearchResponse } from '@/lib/search-contract';
 
 /** One stay from search_listings(). Only the fields the app uses. */
@@ -57,6 +58,16 @@ type Deps = {
   accessToken?: string | null;
 };
 
+/** The signed-in person's token, refreshed if it has run out. Search works signed out too. */
+async function currentToken(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function postSearch(input: SearchInput, deps: Deps = {}): Promise<SearchResult> {
   const fetchFn = deps.fetchFn ?? fetch;
   const env = deps.url && deps.publishableKey ? null : getEnv();
@@ -64,7 +75,8 @@ export async function postSearch(input: SearchInput, deps: Deps = {}): Promise<S
   const key = deps.publishableKey ?? env!.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   const headers: Record<string, string> = { 'content-type': 'application/json', apikey: key };
-  if (deps.accessToken) headers.authorization = `Bearer ${deps.accessToken}`;
+  const token = deps.accessToken !== undefined ? deps.accessToken : await currentToken();
+  if (token) headers.authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

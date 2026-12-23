@@ -22,9 +22,8 @@ Claude Code updates this at the end of every working session. Keep it short.
 
 ## Carry forward
 
-- Phase 6, still to build: the Account tab (name, sign out, delete account with wording for each refusal), and the search token below. Then security-reviewer.
+- Phase 6, still to build: the Account tab (name, sign out, delete account with wording for each refusal). Then security-reviewer.
 - Phase 7 (payments review notes): in `create-booking`, add the payment row only if the booking is still `held` and the guest isn't deleted, in one SQL step. `paystack-webhook` and the reconcile job must answer 500 on any database error, including a deadlock, so Paystack tries again. Decide how a deleted guest hears about a refund (their email may be hidden) and record it in docs/13.
-- Phase 6: pass the signed-in person's token to search (`postSearch`'s `accessToken`, in `Authorization` only), so signed-in people get the signed-in limit.
 - Later: `search_listings()` could return `is_sample`, so the "Sample stay" label doesn't depend on the photo path (needs a migration and db-reviewer).
 - `npm audit`: 18 high warnings, all in build and test tools pulled in by Expo and Jest, none in the app on the phone. Look again when Expo 58 updates them; never `npm audit fix --force`.
 

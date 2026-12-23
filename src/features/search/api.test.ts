@@ -22,6 +22,10 @@ async function codeOf(promise: Promise<unknown>) {
   throw new Error('should have thrown');
 }
 
+jest.mock('@/lib/supabase', () => ({
+  supabase: { auth: { getSession: jest.fn(async () => ({ data: { session: null } })) } },
+}));
+
 describe('postSearch', () => {
   it('sends the key in apikey, and no Authorization when signed out', async () => {
     const { calls, fetchFn } = replying(200, response());
@@ -35,6 +39,26 @@ describe('postSearch', () => {
       filters: null,
       offset: 0,
     });
+  });
+
+  it("signed in, sends the person's token in Authorization and the key still in apikey", async () => {
+    const { supabase } = jest.requireMock('@/lib/supabase');
+    supabase.auth.getSession.mockResolvedValueOnce({
+      data: { session: { access_token: 'token-1' } },
+    });
+    const { calls, fetchFn } = replying(200, response());
+    await postSearch({ text: 'studio in yaba', filters: null }, { ...deps, fetchFn });
+    const headers = calls[0]!.init.headers as Record<string, string>;
+    expect(headers.authorization).toBe('Bearer token-1');
+    expect(headers.apikey).toBe('sb_publishable_test');
+  });
+
+  it('a sign-in that cannot be read still searches, signed out', async () => {
+    const { supabase } = jest.requireMock('@/lib/supabase');
+    supabase.auth.getSession.mockRejectedValueOnce(new Error('storage'));
+    const { calls, fetchFn } = replying(200, response());
+    await postSearch({ text: 'studio in yaba', filters: null }, { ...deps, fetchFn });
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBeUndefined();
   });
 
   it('reads the stays back', async () => {
@@ -82,7 +106,7 @@ describe('postSearch', () => {
         init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
       })) as unknown as typeof fetch;
     const pending = codeOf(postSearch({ text: 'x', filters: null }, { ...deps, fetchFn }));
-    jest.advanceTimersByTime(15_000);
+    await jest.advanceTimersByTimeAsync(15_000);
     expect(await pending).toBe('unavailable');
     jest.useRealTimers();
   });
