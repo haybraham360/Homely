@@ -25,7 +25,7 @@ Errors: `rate_limited`, `invalid_request` (also a missing or wrong key, 401), `s
 1. Rate limit: 10 per hour per person.
 2. `create_booking()` holds the dates for 15 minutes.
 3. If the total differs from `expected_total_kobo`, return `price_changed` with the new total. The hold stays.
-4. Insert a `payments` row with a new reference like `homely_<uuid>`.
+4. Insert a `payments` row with a new reference like `homely-<uuid>` (Paystack allows only letters, digits, `-`, `.` and `=`; see docs/13).
 5. Start the Paystack transaction. See docs/08.
 
 **Out:** `{ booking_id, hold_expires_at, total_kobo, authorization_url }`
