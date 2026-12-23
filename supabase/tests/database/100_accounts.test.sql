@@ -1,0 +1,85 @@
+-- Phase 6: saving stays and deleting an account (docs/10, Deleting an account).
+-- delete_account_data() is run only by the delete-account Edge Function, with the secret key.
+begin;
+select plan(22);
+
+create temp table t as
+select tests.create_user('host-a@test.homely', 'Host') as host,
+       tests.create_user('guest-a@test.homely', 'Ada') as guest,
+       tests.create_user('booked-a@test.homely', 'Bola') as booked,
+       tests.create_user('other-a@test.homely', 'Chidi') as other;
+alter table t add column listing uuid, add column draft uuid, add column sample uuid, add column booking uuid,
+  add column held uuid, add column past uuid;
+update t set listing = tests.create_listing(host), draft = tests.create_listing(host, 'draft'),
+             sample = tests.create_listing(host);
+update listings set is_sample = true where id = (select sample from t);
+grant select on t to anon, authenticated;
+
+-- ───────────── Saving stays ─────────────
+select tests.as_user((select guest from t));
+select lives_ok($$ insert into saved_listings (user_id, listing_id) values ((select guest from t), (select listing from t)) $$,
+  'a guest can save a stay they can see');
+select throws_ok($$ insert into saved_listings (user_id, listing_id) values ((select guest from t), (select draft from t)) $$,
+  '42501', null, 'a guest cannot save a draft stay, so saving cannot probe for hidden stays');
+select throws_ok($$ insert into saved_listings (user_id, listing_id) values ((select other from t), (select listing from t)) $$,
+  '42501', null, 'a guest cannot save for someone else');
+select tests.as_admin();
+update app_settings set allow_sample_listings = false;
+select tests.as_user((select guest from t));
+select throws_ok($$ insert into saved_listings (user_id, listing_id) values ((select guest from t), (select sample from t)) $$,
+  '42501', null, 'a sample stay cannot be saved when samples are off');
+select tests.as_admin();
+update app_settings set allow_sample_listings = true;
+select tests.as_user((select other from t));
+select is((select count(*)::int from saved_listings), 0, 'nobody else sees what a guest saved');
+select tests.as_anon();
+select throws_ok($$ insert into saved_listings (user_id, listing_id) values ((select guest from t), (select listing from t)) $$,
+  '42501', null, 'signed out cannot save');
+select tests.as_admin();
+
+-- ───────────── Who may delete ─────────────
+select tests.as_user((select guest from t));
+select throws_ok($$ select delete_account_data((select guest from t)) $$, '42501', null,
+  'a signed-in person cannot call delete_account_data directly');
+select tests.as_anon();
+select throws_ok($$ select delete_account_data((select guest from t)) $$, '42501', null,
+  'signed out cannot call delete_account_data');
+select tests.as_admin();
+
+-- ───────────── Refusals ─────────────
+update t set booking = tests.confirmed_booking((select listing from t), (select booked from t), tests.today() + 10, tests.today() + 12);
+select throws_ok($$ select delete_account_data((select booked from t)) $$, 'P0001', 'has_upcoming_booking',
+  'refused with an upcoming confirmed booking');
+select throws_ok($$ select delete_account_data((select host from t)) $$, 'P0001', 'host_contact_support',
+  'hosts are asked to contact support');
+select throws_ok($$ select delete_account_data(gen_random_uuid()) $$, 'P0001', 'account_not_found',
+  'an unknown person is a named error');
+
+-- ───────────── A guest with history deletes their account ─────────────
+-- A finished stay in the past, a live hold, saved stays, a push token and blocks both ways.
+update t set past = tests.confirmed_booking((select listing from t), (select guest from t), tests.today() + 30, tests.today() + 31);
+update bookings set status = 'completed' where id = (select past from t);
+update t set held = (create_booking((select guest from t), (select listing from t), tests.today() + 40, tests.today() + 41, 1)).id;
+insert into push_tokens (token, user_id) values ('token-a', (select guest from t));
+insert into user_blocks (blocker_id, blocked_id) values ((select guest from t), (select other from t)),
+                                                       ((select other from t), (select guest from t));
+update profiles set last_name = 'Okafor', phone = '+2348011111111', avatar_path = 'avatars/a.jpg'
+ where id = (select guest from t);
+
+select lives_ok($$ select delete_account_data((select guest from t)) $$, 'a guest with no upcoming stay can delete');
+select is((select first_name = '' and last_name = '' and phone is null and avatar_path is null
+             from profiles where id = (select guest from t)), true, 'name, phone and photo are gone');
+select isnt((select deleted_at from profiles where id = (select guest from t)), null, 'the profile is marked deleted');
+select is((select count(*)::int from saved_listings where user_id = (select guest from t)), 0, 'saved stays are removed');
+select is((select count(*)::int from push_tokens where user_id = (select guest from t)), 0, 'push tokens are removed');
+select is((select count(*)::int from user_blocks where (select guest from t) in (blocker_id, blocked_id)), 0,
+  'blocks both ways are removed');
+select is((select status::text from bookings where id = (select held from t)), 'cancelled', 'an unpaid hold is let go');
+select is((select status::text from bookings where id = (select past from t)), 'completed', 'past bookings are kept');
+select is((select count(*)::int from payments where booking_id = (select past from t)), 1, 'payment records are kept');
+select is((select count(*)::int from public_profiles where id = (select guest from t)), 0,
+  'the deleted person no longer appears by name anywhere');
+select lives_ok($$ select delete_account_data((select guest from t)) $$, 'deleting twice does no harm');
+
+select * from finish();
+rollback;

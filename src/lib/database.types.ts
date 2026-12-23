@@ -1140,6 +1140,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      delete_account_data: { Args: { p_user: string }; Returns: undefined };
       expire_holds: { Args: Record<PropertyKey, never>; Returns: number };
       hit_rate_limit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
