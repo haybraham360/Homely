@@ -283,13 +283,18 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Sign-in sends a 6-digit code, never a link (docs/07, Sign in). New people get the
+      // "confirmation" email, returning people the "magic_link" one; both carry the same code.
+      "template": {
+        "confirmation": {
+          "subject": "Your Homely code",
+          "content_path": "./supabase/templates/sign-in-code.html"
+        },
+        "magic_link": {
+          "subject": "Your Homely code",
+          "content_path": "./supabase/templates/sign-in-code.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
