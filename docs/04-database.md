@@ -44,6 +44,8 @@ Functions that create, confirm or cancel bookings can be called only by Edge Fun
 | `quote_booking` | app, search | The only place prices are worked out |
 | `tax_rate_bps` | the two above | Active tax for an area |
 | `is_available` | app, search | Check dates |
+| `unavailable_nights` | app | Taken nights for the stay calendar, dates only |
+| `refund_rules` | app, signed out | The refund cut-offs the stay page shows |
 | `create_booking`, `confirm_payment`, `cancel_booking` | Edge Functions | Booking changes |
 | `expire_holds`, `complete_stays` | jobs | Housekeeping |
 | `start_conversation`, `mark_read`, `block_dates` | app, signed in | Small safe actions |
