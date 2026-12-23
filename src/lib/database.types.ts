@@ -1147,6 +1147,7 @@ export type Database = {
         Returns: boolean;
       };
       is_available: { Args: { p_in: string; p_listing: string; p_out: string }; Returns: boolean };
+      is_live_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_operator: { Args: Record<PropertyKey, never>; Returns: boolean };
       km_between: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number };

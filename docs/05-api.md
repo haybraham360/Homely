@@ -9,7 +9,7 @@ All are Supabase Edge Functions. Each checks its input with Zod.
 | `search` | Anyone | off, checks the publishable key itself |
 | `create-booking` | Signed in | on |
 | `cancel-booking` | Signed in | on |
-| `delete-account` | Signed in | on |
+| `delete-account` | Signed in | off, checks the publishable key and reads the person from their session itself (docs/13) |
 | `payment-return` | Browser, after Paystack | off, public |
 | `paystack-webhook` | Paystack | off, checks the signature |
 | `jobs` | Scheduler | off, checks a named secret key |
