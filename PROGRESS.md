@@ -2,14 +2,14 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 2, built, waiting for the owner's phone checks
+**Current phase:** 3, built and checked without Claude; waiting for the owner's Claude key and the paid eval run. Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
 | 0 Foundation | Done | 22 Dec 2026 | Opens in Expo Go on the owner's phone. `npm run check` passes from a fresh clone in GitHub Actions. Security review: nothing serious, fixes applied |
 | 1 Database and sample data | Done | 22 Dec 2026 | 3 migrations, local seed, 263 database tests incl. two real same-moment races. db-reviewer and security-reviewer findings fixed |
 | 2 Design system and app shell | Waiting for phone checks | 22 Dec 2026 | Tokens, fonts, 25 components, five tabs, development gallery. 109 unit tests incl. font character check. ui-reviewer and security-reviewer findings fixed. `npm run check:release` keeps the gallery out of release builds |
-| 3 Search brain | Not started | | |
+| 3 Search brain | Waiting for evals | 23 Dec 2026 | `search` Edge Function: limits, Claude or simple parser, resolver, `search_listings`, loosening, sentence, redacted log. 84 function tests. Checked live on the local database with no Claude key: "2 bedroom Lekki under 150k" finds the Lekki Phase 1 stay. `npm run evals` built, not yet run |
 | 4 Search screens | Not started | | |
 | 5 Stay page and map | Not started | | |
 | 6 Accounts and saved stays | Not started | | |
@@ -29,7 +29,15 @@ Claude Code updates this at the end of every working session. Keep it short.
   4. The price editor: the field stays above the keyboard and "Show 3 stays" can be reached.
   5. With reduced motion on, the marker and the results sheet change at once.
 
-- Keep Docker Desktop running while building. Disk space is tight (about 8 GB free).
+- **Phase 3 Claude key and eval run:**
+  1. Sign in at platform.claude.com, set a monthly spending limit (for example $5), and create an API key.
+  2. Add these three lines to `supabase/functions/.env` (create the file if it is missing; Git ignores it). Never paste the key into the chat.
+     - `ANTHROPIC_API_KEY=` followed by the key
+     - `SEARCH_DAILY_LIMIT=1000`
+     - `IP_HASH_SALT=` followed by long random text (for example the output of `openssl rand -hex 32`)
+  3. Tell Claude Code it is done. Claude Code then asks before each paid eval run (about 2 US cents).
+
+- Keep Docker Desktop running while building. Disk space is tight (about 2.5 GB free on 23 Dec).
 - Phase 5: a free Supabase account (hosted staging), plus Google Maps keys and an Expo account.
 
 ## Known problems
@@ -41,5 +49,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 - Phase 4: set `sample` on `StayCardData` in the one function that turns a listing into a card, with a test, so a sample stay always shows its label. Short sentence parts such as "pool" are under 48 wide, so "Change search" is always shown.
 - Phase 5: price pins draw only. Taps and the screen reader label go on the map Marker. Check that the iOS sheet doesn't double the bottom space below the home bar.
 - Offline and error states on the tabs come with real data, from Phase 4 on.
+- Phase 4: the app shows its own wording for `used_fallback`, `search_unavailable` and the covered-city buttons for `place_not_covered` (docs/13, 23 Dec).
+- Before the hosted search goes live (Phase 5): check which `x-forwarded-for` entry the hosted gateway adds, so the per-address limit can't be dodged.
 - App icon and splash image are still the Expo starter pictures.
 - `npm audit` lists denial-of-service issues in build tools that Expo depends on. Not used at runtime. Recheck in Phase 11. Do not run `npm audit fix --force`, which would move Expo off SDK 58.

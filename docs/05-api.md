@@ -18,7 +18,7 @@ The person's id always comes from their verified session, never from the request
 
 ## search
 Request and response: `SearchRequest` and `SearchResponse` in the contract. Uses the caller's session if there is one, only for rate limits.
-Errors: `rate_limited`, `invalid_request`.
+Errors: `rate_limited`, `invalid_request` (also a missing or wrong key, 401), `search_unavailable` (500, see docs/13).
 
 ## create-booking
 **In:** `{ listing_id, check_in, check_out, guests, expected_total_kobo }`
