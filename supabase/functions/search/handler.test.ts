@@ -197,7 +197,7 @@ Deno.test('edits and paging never call Claude, and the next page is not loosened
   f.deps.claude = claudeReturns(parsed(), f);
   const filters = { ...EMPTY_FILTERS, place_slugs: ['yaba'], bedrooms_min: 3 };
   const out = await json(await createHandler(f.deps)(post({ text: null, filters, offset: 20 })));
-  assertEquals([f.claudeCalls, f.searches.length, f.searches[0]!.offset, out.outcome], [0, 1, 20, 'nothing_found']);
+  assertEquals([f.claudeCalls, f.searches.length, f.searches[0]!.offset, out.outcome], [0, 1, 20, 'results']);
   assertEquals(f.buckets.map((b) => b.bucket), ['search-filters:ip:hash(203.0.113.7)']);
   assertEquals(f.logs.length, 0);
 });

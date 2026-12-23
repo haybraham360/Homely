@@ -182,7 +182,8 @@ export function createHandler(deps: SearchDeps) {
             }
           }
         }
-        if (rows.length === 0) outcome = 'nothing_found';
+        // Past the last page is not "nothing found": the first page had stays.
+        if (rows.length === 0 && offset === 0) outcome = 'nothing_found';
       }
       const total = totalOf(rows);
 

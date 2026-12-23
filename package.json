@@ -64,7 +64,7 @@
     "db:start": "supabase start -x realtime,storage-api,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor",
     "db:stop": "supabase stop",
     "seed": "node scripts/seed.mts",
-    "evals": "node scripts/not-built-yet.mts evals 3",
+    "evals": "deno run --config supabase/functions/search/deno.json --env-file=supabase/functions/.env --allow-env --allow-read=data,evals --allow-net=api.anthropic.com scripts/run-evals.ts",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:db && npm run test:functions",
     "check:release": "node scripts/check-release-bundle.mts",
     "db:reset": "supabase db reset",

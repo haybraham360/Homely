@@ -7,7 +7,7 @@ module.exports = defineConfig([
   expoConfig,
   eslintPluginPrettierRecommended,
   {
-    // Edge Functions run on Deno and are checked by `deno lint` instead.
-    ignores: ['dist/*', '.expo/*', 'coverage/*', 'supabase/functions/**'],
+    // Edge Functions and the evals script run on Deno and are checked by `deno check` instead.
+    ignores: ['dist/*', '.expo/*', 'coverage/*', 'supabase/functions/**', 'scripts/run-evals.ts'],
   },
 ]);
