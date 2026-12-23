@@ -470,6 +470,10 @@
     "create-booking": {
       "verify_jwt": false,
       "import_map": "./functions/create-booking/deno.json"
+    },
+    "paystack-webhook": {
+      "verify_jwt": false,
+      "import_map": "./functions/paystack-webhook/deno.json"
     }
   },
 

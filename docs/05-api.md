@@ -32,7 +32,7 @@ Errors: `rate_limited`, `invalid_request` (also a missing or wrong key, 401), `s
 **Errors:** `dates_unavailable`, `price_changed` (with `total_kobo`), `invalid_dates`, `invalid_nights`, `too_many_guests`, `own_listing`, `listing_unavailable`, `bookings_paused`, `payment_unavailable`, `rate_limited`, `not_signed_in`, `invalid_request`. `verify_jwt` off (docs/13).
 
 ## paystack-webhook
-See docs/08. Returns 200 once the event is handled or was already handled, 401 for a bad signature, 500 if handling failed so Paystack tries again.
+See docs/08. Returns 200 once the event is handled or was already handled, 401 for a bad signature, 500 if handling failed so Paystack tries again. Also 400 for a signed body that isn't an event, 413 for a body over 256 KB. `verify_jwt` off (docs/13).
 
 ## payment-return
 A plain page that sends the browser to `homely://trip/{booking_id}?from=payment`, with a button if that doesn't happen by itself. It changes nothing.
