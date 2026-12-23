@@ -1,0 +1,20 @@
+import { assertEquals } from './assert.ts';
+import { redact, redactDeep } from './redact.ts';
+
+Deno.test('emails and phone numbers are replaced', () => {
+  assertEquals(redact('call me 08031234567 or ada.obi+x@mail.co.ng'), 'call me [phone] or [email]');
+  assertEquals(redact('+234 803 123 4567 lekki'), '[phone] lekki');
+  assertEquals(redact('0803-123-4567'), '[phone]');
+});
+
+Deno.test('budgets, dates and room counts are left alone', () => {
+  const text = '2 bedroom lekki 25th to 27th under 150,000 or 1500000 total, 2026-12-25';
+  assertEquals(redact(text), text);
+});
+
+Deno.test('redactDeep cleans every string in a parsed search', () => {
+  assertEquals(
+    redactDeep({ keywords: 'ring 08031234567', cannot_filter: ['host is a@b.co'], guests: 2, places: [] }),
+    { keywords: 'ring [phone]', cannot_filter: ['host is [email]'], guests: 2, places: [] },
+  );
+});

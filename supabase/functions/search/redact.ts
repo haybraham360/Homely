@@ -1,0 +1,25 @@
+// Before a search is logged, anything that looks like an email address or phone number
+// is replaced (docs/03-search.md, "Safety and limits").
+
+const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
+// A run of digits with optional spaces, dashes, dots or brackets and a leading +.
+const DIGIT_RUN = /\+?\d[\d\s().-]*\d/g;
+/** Nigerian numbers have 11 digits (0803…) or 13 with 234. Anything from 10 digits counts. */
+const PHONE_DIGITS = 10;
+
+export function redact(text: string): string {
+  return text.replace(EMAIL, '[email]').replace(DIGIT_RUN, (run) => {
+    const digits = run.replace(/\D/g, '').length;
+    // Dates like 2026-12-25 have 8 digits and budgets far fewer than 10, so they stay.
+    return digits >= PHONE_DIGITS ? '[phone]' : run;
+  });
+}
+
+export function redactDeep<T>(value: T): T {
+  if (typeof value === 'string') return redact(value) as T;
+  if (Array.isArray(value)) return value.map(redactDeep) as T;
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactDeep(v)])) as T;
+  }
+  return value;
+}

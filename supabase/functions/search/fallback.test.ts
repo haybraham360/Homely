@@ -1,0 +1,97 @@
+import { assertEquals } from './assert.ts';
+import { fallbackParse } from './fallback.ts';
+import { EMPTY_FILTERS } from './resolve.ts';
+import { TODAY, refs } from './test-data.ts';
+
+const read = (text: string, current = null) => fallbackParse(text, { refs, today: TODAY, current });
+
+Deno.test('the Phase 3 check: "2 bedroom Lekki under 150k"', () => {
+  const p = read('2 bedroom Lekki under 150k');
+  assertEquals(
+    [p.intent, p.places, p.bedrooms_min, p.budget_max_naira, p.budget_basis],
+    ['search', ['lekki'], 2, 150000, 'per_night'],
+  );
+});
+
+Deno.test('places: names, aliases and the most specific match', () => {
+  assertEquals(read('somewhere in lekki phase 1').places, ['lekki-phase-1']);
+  assertEquals(read('Quiet place in VI.').places, ['victoria-island']);
+  assertEquals(read('yaba or surulere').places, ['yaba', 'surulere']);
+  assertEquals(read('shortlet in lag').places, ['lagos']);
+});
+
+Deno.test('landmarks become "near"', () => {
+  const p = read('close to lagos airport');
+  assertEquals([p.places, p.near], [[], 'murtala-muhammed-airport']);
+});
+
+Deno.test('rooms, guests and nights, in digits or words', () => {
+  const p = read('3 bedrooms for 6 guests, two nights');
+  assertEquals([p.bedrooms_min, p.guests, p.nights], [3, 6, 2]);
+  assertEquals(read('I wan stay for Lekki, 2 room').bedrooms_min, 2);
+  assertEquals(read('9 of us').guests, 9);
+  assertEquals(read('four people').guests, 4);
+});
+
+Deno.test('budgets: under, max, no pass, k and m', () => {
+  assertEquals(read('make e no pass 100k').budget_max_naira, 100000);
+  assertEquals(read('max ₦120,000').budget_max_naira, 120000);
+  assertEquals(read('not more than 1.5m').budget_max_naira, 1500000);
+  const total = read('5 nights, under 400k total');
+  assertEquals([total.budget_max_naira, total.budget_basis], [400000, 'whole_stay']);
+  // A plain number is not a budget.
+  assertEquals(read('2 bedroom lekki').budget_max_naira, null);
+});
+
+Deno.test('tonight and tomorrow', () => {
+  const tonight = read('Abuja tonight');
+  assertEquals([tonight.check_in, tonight.check_out], ['2026-12-22', '2026-12-23']);
+  const tomorrow = read('tomorrow for 3 nights');
+  assertEquals([tomorrow.check_in, tomorrow.check_out, tomorrow.nights], ['2026-12-23', null, 3]);
+});
+
+Deno.test('tag words and their synonyms', () => {
+  const p = read('quiet place wey get constant light, wifi and pool, cheap');
+  assertEquals(p.amenities, ['power_24_7', 'wifi', 'pool']);
+  assertEquals(p.vibes, ['quiet', 'simple_budget']);
+  assertEquals(read('self con with AC').property_types, ['studio']);
+  assertEquals(read('self con with AC').amenities, ['air_conditioning']);
+});
+
+Deno.test('never invents a place, date or budget', () => {
+  const p = read('somewhere nice please');
+  assertEquals(
+    [p.places, p.near, p.check_in, p.check_out, p.budget_max_naira, p.guests],
+    [[], null, null, null, null, null],
+  );
+});
+
+Deno.test('a follow-up keeps the current search and adds to it', () => {
+  const current = { ...EMPTY_FILTERS, place_slugs: ['lekki-phase-1'], bedrooms_min: 2, amenities: ['wifi'] } as typeof EMPTY_FILTERS;
+  const p = fallbackParse('add a pool', { refs, today: TODAY, current });
+  assertEquals([p.places, p.bedrooms_min, p.amenities], [['lekki-phase-1'], 2, ['wifi', 'pool']]);
+  const moved = fallbackParse('ikate instead', { refs, today: TODAY, current });
+  assertEquals(moved.places, ['ikate']);
+});
+
+Deno.test('on every eval case, never sets a budget, date or place the guest did not give', () => {
+  const lines = Deno.readTextFileSync(new URL('../../../evals/search-cases.jsonl', import.meta.url))
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l));
+  for (const c of lines) {
+    if (c.current) continue;
+    const p = fallbackParse(c.text, { refs, today: c.today, current: null });
+    const e = c.expect as Record<string, unknown>;
+    const has = (...keys: string[]) => keys.some((k) => k in e && e[k] !== null && !(Array.isArray(e[k]) && (e[k] as unknown[]).length === 0));
+    if (!has('budget_max_naira', 'budget_min_naira')) {
+      assertEquals([p.budget_min_naira, p.budget_max_naira], [null, null], `${c.id} budget`);
+    }
+    if (!has('check_in', 'check_out', 'window_from', 'window_to')) {
+      assertEquals([p.check_in, p.check_out], [null, null], `${c.id} dates`);
+    }
+    if (!has('places', 'near')) {
+      assertEquals([p.places, p.near], [[], null], `${c.id} place`);
+    }
+  }
+});
