@@ -461,6 +461,11 @@
     "search": {
       "verify_jwt": false,
       "import_map": "./functions/search/deno.json"
+    },
+    // Checks the publishable key and reads the person from their session itself.
+    "delete-account": {
+      "verify_jwt": false,
+      "import_map": "./functions/search/deno.json"
     }
   },
 

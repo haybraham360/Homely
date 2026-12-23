@@ -2,25 +2,11 @@
 // Secrets are read here and never leave the server. verify_jwt is off for this
 // function (supabase/config.jsonc); handler.ts checks the publishable key itself.
 import { createClient } from '@supabase/supabase-js';
+import { keys } from '../_shared/supabase-keys.ts';
 import type { ResolvedFilters } from '../_shared/search-contract.ts';
 import { InvalidSearchError, createHandler, type ListingRow } from './handler.ts';
 import { clientParse } from './parser.ts';
 import { buildRefs, type CalendarEvent, type Place, type Refs, type Tag } from './refs.ts';
-
-/** Supabase gives named keys as JSON ({"default": "sb_..."}); the local CLI may give one key. */
-function keys(jsonName: string, singleName: string, legacyName: string): string[] {
-  const json = Deno.env.get(jsonName);
-  if (json) {
-    try {
-      const values = Object.values(JSON.parse(json) as Record<string, unknown>);
-      const found = values.filter((v): v is string => typeof v === 'string' && v.length > 0);
-      if (found.length) return found;
-    } catch {
-      // fall through to the single-key names
-    }
-  }
-  return [Deno.env.get(singleName), Deno.env.get(legacyName)].filter((v): v is string => !!v);
-}
 
 const url = Deno.env.get('SUPABASE_URL');
 const secretKey = keys('SUPABASE_SECRET_KEYS', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY')[0];
