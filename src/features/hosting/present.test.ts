@@ -42,6 +42,9 @@ it('says what is due and what was paid, on the day in Lagos', () => {
   expect(
     moneyWords(booking({ status: 'cancelled', payout_status: 'withheld' }), today),
   ).not.toMatch(/₦/);
+  expect(moneyWords(booking({ status: 'completed', payout_status: 'withheld' }), today)).toMatch(
+    /^On hold/,
+  );
 });
 
 it('reads blocked nights, only those on the calendar', () => {

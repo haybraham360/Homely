@@ -57,3 +57,9 @@ credentials.json
 *.keystore
 signing_keys.json
 *service-account*.json
+
+# Real stays: addresses, phones and original photos (docs/runbook.md)
+*.csv
+*.xls
+*.xlsx
+/photos/

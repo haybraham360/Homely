@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, type ReactElement } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { WEEKDAYS_SHORT, formatDayLong, formatMonth, monthGrid, type IsoDate } from '@/lib/dates';
@@ -20,6 +20,8 @@ type Props = {
   marked?: ReadonlySet<IsoDate>;
   /** What screen readers call each kind of day. Guest words when left out. */
   words?: DayWords;
+  /** Scrolls away above the months. */
+  header?: ReactElement;
   /** How many months to show from today's month. */
   months?: number;
 };
@@ -99,7 +101,15 @@ const Day = memo(function Day({
         <Text
           variant={state.today ? 'smallStrong' : 'small'}
           tabular
-          color={chosen ? 'white' : state.disabled ? 'line' : 'ink'}
+          color={
+            chosen
+              ? 'white'
+              : state.disabled
+                ? state.unavailable && !state.past
+                  ? 'soft'
+                  : 'line'
+                : 'ink'
+          }
           maxFontSizeMultiplier={1.4}
           style={
             state.disabled && state.unavailable ? styles.struck : state.today ? styles.today : null
@@ -123,6 +133,7 @@ export function DateRangePicker({
   months = 12,
   marked = NO_NIGHTS,
   words = GUEST_WORDS,
+  header,
 }: Props) {
   const ctx = useMemo<PickContext>(
     () => ({ today, unavailable, maxNights, minNights }),
@@ -145,13 +156,22 @@ export function DateRangePicker({
         importantForAccessibility="no-hide-descendants"
       >
         {WEEKDAYS_SHORT.map((d) => (
-          <Text key={d} variant="small" color="soft" align="center" style={styles.weekday}>
+          <Text
+            key={d}
+            variant="small"
+            color="soft"
+            align="center"
+            maxFontSizeMultiplier={1.4}
+            numberOfLines={1}
+            style={styles.weekday}
+          >
             {d}
           </Text>
         ))}
       </View>
       <FlatList
         data={list}
+        ListHeaderComponent={header}
         keyExtractor={(m) => `${m.year}-${m.month}`}
         extraData={[value, ctx, marked]}
         initialNumToRender={2}

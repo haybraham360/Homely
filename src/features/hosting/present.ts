@@ -61,8 +61,12 @@ export function moneyWords(b: Booking, today: IsoDate): string {
     const on = b.payout_paid_at ? todayInLagos(Date.parse(b.payout_paid_at)) : null;
     return on ? `${amount} paid on ${formatDate(on, today)}` : `${amount} paid`;
   }
-  if (b.payout_status === 'withheld') return "Cancelled. We'll contact you if any money is due.";
-  return compareDates(b.check_in, today) > 0
+  if (b.payout_status === 'withheld') {
+    return b.status === 'cancelled'
+      ? "Cancelled. We'll contact you if any money is due."
+      : "On hold. We'll contact you about this booking.";
+  }
+  return b.status !== 'cancelled' && compareDates(b.check_in, today) > 0
     ? `${amount} to be paid after check-in`
     : `${amount} to be paid`;
 }

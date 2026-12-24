@@ -35,6 +35,7 @@ At import, move the public pin 200 to 400 metres in a random direction, once, an
 - Collect only: email, first name, optional last name and photo, phone at first booking, bookings, messages.
 - **Sent to Claude:** the search text, today's date, our public lists. Never a name, email, id or location. Tell people not to put personal details in the box, and say in the privacy policy that searches are processed by Anthropic.
 - **On the phone:** confirmed trips that haven't ended, with the address, how to get in and the host's phone, so they open with no network. Deleted when the stay ends or is cancelled, and when the sign-in ends. Not included in Android backups.
+- **From hosts, for each stay:** the address, exact place, how to get in, a contact phone, what we saw as proof of permission, the day they agreed, and who checked. The last three are for operators only. Deleted when the host leaves (docs/runbook.md).
 - **Kept:** search logs 90 days with no person attached. Booking and payment records for as long as Nigerian tax and accounting rules require. Ask the accountant.
 - Nigeria's data protection law applies. Before launch, get advice on registering with the Nigeria Data Protection Commission, a lawful basis for each use, and sending data outside Nigeria.
 

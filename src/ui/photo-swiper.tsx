@@ -35,7 +35,12 @@ type Props = {
   aspectRatio?: number;
   /** Load photos after the first only when the card is on screen. */
   active?: boolean;
-  onPress?: () => void;
+  /** Given the photo that was showing. */
+  onPress?: (index: number) => void;
+  /** Which photo to start at. */
+  initialIndex?: number;
+  /** 'contain' shows the whole photo: the full-screen viewer. */
+  fit?: 'cover' | 'contain';
   saved?: boolean;
   onToggleSave?: () => void;
   /** False in home rows: one still photo, so a sideways swipe moves the row instead. */
@@ -48,6 +53,30 @@ const MAX_PHOTOS = 5;
 /** More dots than this say nothing: a count is shown instead. */
 const MAX_DOTS = 8;
 
+/** The plain placeholder when there is no photo, or it can't be loaded. */
+function OnePhoto({ photo, fit }: { photo: Photo; fit: 'cover' | 'contain' }) {
+  const [failed, setFailed] = useState(false);
+  if (!photo.uri || failed) {
+    return (
+      <View style={styles.empty}>
+        <Icon name="image" size={32} color="line" />
+      </View>
+    );
+  }
+  return (
+    <Image
+      source={photo.sizes ?? { uri: photo.uri }}
+      recyclingKey={photo.uri}
+      cachePolicy="memory-disk"
+      placeholder={photo.blurhash ? { blurhash: photo.blurhash } : undefined}
+      contentFit={fit}
+      transition={0}
+      onError={() => setFailed(true)}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
+
 /** Swipeable photos with dots and a heart. Swiping never opens the stay. */
 export function PhotoSwiper({
   photos,
@@ -59,9 +88,11 @@ export function PhotoSwiper({
   onToggleSave,
   swipe = true,
   all = false,
+  initialIndex = 0,
+  fit = 'cover',
 }: Props) {
   const [width, setWidth] = useState(0);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialIndex);
   const list = useRef<FlatList<Photo>>(null);
   const shown = all ? photos : photos.slice(0, MAX_PHOTOS);
   const data = active && swipe ? shown : shown.slice(0, 1);
@@ -106,7 +137,7 @@ export function PhotoSwiper({
           const action = e.nativeEvent.actionName;
           if (action === 'increment') goTo(current + 1);
           if (action === 'decrement') goTo(current - 1);
-          if (action === 'activate') onPress?.();
+          if (action === 'activate') onPress?.(current);
         }}
         style={StyleSheet.absoluteFill}
       >
@@ -116,34 +147,25 @@ export function PhotoSwiper({
             data={data.length > 0 ? data : [{ uri: null }]}
             keyExtractor={(_, i) => String(i)}
             horizontal
+            // One at a time on a slow network: the next is ready, the rest wait.
+            initialScrollIndex={current}
+            initialNumToRender={1}
+            maxToRenderPerBatch={1}
+            windowSize={3}
             scrollEnabled={swipe && data.length > 1}
             pagingEnabled
             nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={onScrollEnd}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-            renderItem={({ item }) => (
+            renderItem={({ item, index: at }) => (
               <Pressable
                 accessible={false}
-                onPress={onPress}
+                onPress={() => onPress?.(at)}
                 disabled={!onPress}
                 style={{ width, height: '100%' }}
               >
-                {item.uri ? (
-                  <Image
-                    source={item.sizes ?? { uri: item.uri }}
-                    recyclingKey={item.uri}
-                    cachePolicy="memory-disk"
-                    placeholder={item.blurhash ? { blurhash: item.blurhash } : undefined}
-                    contentFit="cover"
-                    transition={0}
-                    style={StyleSheet.absoluteFill}
-                  />
-                ) : (
-                  <View style={styles.empty}>
-                    <Icon name="image" size={32} color="line" />
-                  </View>
-                )}
+                <OnePhoto key={item.uri} photo={item} fit={fit} />
               </Pressable>
             )}
           />

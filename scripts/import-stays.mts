@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 
 import { Constants, type Database, type Json } from '../src/lib/database.types.ts';
@@ -81,6 +81,24 @@ function shrink(bytes: Buffer, width: number): Promise<Buffer> {
     .resize({ width, withoutEnlargement: true })
     .jpeg({ quality: 78, mozjpeg: true })
     .toBuffer();
+}
+
+/** A photo taken off a stay must not stay open to anyone who kept its link. */
+async function removeOldPhotos(
+  db: SupabaseClient<Database>,
+  ref: string,
+  files: { path: string }[],
+) {
+  const folder = `stays/${ref}`;
+  const inUse = new Set(
+    files.flatMap((f) => WIDTHS.map((w) => f.path.replace('.jpg', `-${w}.jpg`))),
+  );
+  const { data, error } = await db.storage.from(BUCKET).list(folder, { limit: 1000 });
+  const old = (data ?? []).map((f) => `${folder}/${f.name}`).filter((p) => !inUse.has(p));
+  const removed = old.length > 0 ? await db.storage.from(BUCKET).remove(old) : null;
+  if (error || removed?.error) {
+    throw new Error(`${ref}: saved, but its old photos could not be removed. Run it again.`);
+  }
 }
 
 async function main() {
@@ -175,6 +193,7 @@ async function main() {
       if (error) throw new Error(`Row ${s.row} (${s.ref}): refused: ${error.message}`);
       result = data;
     }
+    if (!dry) await removeOldPhotos(db, s.ref, files);
     console.log(`  ${s.ref}: ${dry && result !== 'unchanged' ? `would be ${result}` : result}`);
   }
   console.log(

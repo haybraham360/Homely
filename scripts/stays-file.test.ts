@@ -116,7 +116,16 @@ it('refuses mistakes that would show guests something wrong', () => {
     row: 3,
     message: expect.stringMatching(/row 2/),
   });
-  expect(readStays('title\nx', known).problems.length).toBeGreaterThan(5);
+});
+
+it('a file without its first row says so, and repeats nothing from it', () => {
+  const { problems } = readStays(file(good).split('\r\n').slice(1).join('\r\n'), known);
+  expect(problems.map((p) => p.message)).toEqual([expect.stringMatching(/first row must be/)]);
+  const extra = readStays(
+    file(good).replace('external_ref', 'external_ref,12 Secret Close'),
+    known,
+  );
+  expect(extra.problems.map((p) => p.message)).toEqual(["column 2 has a heading we don't know"]);
 });
 
 it('never repeats an address, phone or location in a problem', () => {

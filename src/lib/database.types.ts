@@ -695,6 +695,7 @@ export type Database = {
           host_id: string;
           note: string | null;
           paid_at: string | null;
+          started_at: string | null;
           status: Database['public']['Enums']['payout_status'];
         };
         ComputedFields: never;
@@ -704,6 +705,7 @@ export type Database = {
           host_id: string;
           note?: string | null;
           paid_at?: string | null;
+          started_at?: string | null;
           status?: Database['public']['Enums']['payout_status'];
         };
         Update: {
@@ -712,6 +714,7 @@ export type Database = {
           host_id?: string;
           note?: string | null;
           paid_at?: string | null;
+          started_at?: string | null;
           status?: Database['public']['Enums']['payout_status'];
         };
         Relationships: [
@@ -1323,6 +1326,7 @@ export type Database = {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
       };
+      hold_payout: { Args: { p_code: string; p_reason: string }; Returns: undefined };
       host_bookings: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1395,6 +1399,24 @@ export type Database = {
         }[];
       };
       payments_to_reconcile: { Args: { p_limit: number }; Returns: string[] };
+      payout_for_update: {
+        Args: { p_code: string };
+        Returns: {
+          amount_kobo: number;
+          booking_id: string;
+          host_id: string;
+          note: string | null;
+          paid_at: string | null;
+          started_at: string | null;
+          status: Database['public']['Enums']['payout_status'];
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'payouts';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       place_and_children: { Args: { p_slugs: string[] }; Returns: string[] };
       publish_listing: { Args: { p_ref: string }; Returns: string };
       queue_checkins: { Args: Record<PropertyKey, never>; Returns: number };
@@ -1420,6 +1442,7 @@ export type Database = {
           total_kobo: number;
         }[];
       };
+      refund_completed_stay: { Args: { p_amount_kobo: number; p_code: string }; Returns: string };
       refund_rules: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1430,7 +1453,15 @@ export type Database = {
       };
       refund_sent: { Args: { p_provider_id: string; p_refund: string }; Returns: undefined };
       register_push_token: { Args: { p_token: string }; Returns: undefined };
+      release_payout: {
+        Args: { p_amount_kobo: number; p_code: string; p_reason: string };
+        Returns: undefined;
+      };
       release_push_token: { Args: { p_token: string }; Returns: undefined };
+      reopen_payout: {
+        Args: { p_code: string; p_reason: string };
+        Returns: Database['public']['Enums']['payout_status'];
+      };
       sample_ok: { Args: { p_is_sample: boolean }; Returns: boolean };
       search_listings: {
         Args: { p: Json; p_limit?: number; p_offset?: number };
@@ -1490,10 +1521,20 @@ export type Database = {
         };
         Returns: string;
       };
+      settle_refund_by_hand: { Args: { p_refund: string; p_transfer: string }; Returns: undefined };
       start_conversation: { Args: { p_listing: string }; Returns: string };
       start_payment: {
         Args: { p_booking: string; p_guest: string; p_reference: string };
         Returns: number;
+      };
+      start_payout: {
+        Args: { p_code: string };
+        Returns: {
+          host_email: string;
+          host_first_name: string;
+          host_id: string;
+          naira: number;
+        }[];
       };
       tax_rate_bps: { Args: { p_area: string }; Returns: number };
       unavailable_nights: {

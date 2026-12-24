@@ -19,11 +19,11 @@ Operators are added the same way, with `'operator'`. Give that role only to our 
 
 ## Load stays
 
-You need a spreadsheet saved as CSV, and a photo folder next to it.
+You need a spreadsheet saved as CSV, and a photo folder next to it. **Keep both outside the project folder**, such as in `~/homely-stays/`: they hold addresses, phone numbers and original photos, and the project is public on GitHub.
 
-1. Get the column names: `npm run -s import:stays -- --template > stays.csv`. Fill in one row per stay.
+1. Get the column names: `npm run -s import:stays -- --template > ~/homely-stays/stays.csv`. Fill in one row per stay.
 2. Put the photos in `photos/<external_ref>/`. Each needs a long side of 1,200 pixels or more. JPEG, PNG and WebP work; iPhone HEIC files must be exported as JPEG first.
-3. Check it: `npm run import:stays -- --file stays.csv --dry-run`. It lists every problem by row and saves nothing.
+3. Check it: `npm run import:stays -- --file ~/homely-stays/stays.csv --dry-run`. It lists every problem by row and saves nothing.
 4. Load it: the same command without `--dry-run`. If any row has a problem, no stay is saved.
 
 | Column | What to write |
@@ -45,7 +45,18 @@ You need a spreadsheet saved as CSV, and a photo folder next to it.
 
 Loading the same file twice changes nothing. To change a stay, edit its row and load it again. A published stay stays published, and bookings already made keep their price.
 
-**For a hosted project**, set `HOMELY_SUPABASE_URL` and `HOMELY_SUPABASE_SECRET_KEY` for that one terminal window, and add `--project <its name>`. Without the matching name, the import refuses. Close the window afterwards. The spreadsheet holds addresses and phone numbers: keep it private, and never put it in Git.
+A photo you take out of the row is deleted from our store when you load the file again. Copies already on phones or in caches can last longer.
+
+**For a hosted project**, give the address and secret key to that one terminal window. `read -rs` keeps the key off the screen and out of the terminal's history:
+
+```bash
+export HOMELY_SUPABASE_URL=https://<project>.supabase.co
+read -rs HOMELY_SUPABASE_SECRET_KEY    # paste the key, then press Enter
+export HOMELY_SUPABASE_SECRET_KEY
+npm run import:stays -- --file ~/homely-stays/stays.csv --project <project> --dry-run
+```
+
+Without the matching `--project`, the import refuses. Close the window afterwards.
 
 ## Check and publish
 
@@ -61,25 +72,43 @@ To stop all new bookings: `update app_settings set bookings_enabled = false;` Se
 
 ## Pay hosts
 
-Every day, after check-in time:
+One named person does this each day, after check-in time.
 
 1. See who is due:
 
    ```sql
-   select b.code, b.check_in, l.title, h.first_name, p.amount_kobo / 100 as naira
+   select b.code, b.status, b.check_in, l.title, u.email as host_email, round(p.amount_kobo / 100.0, 2) as naira
      from payouts p join bookings b on b.id = p.booking_id
-     join listings l on l.id = b.listing_id join profiles h on h.id = p.host_id
-    where p.status = 'due' and b.status in ('confirmed', 'completed')
-      and b.check_in <= (now() at time zone 'Africa/Lagos')::date
+     join listings l on l.id = b.listing_id left join auth.users u on u.id = p.host_id
+    where p.status = 'due' and p.started_at is null
+      and (b.status = 'cancelled' or b.check_in <= (now() at time zone 'Africa/Lagos')::date)
     order by b.check_in;
    ```
-2. Check that the guest arrived and nothing is in dispute.
-3. Pay from the Paystack dashboard, with the booking code as the reason.
-4. Straight after, record it with Paystack's transfer reference: `select mark_payout_paid('A1B2C3D4', 'TRF_...');`
+2. Check that the guest arrived and nothing is in dispute. If something is, hold it (below).
+3. **Start it:** `select * from start_payout('A1B2C3D4');` It answers with the amount and the host's email. It refuses if someone has already started.
+4. Pay from the Paystack dashboard, with the booking code as the reason. Match the recipient to the host's **email**, never the first name.
+5. When Paystack shows the transfer as **successful**, record it: `select mark_payout_paid('A1B2C3D4', 'TRF_...');`
 
-It answers with the amount in kobo. `payout_not_due` means it was already paid, was cancelled, or check-in hasn't come. **Look before paying again.** The host sees the note's booking as paid, not the note.
+| What happened | What to do |
+|---|---|
+| `payout_already_started` | Look for the booking code in Paystack's transfers. **Never send it again before looking.** If the money went, do step 5. If there is no transfer, reopen it |
+| The transfer failed, came back or was never sent | `select reopen_payout('A1B2C3D4', 'transfer failed');`, then start again |
+| A dispute | `select hold_payout('A1B2C3D4', 'why');` The host sees "On hold" |
+| The dispute is settled | `select release_payout('A1B2C3D4', 11000000, 'why');` with the amount in **kobo** (naira with two zeros added) |
 
-**A guest cancelled late:** the payout says `withheld`. How much the host gets is still to be decided (docs/13). Until then, ask the owner.
+**A host asks to change their bank account:** call them on the phone number we already have before changing it. Never act on a message alone.
+
+### A guest cancelled late
+
+The payout says `withheld` until someone decides the host's share. The rule is still the owner's to decide (docs/13), so ask each time. To see them:
+
+```sql
+select b.code, b.check_in, b.cancelled_at, round(b.total_kobo / 100.0, 2) as guest_paid
+  from payouts p join bookings b on b.id = p.booking_id
+ where p.status = 'withheld' and p.note = 'booking cancelled' and p.started_at is null order by b.cancelled_at;
+```
+
+A share is agreed: `release_payout` with that amount, then pay as above. Nothing is owed: `select hold_payout('A1B2C3D4', 'no share: ...');` takes it off the list.
 
 ## Cancel for a host
 
@@ -91,9 +120,20 @@ select cancel_booking(
   (select id from auth.users where email = 'you@our-team.example'));
 ```
 
+**First look for the code in Paystack's transfers**, in case the host's money is already on its way.
+
 Use your own operator email. The answer is the refund in kobo. It is sent within minutes, and the guest is told. Call the guest too if check-in is near.
 
 **If the host was already paid**, cancelling still refunds the guest, and the payout stays `paid`. Agree with the host how the money comes back, and write it down.
+
+**After the stay has ended** a booking can't be cancelled. To give money back, hold the payout first, then refund an amount in kobo:
+
+```sql
+select hold_payout('A1B2C3D4', 'why');
+select refund_completed_stay('A1B2C3D4', 5000000);
+```
+
+This works once for each booking. Then release what the host should get, if anything.
 
 ## When a warning says `operator_needed`
 
@@ -104,13 +144,36 @@ The database log gets this every hour while something is wrong. It holds counts 
 | `refunds_not_sent` | A refund has waited over 30 minutes | Check that the scheduled jobs run and Paystack works. Don't refund by hand yet: it could go twice |
 | `refunds_needing_attention` | Paystack wants the guest's bank details, or we couldn't tell whether a refund went out | Open the payment in the Paystack dashboard. Look for the refund before doing anything |
 | `refunds_unfinished` | Sent over 14 days ago and not finished | Ask Paystack support, with the payment reference |
-| `refunds_failed` | Paystack said it failed, in the last 7 days | See why in the dashboard, then arrange it with the guest |
+| `refunds_failed` | Paystack said it failed | Look in the dashboard for a later refund or transfer to this guest. If there is none, arrange it with them. Then record it: `select settle_refund_by_hand('<refund id>', 'TRF_...');` |
 | `paid_out_then_cancelled` | A booking was cancelled after its host was paid | See "Cancel for a host" |
+| `payouts_not_recorded` | A payout was started over a day ago and never recorded | See `payout_already_started` above |
+| `payouts_to_decide` | A guest cancelled late and nobody has decided the host's share | See "A guest cancelled late" |
 
 To find the bookings:
 
 ```sql
-select b.code, r.status, r.amount_kobo / 100 as naira, r.created_at, p.reference
+select r.id, b.code, r.status, round(r.amount_kobo / 100.0, 2) as naira, r.created_at, p.reference
   from refunds r join payments p on p.id = r.payment_id join bookings b on b.id = p.booking_id
  where r.status in ('requested', 'processing', 'needs_attention', 'failed') order by r.created_at;
 ```
+
+Two more warnings show only in the Edge Function logs. Both can mean **someone paid and has no booking**, so act the same day:
+
+| Name | What to do |
+|---|---|
+| `payment_amount_mismatch` | Find the payment in Paystack by its reference and compare the amount with ours. Refund it from the dashboard, and tell whoever looks after the code |
+| `payment_unknown_reference` | A payment we have no record of. Find who paid in Paystack, and refund it from the dashboard |
+
+## When a host leaves
+
+1. Pause their stays, and cancel or finish the bookings still to come.
+2. Pay or settle every payout.
+3. Delete their photos: in the Supabase dashboard, Storage, `stay-photos`, delete the folder `stays/<external_ref>`.
+4. Clear what we no longer need, for each stay:
+
+   ```sql
+   delete from listing_vetting where listing_id = (select id from listings where external_ref = 'ikoyi-001');
+   delete from listing_private where listing_id = (select id from listings where external_ref = 'ikoyi-001');
+   ```
+
+Bookings and payouts are kept for the tax records.

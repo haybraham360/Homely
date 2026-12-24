@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { todayInLagos, type IsoDate } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
@@ -11,12 +12,11 @@ import { colors, hairline, minTouch, space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';
-import { Notice } from '@/ui/notice';
 import { Segmented } from '@/ui/segmented';
 import { Text } from '@/ui/text';
 
 import { fetchHosting, type HostingHome } from './api';
-import { HostGate, NotLoaded } from './host-gate';
+import { HostGate, NotLoaded, StaleNotice } from './host-gate';
 import { hostingKeys } from './keys';
 import {
   guestWords,
@@ -58,6 +58,7 @@ function useOnOpen(run: () => unknown) {
 
 function Home({ userId }: { userId: string }) {
   const [tab, setTab] = useState<Tab>('bookings');
+  const insets = useSafeAreaInsets();
   const [pulled, setPulled] = useState(false);
   const home = useQuery({
     queryKey: hostingKeys.home(userId),
@@ -67,7 +68,9 @@ function Home({ userId }: { userId: string }) {
   useOnOpen(read);
   const paused = home.fetchStatus === 'paused';
   if (!home.data) {
-    return <NotLoaded paused={paused} failed={home.isError} retry={() => void read()} />;
+    return (
+      <NotLoaded what="bookings" paused={paused} failed={home.isError} retry={() => void read()} />
+    );
   }
 
   const today = todayInLagos();
@@ -77,7 +80,7 @@ function Home({ userId }: { userId: string }) {
       data={rows}
       keyExtractor={(r) => r.key ?? ''}
       renderItem={({ item }) => item}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
       refreshing={pulled && home.isRefetching}
       onRefresh={() => {
         setPulled(true);
@@ -87,15 +90,7 @@ function Home({ userId }: { userId: string }) {
         <View style={styles.header}>
           <Segmented label="What to show" options={TABS} value={tab} onChange={setTab} />
           {paused || home.isError ? (
-            <Notice
-              tone="warning"
-              messages={
-                paused
-                  ? "You're offline. This is what we last loaded."
-                  : "We couldn't refresh this. It's what we last loaded."
-              }
-              action={paused ? undefined : { label: 'Try again', onPress: () => void read() }}
-            />
+            <StaleNotice paused={paused} retry={() => void read()} />
           ) : null}
           {tab === 'money' ? <Totals home={home.data} /> : null}
         </View>
@@ -107,7 +102,7 @@ function Home({ userId }: { userId: string }) {
             label="Messages"
             variant="quiet"
             icon="message-circle"
-            onPress={() => router.push('/messages')}
+            onPress={() => router.dismissTo('/messages')}
           />
           <Text variant="small" color="soft">
             Need a change? Contact us.
@@ -221,7 +216,6 @@ function StayRow({ stay }: { stay: Stay }) {
 }
 
 const styles = StyleSheet.create({
-  list: { paddingBottom: space.xl },
   header: { gap: space.l, marginBottom: space.s },
   footer: { gap: space.m, paddingTop: space.xl },
   totals: { flexDirection: 'row', flexWrap: 'wrap', gap: space.l },

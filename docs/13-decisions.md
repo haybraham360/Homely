@@ -42,6 +42,10 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **24 December 2026 (Phase 10 reviews): paying a host takes two steps.** `start_payout()` claims it before any money moves, `mark_payout_paid()` records it after, so two people can't both pay and a transfer is never lost when the booking is cancelled in between. Payouts can also be held, released as an agreed share, or reopened. `refund_completed_stay()` covers a refund after the stay, which cancelling can't. Hosts can't read our notes.
+- **24 December 2026 (Phase 10 reviews): the public pin stays put** while it is still 200 to 400 metres from the corrected place. A new random pin for each small correction would slowly give the real one away.
+- **24 December 2026 (Phase 10 reviews): no blurred preview while photos load, for now.** docs/06 asks for one. It needs another library and a new column, so it waits; the small photo loads first.
+
 - **24 December 2026 (Phase 10): the import saves all of a file or none of it.** Every row and photo is checked first, then the database checks each stay itself (`import_listing()`), and only then is anything written. Only the service role can run it. If the network drops halfway, running it again finishes the job.
 - **24 December 2026 (Phase 10): `sharp` added for the import script only**, never in the app. It turns photos the right way up, makes two widths (640 and 1600) and leaves out hidden details, because phone photos often carry the exact location.
 - **24 December 2026 (Phase 10): stay photos are in a public bucket, `stay-photos`**, that only the service role can write to. File names come from the photo's own content, so they can't be guessed and never need refreshing. A draft's photos can be opened by anyone who has the exact link.

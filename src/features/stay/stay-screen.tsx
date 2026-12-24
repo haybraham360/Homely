@@ -142,7 +142,8 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   const [fullDescription, setFullDescription] = useState(false);
   // Measured from a hidden full copy, so "Read more" shows whenever the text is really cut.
   const [descriptionLines, setDescriptionLines] = useState(0);
-  const [photosOpen, setPhotosOpen] = useState(false);
+  /** The photo opened full screen, or null. */
+  const [photosOpen, setPhotosOpen] = useState<number | null>(null);
   const heart = useSaveToggle();
 
   const guests = filters?.guests ?? 1;
@@ -254,7 +255,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             all
             title={stay.title}
             aspectRatio={4 / 3}
-            onPress={() => setPhotosOpen(true)}
+            onPress={setPhotosOpen}
             saved={isSaved(heart.savedIds, stay.id)}
             onToggleSave={() => heart.toggle(stay.id, !isSaved(heart.savedIds, stay.id))}
           />
@@ -460,18 +461,29 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
         />
       </EditorSheet>
 
-      <Modal visible={photosOpen} animationType="fade" onRequestClose={() => setPhotosOpen(false)}>
+      <Modal
+        visible={photosOpen !== null}
+        animationType="fade"
+        onRequestClose={() => setPhotosOpen(null)}
+      >
         <SafeAreaView style={styles.full}>
           <View style={styles.fullBar}>
             <IconButton
               icon="x"
               label="Close photos"
               variant="floating"
-              onPress={() => setPhotosOpen(false)}
+              onPress={() => setPhotosOpen(null)}
             />
           </View>
           <View style={styles.fullPhotos}>
-            <PhotoSwiper photos={photos} all title={stay.title} aspectRatio={3 / 4} />
+            <PhotoSwiper
+              photos={photos}
+              all
+              fit="contain"
+              initialIndex={photosOpen ?? 0}
+              title={stay.title}
+              aspectRatio={3 / 4}
+            />
           </View>
         </SafeAreaView>
       </Modal>

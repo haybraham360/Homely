@@ -129,17 +129,19 @@ export function readStays(csv: string, known: Known): { stays: StayRow[]; proble
   const problems: Problem[] = [];
   const names = (head ?? []).map((h) => h.trim().toLowerCase());
   const missing = COLUMNS.filter((c) => !names.includes(c));
-  const strange = names.filter(
-    (n) => n !== '' && !(COLUMNS as readonly string[]).includes(n) && !PHOTO_COLUMN.test(n),
-  );
-  const twice = names.filter((n, i) => n !== '' && names.indexOf(n) !== i);
-  for (const [what, list] of [
-    ['is missing', missing],
-    ['is not a column we know', strange],
-    ['is there twice', twice],
-  ] as const) {
-    for (const c of list) problems.push({ row: 1, ref: '', message: `the column "${c}" ${what}` });
+  const say = (message: string) => problems.push({ row: 1, ref: '', message });
+  // Never repeats a heading it doesn't know: with the first row missing, those are an address and a phone.
+  if (missing.length > COLUMNS.length / 2) {
+    say('the first row must be the column names. Get them with --template');
+    return { stays: [], problems };
   }
+  for (const c of missing) say(`the column "${c}" is missing`);
+  names.forEach((n, i) => {
+    if (n === '') return;
+    const known = (COLUMNS as readonly string[]).includes(n) || PHOTO_COLUMN.test(n);
+    if (!known) say(`column ${i + 1} has a heading we don't know`);
+    else if (names.indexOf(n) !== i) say(`the column "${n}" is there twice`);
+  });
   if (problems.length > 0) return { stays: [], problems };
   if (lines.length === 0) {
     return { stays: [], problems: [{ row: 1, ref: '', message: 'the file has no stays in it' }] };

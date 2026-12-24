@@ -301,7 +301,7 @@ select is((select array_agg(table_name || ':' || privilege_type order by table_n
              from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
   array['bookings:SELECT', 'calendar_events:SELECT', 'listing_blocks:DELETE',
         'listing_blocks:SELECT', 'listing_photos:SELECT', 'listing_private:SELECT', 'listing_vetting:SELECT', 'listings:SELECT',
-        'messages:SELECT', 'payments:SELECT', 'payouts:SELECT', 'places:SELECT', 'profiles:SELECT',
+        'messages:SELECT', 'payments:SELECT', 'places:SELECT', 'profiles:SELECT',
         'public_profiles:SELECT', 'push_tokens:DELETE', 'push_tokens:SELECT',
         'refunds:SELECT', 'saved_listings:DELETE', 'saved_listings:INSERT',
         'saved_listings:SELECT', 'tags:SELECT', 'user_blocks:DELETE', 'user_blocks:INSERT',

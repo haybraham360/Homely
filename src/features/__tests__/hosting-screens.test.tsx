@@ -1,4 +1,5 @@
 // Hosting (docs/07): bookings, money, and blocking and opening nights.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,7 +20,13 @@ import { HostingScreen } from '../hosting/hosting-screen';
 import { booking } from '../hosting/test-data';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: {
+    push: jest.fn(),
+    back: jest.fn(),
+    replace: jest.fn(),
+    dismissTo: jest.fn(),
+    canGoBack: () => true,
+  },
   useLocalSearchParams: jest.fn(() => ({})),
   useFocusEffect: (run: () => void) => jest.requireActual('react').useEffect(run, [run]),
 }));
@@ -59,8 +66,9 @@ const wrap = (children: ReactNode) => (
 );
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await AsyncStorage.clear();
   onlineManager.setOnline(true);
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -77,6 +85,17 @@ beforeEach(() => {
 afterEach(() => {
   client.clear();
   onlineManager.setOnline(true);
+});
+
+it('a host still finds the way in when the check fails, and nobody else does', async () => {
+  jest.mocked(fetchIsHost).mockRejectedValue(new Error('down'));
+  await AsyncStorage.setItem('homely.host', JSON.stringify('host-1'));
+  const { unmount } = await render(wrap(<HostingLink userId="host-1" />));
+  expect(await button('Hosting')).toBeOnTheScreen();
+  await unmount();
+  await render(wrap(<HostingLink userId="guest" />));
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('Account links to hosting only for hosts', async () => {
@@ -98,7 +117,7 @@ describe('hosting', () => {
     expect(screen.getByText('10–12 Jan 2027')).toBeOnTheScreen();
     expect(screen.getByText('Need a change? Contact us.')).toBeOnTheScreen();
     await fireEvent.press(await button('Messages'));
-    expect(router.push).toHaveBeenCalledWith('/messages');
+    expect(router.dismissTo).toHaveBeenCalledWith('/messages');
     await fireEvent.press(screen.getByRole('radio', { name: 'Money' }));
     expect(await screen.findByText('₦50,000')).toBeOnTheScreen();
     expect(screen.getByText('₦110,000 to be paid after check-in')).toBeOnTheScreen();
@@ -147,6 +166,18 @@ describe('the calendar', () => {
     );
     expect(await screen.findByText('Blocked 25–27 Dec.')).toBeOnTheScreen();
     await waitFor(() => expect(fetchNights).toHaveBeenCalledTimes(2));
+  });
+
+  it('says what to tap next, and why a choice across a booking starts again', async () => {
+    await render(wrap(<CalendarScreen />));
+    await fireEvent.press(await button(/27 December/));
+    expect(
+      screen.getByText('From 27 Dec. Now tap the day guests can stay again.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(await button(/31 December/));
+    expect(
+      screen.getByText(/can't choose across a booking. Starting again from 31 Dec/),
+    ).toBeOnTheScreen();
   });
 
   it('opens blocked nights, and says why when a change is refused', async () => {

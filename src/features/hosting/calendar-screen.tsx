@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { formatDateRange, todayInLagos } from '@/lib/dates';
+import { compareDates, formatDate, formatDateRange, todayInLagos, type IsoDate } from '@/lib/dates';
 import { colors, hairline, space } from '@/theme';
 import { Button } from '@/ui/button';
 import type { DateRange } from '@/ui/date-range';
@@ -23,7 +24,7 @@ import {
   fetchNights,
   type Change,
 } from './api';
-import { HostGate, NotLoaded } from './host-gate';
+import { HostGate, NotLoaded, StaleNotice } from './host-gate';
 import { hostingKeys } from './keys';
 import { changeErrorWords, chosenNights, nightsWords, type Nights } from './present';
 
@@ -34,7 +35,13 @@ const WORDS = {
   unavailable: 'booked',
   marked: 'blocked',
 };
-const HOW = 'Tap the first night, then the day guests can stay again.';
+function hintWords(from: IsoDate | undefined, restarted: boolean, today: IsoDate): string {
+  if (!from) return 'Tap the first night, then the day guests can stay again.';
+  const day = formatDate(from, today);
+  return restarted
+    ? `You can't choose across a booking. Starting again from ${day}. Now tap the day guests can stay again.`
+    : `From ${day}. Now tap the day guests can stay again.`;
+}
 
 export function CalendarScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -69,6 +76,7 @@ function Loaded({ userId, stayId }: { userId: string; stayId: string }) {
   if (!stay || !nights.data) {
     return (
       <NotLoaded
+        what="calendar"
         paused={home.fetchStatus === 'paused' || nights.fetchStatus === 'paused'}
         failed={home.isError || nights.isError}
         retry={() => void (stay ? nights : home).refetch()}
@@ -82,7 +90,8 @@ function Loaded({ userId, stayId }: { userId: string; stayId: string }) {
       today={today}
       stayId={stayId}
       nightsKey={hostingKeys.nights(userId, stayId, today)}
-      stale={nights.isError || nights.fetchStatus === 'paused'}
+      stale={nights.fetchStatus === 'paused' ? 'paused' : nights.isError ? 'failed' : null}
+      refetch={() => void nights.refetch()}
     />
   );
 }
@@ -94,18 +103,21 @@ function Calendar({
   stayId,
   nightsKey,
   stale,
+  refetch,
 }: {
   title: string;
   nights: Nights;
   today: string;
   stayId: string;
   nightsKey: readonly string[];
-  stale: boolean;
+  stale: 'paused' | 'failed' | null;
+  refetch: () => void;
 }) {
   const client = useQueryClient();
   const [range, setRange] = useState<DateRange>({});
   const [done, setDone] = useState<string | undefined>();
-  useAnnounce(done);
+  const [restarted, setRestarted] = useState(false);
+  const insets = useSafeAreaInsets();
   const change = useMutation({
     mutationFn: (c: Change) => changeNights(stayId, c),
     // With no connection it fails now, instead of changing the calendar hours later.
@@ -120,25 +132,44 @@ function Calendar({
 
   const { checkIn: from, checkOut: to } = range;
   const chosen = from && to ? chosenNights(from, to, nights.blocked) : null;
+  const hint = done ?? hintWords(from, restarted, today);
+  // The buttons come after a year of days, so say they are there.
+  useAnnounce(
+    chosen && from && to
+      ? `${formatDateRange(from, to, today)} chosen. ${[
+          chosen.open > 0 ? `Block ${nightsWords(chosen.open)}` : null,
+          chosen.blocked > 0 ? `Open ${nightsWords(chosen.blocked)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' and ')} at the bottom of the screen.`
+      : from || done
+        ? hint
+        : undefined,
+  );
   const act = (kind: Change['kind']) => () => {
     if (from && to && !change.isPending) change.mutate({ kind, from, to });
   };
 
   return (
     <View style={styles.page}>
-      <Text variant="heading">{title}</Text>
-      <Text variant="small" color="soft">
-        Dashed circle: blocked by you. Crossed out: booked, or a guest is paying now.
-      </Text>
-      {stale ? (
-        <Notice
-          tone="warning"
-          messages="We couldn't refresh this calendar. It's what we last loaded."
-        />
-      ) : null}
       <DateRangePicker
+        header={
+          <View style={styles.top}>
+            <Text variant="heading">{title}</Text>
+            <Text variant="small" color="soft">
+              Dashed circle: blocked by you. Crossed out: booked, or a guest is paying now.
+            </Text>
+            {stale ? <StaleNotice paused={stale === 'paused'} retry={refetch} /> : null}
+          </View>
+        }
         value={range}
         onChange={(next) => {
+          // A tap past a booking can't end the range, so it starts a new one.
+          setRestarted(
+            Boolean(
+              from && !to && next.checkIn && !next.checkOut && compareDates(next.checkIn, from) > 0,
+            ),
+          );
           setRange(next);
           setDone(undefined);
           change.reset();
@@ -149,7 +180,10 @@ function Calendar({
         words={WORDS}
         maxNights={CALENDAR_DAYS}
       />
-      <View style={styles.bar}>
+      <ScrollView
+        style={styles.bar}
+        contentContainerStyle={[styles.barContent, { paddingBottom: insets.bottom }]}
+      >
         {change.error ? (
           <Notice
             tone="error"
@@ -180,19 +214,17 @@ function Calendar({
             ) : null}
           </>
         ) : (
-          <Text>{done ?? HOW}</Text>
+          <Text>{hint}</Text>
         )}
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, gap: space.s },
-  bar: {
-    gap: space.s,
-    paddingVertical: space.m,
-    borderTopWidth: hairline,
-    borderTopColor: colors.pale,
-  },
+  top: { gap: space.s, paddingHorizontal: space.m },
+  // Never more than half the screen, so the days can always be reached with large text.
+  bar: { flexGrow: 0, maxHeight: '50%', borderTopWidth: hairline, borderTopColor: colors.pale },
+  barContent: { gap: space.s, paddingTop: space.m },
 });

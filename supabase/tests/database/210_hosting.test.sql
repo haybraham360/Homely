@@ -80,12 +80,71 @@ select is((select count(*)::int from listing_vetting), 0, 'or read how their sta
 select tests.as_user((select op from t));
 select is((select checked_by from listing_vetting), 'Ope', 'an operator can');
 
--- ───────────── Payouts ─────────────
+-- ───────────── The public pin ─────────────
 select tests.as_admin();
+create temp table pin as select public_lat, public_lng from listings where external_ref = 'lekki-test-1';
+select is(import_listing(p || '{"exact_lat": 6.45001}'), 'updated', 'a small correction to the place') from f;
+select ok((select (l.public_lat, l.public_lng) = (pin.public_lat, pin.public_lng) from listings l, pin where external_ref = 'lekki-test-1'), 'keeps the same pin');
+select import_listing(p || '{"exact_lat": 6.47}') from f;
+select ok((select (l.public_lat, l.public_lng) <> (pin.public_lat, pin.public_lng) from listings l, pin where external_ref = 'lekki-test-1'), 'a real move gets a new one');
+delete from user_roles where user_id = (select host from t) and role = 'host';
+select throws_ok($$ select publish_listing('lekki-test-1') $$, 'host_missing', 'not published for someone who is no longer a host');
+select tests.add_role(host, 'host') from t;
+
+-- ───────────── Payouts ─────────────
 create temp table pay as select code from bookings where id = (select booking from t);
-select throws_ok($$ select mark_payout_paid((select code from pay), 'TRF 1') $$, 'payout_not_due', 'not paid before check-in');
+select throws_ok($$ select start_payout((select code from pay)) $$, 'payout_not_due', 'not paid before check-in');
 update bookings set check_in = tests.today(), check_out = tests.today() + 1 where code = (select code from pay);
-select is(mark_payout_paid(lower(code), 'TRF 1'), 11000000::bigint, 'paid from check-in day') from pay;
-select throws_ok($$ select mark_payout_paid((select code from pay), 'TRF 2') $$, 'payout_not_due', 'and only once');
+select throws_ok($$ select mark_payout_paid((select code from pay), 'TRF 1') $$, 'payout_not_started', 'nor recorded before it is started');
+select is((select naira || ' ' || host_email from start_payout((select lower(code) from pay))), '110000.00 host-h@test.homely', 'starting says how much and to whom');
+select throws_ok($$ select start_payout((select code from pay)) $$, 'payout_already_started', 'a second person is stopped');
+select is(mark_payout_paid(code, 'TRF 1'), 11000000::bigint, 'recorded once the money went') from pay;
+select throws_ok($$ select mark_payout_paid((select code from pay), 'TRF 2') $$, 'payout_already_paid', 'and only once');
+select throws_ok($$ select start_payout((select code from pay)) $$, 'payout_not_due', 'nor started again');
+select tests.as_user((select host from t));
+select throws_ok('select note from payouts', '42501', null, 'a host cannot read our note');
+select is((select status::text from payouts), 'paid', 'only that they were paid');
+select tests.as_admin();
+select is(reopen_payout(code, 'transfer failed'), 'due', 'a transfer that failed can be sent again') from pay;
+
+-- Sent, then cancelled before it was written down: recorded all the same, and warned about.
+select start_payout(code) from pay;
+update payouts set started_at = now() - interval '1 hour' where booking_id = (select booking from t);
+select cancel_booking((select booking from t), (select op from t));
+select is(mark_payout_paid(code, 'TRF 3'), 11000000::bigint, 'money that went is recorded though cancelled since') from pay;
+select is(warn_operator() ->> 'paid_out_then_cancelled', '1', 'and an operator is warned');
+
+-- A late cancel: the share is decided, then paid once.
+create temp table late as select tests.confirmed_booking(listing, guest, tests.today() + 1, tests.today() + 2) as id from t;
+alter table late add column code text;
+update late set code = (select b.code from bookings b where b.id = late.id);
+select is(cancel_booking(id, (select guest from t)), 0::bigint, 'cancelled a day before: nothing back') from late;
+select is(warn_operator() ->> 'payouts_to_decide', '1', 'someone must decide the host''s share');
+select throws_ok($$ select start_payout((select code from late)) $$, 'payout_not_due', 'nothing is paid before that');
+select throws_ok($$ select release_payout((select code from late), 999999999, 'x') $$, 'invalid_amount', 'never more than the guest paid');
+select release_payout(code, 2000000, 'agreed share') from late;
+select is((select naira from start_payout((select code from late))), 20000.00, 'the share is paid');
+select mark_payout_paid(code, 'TRF 4') from late;
+select is(warn_operator() - 'paid_out_then_cancelled' ->> 'payouts_to_decide', '0', 'and nothing is left to decide');
+select is(warn_operator() ->> 'paid_out_then_cancelled', '1', 'an agreed share is no mistake');
+
+-- After the stay.
+create temp table done as select tests.confirmed_booking(listing, guest, tests.today() + 3, tests.today() + 4) as id from t;
+alter table done add column code text;
+update done set code = (select b.code from bookings b where b.id = done.id);
+select throws_ok($$ select refund_completed_stay((select code from done), 100) $$, 'not_completed', 'before the stay ends it is cancelled instead');
+update bookings set status = 'completed' where id = (select id from done);
+select throws_ok($$ select refund_completed_stay((select code from done), 100) $$, 'hold_payout_first', 'the host''s money is held first');
+select hold_payout(code, 'dispute') from done;
+create temp table back as select refund_completed_stay(code, 5000000) as id from done;
+select throws_ok($$ select refund_completed_stay((select code from done), 100) $$, 'payment_not_found', 'one refund only');
+select throws_ok($$ select settle_refund_by_hand((select id from back), 'TRF 5') $$, 'refund_not_failed', 'a refund on its way is not settled by hand');
+update refunds set status = 'failed' where id = (select id from back);
+select settle_refund_by_hand(id, 'TRF 5') from back;
+select is((select status::text from refunds where id = (select id from back)), 'processed', 'a failed one is, so nobody sends it again');
+select is(warn_operator() ->> 'refunds_failed', '0', 'and the warning stops');
+select tests.as_user((select host from t));
+select throws_ok($$ select start_payout('A') $$, '42501', null, 'a host can do none of this');
+select throws_ok($$ select release_payout('A', 1, 'x') $$, '42501', null, 'nor release money');
 select * from finish();
 rollback;

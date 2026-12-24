@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { clearRecent } from '@/features/search/recent';
+import { forgetHost } from '@/features/hosting/hosting-link';
 import { forgetUnsent } from '@/features/messages/unsent';
 import { silencePhone } from '@/features/notifications/push';
 import { forgetTrips } from '@/features/trips/stored';
@@ -14,6 +15,7 @@ export async function forgetThisPhone(client: QueryClient): Promise<void> {
   // Started first: the next sign-in waits for it before registering this phone.
   const quiet = silencePhone();
   await clearRecent().catch(() => {});
+  await forgetHost();
   await forgetTrips();
   await forgetUnsent();
   await quiet;

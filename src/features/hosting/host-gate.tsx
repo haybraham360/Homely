@@ -7,6 +7,7 @@ import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { EmptyState } from '@/ui/empty-state';
 import { IconButton } from '@/ui/icon-button';
+import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
 import { Skeleton } from '@/ui/skeleton';
 
@@ -45,9 +46,9 @@ export function HostGate({
   );
 }
 
-export function Loading() {
+export function Loading({ what = 'hosting' }: { what?: string }) {
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your hosting">
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={`Loading your ${what}`}>
       <Skeleton height={160} />
     </View>
   );
@@ -63,22 +64,40 @@ export function Offline() {
   );
 }
 
+/** Over what was last loaded, when it can't be read again. */
+export function StaleNotice({ paused, retry }: { paused: boolean; retry: () => void }) {
+  return (
+    <Notice
+      tone="warning"
+      messages={
+        paused
+          ? "You're offline. This is what we last loaded."
+          : "We couldn't refresh this. It's what we last loaded."
+      }
+      action={paused ? undefined : { label: 'Try again', onPress: retry }}
+    />
+  );
+}
+
 /** Before there is anything to show: loading, no connection, or a load that failed. */
 export function NotLoaded({
+  what,
   paused,
   failed,
   retry,
 }: {
+  /** "bookings" or "calendar". */
+  what: string;
   paused: boolean;
   failed: boolean;
   retry: () => void;
 }) {
   if (paused) return <Offline />;
-  if (!failed) return <Loading />;
+  if (!failed) return <Loading what={what} />;
   return (
     <EmptyState
       icon="alert-circle"
-      title="We couldn't load your hosting"
+      title={`We couldn't load your ${what}`}
       message="Check your connection and try again."
       action={{ label: 'Try again', onPress: retry }}
     />
