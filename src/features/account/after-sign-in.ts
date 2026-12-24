@@ -27,8 +27,11 @@ export function settleSignIn(signedIn: boolean) {
 
 /** Closes the sheet, back to where the person was, and finishes what they started. */
 export function finishSignIn() {
-  settleSignIn(true);
+  // Close first: closing after a new page opened would close that page instead.
+  const then = pending;
+  pending = null;
   closeSheet();
+  then?.();
 }
 
 /** Closed without signing in: nothing is done on their behalf. */
