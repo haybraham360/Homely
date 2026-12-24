@@ -1,5 +1,12 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
+import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -28,6 +35,7 @@ type Props = {
 
 const ORDER: SheetHeight[] = ['peek', 'half', 'full'];
 const SNAP_MS = 250;
+const WEB = Platform.OS === 'web';
 
 const spoken: Record<SheetHeight, string> = {
   peek: 'Showing the count only',
@@ -118,6 +126,18 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
     if (next) onHeightChange(next);
   };
 
+  // A closed sheet's stays are below the screen: the Tab key must not reach them.
+  const body = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (WEB && body.current) (body.current as unknown as HTMLElement).inert = height === 'peek';
+  }, [height, area]);
+
+  const heading = (
+    <Text variant="heading" align="center">
+      {title}
+    </Text>
+  );
+
   return (
     <View
       testID="results-sheet-area"
@@ -129,8 +149,8 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
         <Animated.View style={[styles.sheet, { height: area - topOffset }, sheetStyle]}>
           <GestureDetector gesture={pan}>
             <View
-              accessible
-              accessibilityRole="adjustable"
+              accessible={!WEB}
+              accessibilityRole={WEB ? undefined : 'adjustable'}
               accessibilityLabel={`Results. ${title}`}
               accessibilityValue={{ text: spoken[height] }}
               accessibilityHint={
@@ -153,12 +173,22 @@ export function ResultsSheet({ title, children, height, onHeightChange, topOffse
               style={styles.header}
             >
               <View style={styles.grab} />
-              <Text variant="heading" align="center">
-                {title}
-              </Text>
+              {WEB ? (
+                // A keyboard or mouse can't drag, so the title opens and closes it.
+                <Pressable
+                  accessibilityRole="button"
+                  aria-expanded={height !== 'peek'}
+                  onPress={() => onHeightChange(height === 'peek' ? 'half' : 'peek')}
+                >
+                  {heading}
+                </Pressable>
+              ) : (
+                heading
+              )}
             </View>
           </GestureDetector>
           <View
+            ref={body}
             style={[styles.body, { paddingBottom: hiddenBelow }]}
             accessibilityElementsHidden={height === 'peek'}
             importantForAccessibility={height === 'peek' ? 'no-hide-descendants' : 'auto'}

@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  AccessibilityInfo,
   AppState,
   FlatList,
   KeyboardAvoidingView,
@@ -23,6 +22,7 @@ import { useSession } from '@/features/account/session';
 import { PushOffer } from '@/features/notifications/push-offer';
 import { useOnline } from '@/lib/query';
 import { colors, hairline, minTouch, radius, screenMargin, space, textStyles } from '@/theme';
+import { announce } from '@/ui/announce';
 import { Alert } from '@/ui/alert';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
@@ -240,7 +240,7 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
   async function send(body: string) {
     const warn = !chat.booked && hasContactDetails(body);
     setRemind(warn);
-    if (warn) AccessibilityInfo.announceForAccessibility(KEEP_PAYMENT_HERE);
+    if (warn) announce(KEEP_PAYMENT_HERE);
     await addUnsent(userId, chat.id, body);
     list.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     void sendWaiting(client, userId);
@@ -481,7 +481,7 @@ function useReadOut(loaded: boolean, name: string, theirs?: Message, newestAt?: 
   useEffect(() => {
     if (!loaded) return;
     if (upTo.current !== null && id && at && at > upTo.current && focused.current) {
-      AccessibilityInfo.announceForAccessibility(`${name} said: ${body}`);
+      announce(`${name} said: ${body}`);
     }
     if (upTo.current === null || (newestAt ?? '') > upTo.current) upTo.current = newestAt ?? '';
   }, [loaded, id, at, body, name, newestAt]);

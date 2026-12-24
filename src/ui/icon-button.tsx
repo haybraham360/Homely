@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, floatShadow, minTouch, radius } from '@/theme';
 
@@ -33,7 +33,11 @@ export function IconButton({
 }: Props) {
   return (
     <Pressable
-      accessibilityRole={selected === undefined ? 'button' : 'togglebutton'}
+      accessibilityRole={
+        selected === undefined || Platform.OS === 'web' ? 'button' : 'togglebutton'
+      }
+      // Browsers have no toggle role: they say "pressed" instead.
+      {...(Platform.OS === 'web' && selected !== undefined ? { 'aria-pressed': selected } : null)}
       accessibilityLabel={label}
       accessibilityState={{ disabled, ...(selected === undefined ? {} : { checked: selected }) }}
       disabled={disabled}

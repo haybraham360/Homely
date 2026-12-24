@@ -45,11 +45,20 @@ export function AlertHost() {
   return (
     <Modal transparent visible onRequestClose={() => answer(cancel)}>
       <View style={styles.shade}>
-        <View style={styles.box} role="alertdialog" aria-label={shown.title}>
+        <View
+          style={styles.box}
+          role="alertdialog"
+          aria-label={shown.title}
+          aria-describedby={shown.message ? 'alert-message' : undefined}
+        >
           <Text variant="heading" accessibilityRole="header">
             {shown.title}
           </Text>
-          {shown.message ? <Text variant="body">{shown.message}</Text> : null}
+          {shown.message ? (
+            <Text variant="body" nativeID="alert-message">
+              {shown.message}
+            </Text>
+          ) : null}
           {shown.buttons.map((b) => (
             <Button
               key={b.text}

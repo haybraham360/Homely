@@ -275,6 +275,7 @@ export function ExploreScreen() {
             accessibilityRole="radio"
             accessibilityLabel={c.name}
             accessibilityState={{ checked: c.slug === city.slug }}
+            aria-checked={c.slug === city.slug}
             onPress={() => chooseCity({ slug: c.slug, name: c.name })}
             style={styles.option}
           >

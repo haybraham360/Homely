@@ -48,6 +48,9 @@ The owner can change any of these. Cheapest to change before the phase shown.
   - Paying opens in the same tab, as browsers block a new one opened after a wait.
   - Only one web address, `WEB_APP_URL`, may call the functions or be returned to after paying. It comes from the settings, never from a link. Without it, browsers are refused.
   - On a wide window the app stays a phone-wide column.
+  - Before leaving for Paystack, the page behind becomes the payment status page. Back or reload then checks the first payment, instead of offering to pay again.
+  - What the app keeps goes when the tab is closed, apart from the sign-in (docs/10).
+  - Not done: map pins can't be reached by keyboard. The list has the same stays.
   - Message boxes, screen reader announcements and going back after signing in have browser versions (`*.web.ts`), because the phone's do nothing or finish later there.
 - **24 December 2026: on the stay page, Save sits beside Share in the top bar.** On phones with a short status bar the two were drawn over each other.
 - **24 December 2026 (owner's phone check): the demo says where its codes are, and shows a logo page.** `npm run demo` sends no real email, and nothing on the phone said so. The code step now says it and opens the test inbox, only in development with a local server. Expo Go replaces an app's opening screen with its own, so there we show a copy for just over a second. An installed app has the real one.

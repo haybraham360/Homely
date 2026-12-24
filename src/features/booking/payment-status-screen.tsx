@@ -140,7 +140,7 @@ function Status({ id, userId }: { id: string; userId: string }) {
         guests: b.guests,
         expected_total_kobo: b.total_kobo,
       });
-      await openPayPage(started.authorization_url);
+      await openPayPage(started.authorization_url, started.booking_id);
       return started.booking_id;
     },
   });

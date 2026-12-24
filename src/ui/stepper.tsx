@@ -1,7 +1,8 @@
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { space } from '@/theme';
 
+import { announce } from './announce';
 import { IconButton } from './icon-button';
 import { Text } from './text';
 
@@ -23,7 +24,7 @@ export function Stepper({ label, value, onChange, min = 0, max, describe = Strin
   // The buttons say only "More guests", so say the new number too.
   const press = (next: number) => {
     change(next);
-    AccessibilityInfo.announceForAccessibility(describe(next));
+    announce(describe(next));
   };
 
   return (

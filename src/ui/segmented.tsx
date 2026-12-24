@@ -35,6 +35,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ checked: chosen }}
+            aria-checked={chosen}
             onPress={() => onChange(option.value)}
             style={[styles.segment, !stacked && styles.share, chosen && styles.chosen]}
           >

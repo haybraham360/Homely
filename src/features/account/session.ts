@@ -1,9 +1,9 @@
 // Who is signed in, read from Supabase Auth. One listener for the whole app.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 
-import { readStored } from '@/lib/device-store';
 import { AUTH_STORAGE_KEY, supabase } from '@/lib/supabase';
 
 export type SessionState = {
@@ -33,10 +33,20 @@ export function createSessionStore() {
     listeners.forEach((listener) => listener());
   }
 
+  // Supabase keeps this itself, so it is read from where Supabase puts it.
+  async function keptSignIn() {
+    try {
+      const raw = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+      return raw === null ? null : (Kept.safeParse(JSON.parse(raw)).data ?? null);
+    } catch {
+      return null;
+    }
+  }
+
   // `ready` only once the phone has answered, so nobody is taken for signed out too early.
   async function lookOnPhone(ready: boolean) {
     const mine = turn;
-    const kept = await readStored(AUTH_STORAGE_KEY, Kept);
+    const kept = await keptSignIn();
     if (mine === turn) set({ ready, session: null, keptUserId: kept?.user.id ?? null });
   }
 

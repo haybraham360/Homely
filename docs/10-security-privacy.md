@@ -41,6 +41,12 @@ At import, move the public pin 200 to 400 metres in a random direction, once, an
 - **Kept:** search logs 90 days with no person attached. Booking and payment records for as long as Nigerian tax and accounting rules require. Ask the accountant.
 - Nigeria's data protection law applies. Before launch, get advice on registering with the Nigeria Data Protection Commission, a lawful basis for each use, and sending data outside Nigeria.
 
+### In the web version
+
+- The sign-in stays in the browser until signing out. Everything else the app keeps (trips with their address, recent searches, unsent messages) is in the tab's own storage and goes when the tab is closed, as the computer may be shared.
+- Map pictures come from OpenStreetMap, so it sees each visitor's internet address and the area they look at. The map only ever shows the approximate spot.
+- The hosting must use https (with HSTS), its own address rather than a folder on a shared one, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Content-Security-Policy` with `frame-ancestors 'none'`, scripts from itself only, and only Supabase and OpenStreetMap besides.
+
 ## Deleting an account
 
 1. Refuse if there is an upcoming confirmed booking, and say to cancel or finish it first. Hosts contact support.

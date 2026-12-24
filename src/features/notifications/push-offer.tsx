@@ -1,8 +1,9 @@
 // Asking to turn on notifications (docs/09): only after a first booking or message, and why.
 import { useState } from 'react';
-import { AccessibilityInfo, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { space } from '@/theme';
+import { announce } from '@/ui/announce';
 import { Button } from '@/ui/button';
 import { Text } from '@/ui/text';
 
@@ -21,7 +22,7 @@ function TurnOn({ userId }: { userId: string }) {
         void turnOnPush(userId)
           .then((state) =>
             // The button is gone by now, so say how it went.
-            AccessibilityInfo.announceForAccessibility(
+            announce(
               state === 'on'
                 ? 'Notifications are on.'
                 : 'Notifications are off. You can turn them on in Account.',

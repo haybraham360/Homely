@@ -58,6 +58,7 @@ export function ReportSheet({ visible, onClose, userId, target, title }: Props) 
             accessibilityRole="radio"
             accessibilityLabel={label}
             accessibilityState={{ checked: reason === value }}
+            aria-checked={reason === value}
             onPress={() => setReason(value)}
             style={styles.choice}
           >

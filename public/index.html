@@ -31,6 +31,11 @@
         overflow: hidden;
         background: #fff;
       }
+      /* The sheets are drawn outside #root, so they are kept to the same column here. */
+      [data-expo-ui-bottom-sheet-panel] {
+        max-width: 480px;
+        margin: 0 auto;
+      }
       /* The app draws its own thick border on a chosen text box. */
       input:focus,
       textarea:focus {

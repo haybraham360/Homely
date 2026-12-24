@@ -13,6 +13,8 @@ import { colors, markerDurationMs, radius, space, textStyles } from '@/theme';
 import { Icon, type IconName } from './icon';
 import { Text } from './text';
 
+const WEB = Platform.OS === 'web';
+
 export type SentencePiece =
   | { kind: 'text'; text: string }
   /** A part the guest can change. `label` names it for screen readers, such as "Price". */
@@ -160,6 +162,7 @@ export function SentenceBar({
   return (
     <Pressable
       accessible={false}
+      tabIndex={WEB ? -1 : undefined}
       onPress={onPressBackground}
       disabled={!onPressBackground}
       style={[styles.bar, compact && styles.compactBar]}
@@ -207,6 +210,8 @@ export function SentenceBar({
                 onPress={() => onPressPart(key)}
                 hitSlop={{ top: slop, bottom: slop }}
                 accessible={first}
+                // One stop for the Tab key per part, not one per word.
+                {...(WEB && !first ? { tabIndex: -1 as const, 'aria-hidden': true } : null)}
                 accessibilityRole="button"
                 accessibilityLabel={`${partLabel}, ${fullText.replace(/\u00A0/g, ' ')}`}
                 // TalkBack adds its own "double-tap to activate", so the hint is for iOS.

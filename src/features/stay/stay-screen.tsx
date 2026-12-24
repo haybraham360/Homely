@@ -31,6 +31,7 @@ import { Screen } from '@/ui/screen';
 import { Skeleton } from '@/ui/skeleton';
 import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
+import { WEB_WIDTH } from '@/ui/use-app-width';
 
 import type { QuoteErrorCode, Stay, StayError } from './api';
 import { useAvailable, useQuote, useRefundRules, useStay, useTagLabels, useTaken } from './hooks';
@@ -574,5 +575,10 @@ const styles = StyleSheet.create({
   section: { gap: space.m },
   full: { flex: 1, backgroundColor: colors.ink },
   fullBar: { flexDirection: 'row', paddingHorizontal: space.m },
-  fullPhotos: { flex: 1, justifyContent: 'center' },
+  fullPhotos: {
+    flex: 1,
+    justifyContent: 'center',
+    // Phone-wide in a wide browser window, or the photos are taller than it.
+    ...(Platform.OS === 'web' && { width: '100%', maxWidth: WEB_WIDTH, alignSelf: 'center' }),
+  },
 });

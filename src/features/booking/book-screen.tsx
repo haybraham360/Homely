@@ -149,7 +149,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
         expected_total_kobo: expectedTotalKobo,
       });
       // However the browser closes (paid, cancelled or sent back), the status screen asks Paystack.
-      await openPayPage(started.authorization_url);
+      await openPayPage(started.authorization_url, started.booking_id);
       return started.booking_id;
     },
   });

@@ -110,6 +110,7 @@ function Tick({
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}
+      aria-checked={checked}
       onPress={onPress}
       style={styles.option}
     >
@@ -280,6 +281,7 @@ function DatesEditor({
               accessibilityRole="radio"
               accessibilityLabel={formatMonth(Number(m.slice(0, 4)), Number(m.slice(5, 7)))}
               accessibilityState={{ checked: month === m }}
+              aria-checked={month === m}
               onPress={() =>
                 set({
                   ...draft,

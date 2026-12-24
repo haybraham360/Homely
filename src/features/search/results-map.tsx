@@ -25,6 +25,7 @@ import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { StayCard } from '@/ui/stay-card';
 import { Text } from '@/ui/text';
 import { useAppWidth } from '@/ui/use-app-width';
+import { useScrollEnd } from '@/ui/use-scroll-end';
 
 import type { ListingRow } from './api';
 import {
@@ -185,6 +186,11 @@ export function ResultsMap({
       pagerRef.current?.scrollToIndex({ index: chosenIndex, animated: moveMs > 0 });
   }, [chosenIndex, moveMs]);
 
+  const swiped = useScrollEnd((x) => {
+    const next = listings[Math.round(x / width)];
+    if (next) setSelected(next.id);
+  });
+
   function choose(id: string) {
     setSelected(id);
     if (height === 'peek') setHeight('half');
@@ -338,11 +344,7 @@ export function ResultsMap({
               renderItem={renderPage}
               initialScrollIndex={Math.max(0, chosenIndex)}
               getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-              onMomentumScrollEnd={(e) => {
-                const index = Math.round(e.nativeEvent.contentOffset.x / width);
-                const next = listings[index];
-                if (next) setSelected(next.id);
-              }}
+              {...swiped}
               initialNumToRender={1}
               windowSize={3}
             />

@@ -15,6 +15,7 @@ import { showingScreen, startCrashReports } from '@/lib/crash';
 import { QueryProvider } from '@/lib/query';
 import { fontFiles } from '@/theme';
 import { AlertHost } from '@/ui/alert';
+import '@/ui/browser-keys';
 import { Opening } from '@/ui/opening';
 
 SplashScreen.preventAutoHideAsync();

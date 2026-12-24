@@ -2,20 +2,24 @@ import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import {
   FlatList,
+  Platform,
   Pressable,
   StyleSheet,
   View,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native';
 
 import { useOnline } from '@/lib/query';
-import { colors, radius, space } from '@/theme';
+import { colors, minTouch, radius, space } from '@/theme';
 
 import { Icon } from './icon';
 import { IconButton } from './icon-button';
 import { Text } from './text';
+import { useScrollEnd } from './use-scroll-end';
+
+const WEB = Platform.OS === 'web';
+/** A mouse can't swipe, so it gets arrows. */
+const MOUSE = WEB && typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches;
 
 export type Photo = {
   /** null shows a plain placeholder. */
@@ -109,9 +113,9 @@ export function PhotoSwiper({
   const current = Math.min(index, Math.max(0, data.length - 1));
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
-  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (width > 0) setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
-  };
+  const scrollEnd = useScrollEnd((x) => {
+    if (width > 0) setIndex(Math.round(x / width));
+  });
   const goTo = (next: number) => {
     if (next < 0 || next >= data.length) return;
     list.current?.scrollToIndex({ index: next, animated: false });
@@ -153,6 +157,7 @@ export function PhotoSwiper({
           // Home rows: one photo, and only once the card has been on screen.
           <Pressable
             accessible={false}
+            tabIndex={WEB ? -1 : undefined}
             onPress={() => onPress?.(0)}
             disabled={!onPress}
             style={StyleSheet.absoluteFill}
@@ -174,11 +179,14 @@ export function PhotoSwiper({
             pagingEnabled
             nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={onScrollEnd}
+            {...scrollEnd}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
             renderItem={({ item, index: at }) => (
               <Pressable
                 accessible={false}
+                // The stay page's photos open by keyboard; a card has its own button.
+                tabIndex={WEB ? (all && at === current ? 0 : -1) : undefined}
+                aria-label={WEB && all ? `Open photo ${at + 1} of ${count}` : undefined}
                 onPress={() => onPress?.(at)}
                 disabled={!onPress}
                 style={{ width, height: width / aspectRatio }}
@@ -206,6 +214,27 @@ export function PhotoSwiper({
           {shown.map((_, i) => (
             <View key={i} style={[styles.dot, i === current && styles.dotActive]} />
           ))}
+        </View>
+      ) : null}
+
+      {MOUSE && swipe && current > 0 ? (
+        <View style={[styles.arrow, styles.before]}>
+          <IconButton
+            icon="chevron-left"
+            label="Previous photo"
+            variant="floating"
+            onPress={() => goTo(current - 1)}
+          />
+        </View>
+      ) : null}
+      {MOUSE && swipe && current < data.length - 1 ? (
+        <View style={[styles.arrow, styles.after]}>
+          <IconButton
+            icon="chevron-right"
+            label="Next photo"
+            variant="floating"
+            onPress={() => goTo(current + 1)}
+          />
         </View>
       ) : null}
 
@@ -258,5 +287,8 @@ const styles = StyleSheet.create({
     borderColor: `${colors.ink}66`,
   },
   dotActive: { backgroundColor: colors.white },
+  arrow: { position: 'absolute', top: '50%', marginTop: -minTouch / 2 },
+  before: { left: space.xs },
+  after: { right: space.xs },
   heart: { position: 'absolute', top: space.xs, right: space.xs },
 });

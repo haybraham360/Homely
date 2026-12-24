@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo } from 'react-native';
+
+import { announce } from './announce';
 
 /**
  * Reads `message` aloud when it appears or changes, on iOS and Android.
@@ -7,6 +8,6 @@ import { AccessibilityInfo } from 'react-native';
  */
 export function useAnnounce(message: string | undefined) {
   useEffect(() => {
-    if (message) AccessibilityInfo.announceForAccessibility(message);
+    if (message) announce(message);
   }, [message]);
 }
