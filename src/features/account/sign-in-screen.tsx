@@ -2,9 +2,11 @@
 // then a first name if the account has none, then back where they were.
 // Apple and Google sign-in join this sheet once the owner has set them up (PROGRESS.md).
 import { useMutation } from '@tanstack/react-query';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
+import { getEnv } from '@/lib/env';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
@@ -27,6 +29,7 @@ import {
   resendWait,
   signInErrorCode,
   signInWords,
+  testInbox,
 } from './sign-in';
 
 type Step =
@@ -48,6 +51,7 @@ export function SignInScreen() {
   const [name, setName] = useState('');
   const [checkError, setCheckError] = useState<string | undefined>();
   const [now, setNow] = useState(() => Date.now());
+  const inbox = testInbox(getEnv().EXPO_PUBLIC_SUPABASE_URL);
   const signedIn = useSession().session !== null;
 
   // However the sheet closes (swipe down, Android back), finish or drop what the person started.
@@ -209,6 +213,19 @@ export function SignInScreen() {
             <Text variant="body" color="soft">
               We sent a 6-digit code to {step.email}. It works for 10 minutes.
             </Text>
+            {inbox ? (
+              <>
+                <Text variant="body">
+                  This is the demo, so no real email is sent. Your code is in the test inbox.
+                </Text>
+                <Button
+                  label="Open the test inbox"
+                  variant="quiet"
+                  onPress={() => void WebBrowser.openBrowserAsync(inbox).catch(() => undefined)}
+                  fullWidth
+                />
+              </>
+            ) : null}
             <Field
               label="Code"
               value={code}

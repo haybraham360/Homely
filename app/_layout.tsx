@@ -1,8 +1,9 @@
+import { isRunningInExpoGo } from 'expo';
 import { useFonts } from 'expo-font';
 import { Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -13,6 +14,7 @@ import { PushSetup } from '@/features/notifications/push-setup';
 import { showingScreen, startCrashReports } from '@/lib/crash';
 import { QueryProvider } from '@/lib/query';
 import { fontFiles } from '@/theme';
+import { Opening } from '@/ui/opening';
 
 SplashScreen.preventAutoHideAsync();
 startCrashReports();
@@ -24,6 +26,8 @@ export const unstable_settings = { screenErrorBoundary: CrashScreen };
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontFiles);
+  const [opening, setOpening] = useState(isRunningInExpoGo);
+  const opened = useCallback(() => setOpening(false), []);
 
   useEffect(() => {
     // If the fonts fail, carry on with the phone's own font rather than a blank screen.
@@ -37,13 +41,14 @@ export default function RootLayout() {
       <QueryProvider>
         <ForgetOnSignOut />
         <MessagesLive />
-        <StatusBar style="dark" />
+        <StatusBar style={opening ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerShown: false }}>
           {/* A sheet over whatever the person was doing (docs/07, Sign in). */}
           <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         </Stack>
         <PushSetup />
         <WhichScreen />
+        {opening ? <Opening onDone={opened} /> : null}
       </QueryProvider>
     </GestureHandlerRootView>
   );

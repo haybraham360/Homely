@@ -104,3 +104,12 @@ export function signOutWords(error: unknown): string {
     ? signInWords('offline')
     : "Signing out isn't working right now. Try again in a minute.";
 }
+
+/**
+ * `npm run demo` sends no real email: codes wait in a test inbox on the computer the app talks to.
+ * Null in every release build (`__DEV__` is false there) and with any real server (always https).
+ */
+export function testInbox(server: string, dev = __DEV__): string | null {
+  const { protocol, hostname } = new URL(server);
+  return dev && protocol === 'http:' ? `http://${hostname}:54324` : null;
+}

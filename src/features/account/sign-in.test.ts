@@ -10,6 +10,7 @@ import {
   signInWords,
   signOutWords,
   type SignInErrorCode,
+  testInbox,
 } from './sign-in';
 
 describe('checkEmail', () => {
@@ -118,4 +119,10 @@ describe('too many codes', () => {
   it('does not promise that a minute is enough', () => {
     expect(signInWords('too_many')).not.toMatch(/minute/);
   });
+});
+
+it('the test inbox is only for the demo on a home network, never a release or a real server', () => {
+  expect(testInbox('http://192.168.0.5:54321', true)).toBe('http://192.168.0.5:54324');
+  expect(testInbox('http://192.168.0.5:54321', false)).toBeNull();
+  expect(testInbox('https://abc.supabase.co', true)).toBeNull();
 });

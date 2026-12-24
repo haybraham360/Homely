@@ -2,6 +2,7 @@
 // missing, then back to what the person was doing.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as WebBrowser from 'expo-web-browser';
 import type { ReactNode } from 'react';
 
 import { cancelSignIn, finishSignIn, settleSignIn } from '../account/after-sign-in';
@@ -21,6 +22,9 @@ jest.mock('../account/api', () => ({
   fetchFirstName: jest.fn(),
   saveFirstName: jest.fn(),
 }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({})) }));
+let mockServer = 'https://x.supabase.co';
+jest.mock('@/lib/env', () => ({ getEnv: () => ({ EXPO_PUBLIC_SUPABASE_URL: mockServer }) }));
 jest.mock('../account/after-sign-in', () => ({
   finishSignIn: jest.fn(),
   cancelSignIn: jest.fn(),
@@ -42,6 +46,7 @@ function wrap({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockServer = 'https://x.supabase.co';
   send.mockResolvedValue(undefined);
   verify.mockResolvedValue('user-1');
   firstName.mockResolvedValue('Ada');
@@ -243,4 +248,17 @@ it('swiping the sheet away drops what the person started when not signed in', as
   await render(<SignInScreen />, { wrapper: wrap });
   await screen.unmount();
   expect(settleSignIn).toHaveBeenCalledWith(false);
+});
+
+it('in the demo, says no real email was sent and opens the test inbox', async () => {
+  mockServer = 'http://192.168.0.5:54321';
+  await reachCodeStep();
+  expect(screen.getByText(/no real email is sent/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Open the test inbox' }));
+  expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('http://192.168.0.5:54324');
+});
+
+it('with a real server, the test inbox is never mentioned', async () => {
+  await reachCodeStep();
+  expect(screen.queryByText(/test inbox/)).toBeNull();
 });

@@ -42,6 +42,7 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **24 December 2026 (owner's phone check): the demo says where its codes are, and shows a logo page.** `npm run demo` sends no real email, and nothing on the phone said so. The code step now says it and opens the test inbox, only in development with a local server. Expo Go replaces an app's opening screen with its own, so there we show a copy for just over a second. An installed app has the real one.
 - **24 December 2026 (owner): sample stays have photos.** docs/04 said not to download photos of real properties. The owner asked for suitable photos, because this is a portfolio project and grey boxes look unfinished. Only CC0 photos are used, so they can be shared in a public repo; each one's source is in `data/sample-photos.json`. They keep the `samples/` path, so the "Sample stay" label and the rule that a real import can't use them both still work.
 - **24 December 2026 (Phase 11 reviews): a payment settled by hand is final.** `settle_payment_by_hand()` now marks the payment itself, before the refund in Paystack's dashboard. Before, it only wrote a note, and a payment message arriving later could still have booked the stay for a guest who had their money back.
 - **24 December 2026 (Phase 11 reviews): a late payment is refunded once check-in day has passed.** Before, it could confirm a stay whose first night was gone. A guest who pays while the hold still runs is confirmed as before.
