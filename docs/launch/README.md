@@ -36,7 +36,7 @@ Free to start: Paystack test account, Expo account, Firebase project (Android no
 
 ## 3. Create the production project
 
-Claude Code can do most of this with you, but only when you ask for each step.
+Most of this is done by scripts. Run each step on purpose, one at a time.
 
 - [ ] Create a Supabase project used for nothing else, on a plan with backups
 - [ ] Deploy the server functions **first**, then apply the database migrations. Keep that order for every later update too

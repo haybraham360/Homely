@@ -1,6 +1,6 @@
 # Search parser prompt
 
-Used by `supabase/functions/search`. The text between the markers is the system prompt. The parts in `{{ }}` are filled in by the server. After any change to it, run the search tests (`/search-evals`).
+Used by `supabase/functions/search`. The text between the markers is the system prompt. The parts in `{{ }}` are filled in by the server. After any change to it, run the search tests (`npm run evals`).
 
 Keep the fixed part first and the changing part (`Today` onwards) last, so the fixed part can be cached.
 

@@ -2,29 +2,29 @@
 
 ## Secrets
 
-| Value | Where |
-|---|---|
-| `EXPO_PUBLIC_SUPABASE_URL`, publishable key | App. Safe to be public |
-| Google Maps keys | App. Restrict to our app ids and to the Maps SDKs |
-| Supabase secret key, Claude key, Paystack secret and webhook secret | Edge Function secrets only |
-| Anything else | Never in Git, chat, logs or screenshots |
+| Value                                                               | Where                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------- |
+| `EXPO_PUBLIC_SUPABASE_URL`, publishable key                         | App. Safe to be public                            |
+| Google Maps keys                                                    | App. Restrict to our app ids and to the Maps SDKs |
+| Supabase secret key, Claude key, Paystack secret and webhook secret | Edge Function secrets only                        |
+| Anything else                                                       | Never in Git, chat, logs or screenshots           |
 
 If a secret leaks, replace it first and investigate second.
 
 ## What could go wrong
 
-| Risk | Protection |
-|---|---|
-| Someone changes the price in the app | Price comes from SQL. The app's number is only compared |
-| Fake "payment succeeded" call | Signature check, then reading it back from Paystack |
-| Two people book the same dates | Exclusion constraint |
-| Finding out where a host lives | Address in a separate table. Public location is moved |
-| Reading other people's chats | Row level security, plus a test as a third person |
-| Someone makes themselves an operator | No write access to `user_roles` |
-| Instructions hidden in a search | Claude can only fill in filters |
-| Running up the Claude bill | Rate limits, a daily limit, and a spending cap on the account |
-| Host asks for payment outside the app | Warning in chat, report button |
-| Fake stays | Operators check every stay before import |
+| Risk                                  | Protection                                                    |
+| ------------------------------------- | ------------------------------------------------------------- |
+| Someone changes the price in the app  | Price comes from SQL. The app's number is only compared       |
+| Fake "payment succeeded" call         | Signature check, then reading it back from Paystack           |
+| Two people book the same dates        | Exclusion constraint                                          |
+| Finding out where a host lives        | Address in a separate table. Public location is moved         |
+| Reading other people's chats          | Row level security, plus a test as a third person             |
+| Someone makes themselves an operator  | No write access to `user_roles`                               |
+| Instructions hidden in a search       | Claude can only fill in filters                               |
+| Running up the Claude bill            | Rate limits, a daily limit, and a spending cap on the account |
+| Host asks for payment outside the app | Warning in chat, report button                                |
+| Fake stays                            | Operators check every stay before import                      |
 
 ## Approximate location
 
@@ -53,4 +53,4 @@ Apple requires apps with accounts to let people start deletion inside the app: h
 
 ## Before every release
 
-Run `security-reviewer`. Check for secrets in the built app, run a dependency audit, run Supabase's security advisor, and rerun the access tests. The advisor may flag the `public_profiles` view. That is deliberate: it exposes only first name and photo, and only of hosts, the person asking, and people they are talking to.
+Do a security review. Check for secrets in the built app, run a dependency audit, run Supabase's security advisor, and rerun the access tests. The advisor may flag the `public_profiles` view. That is deliberate: it exposes only first name and photo, and only of hosts, the person asking, and people they are talking to.

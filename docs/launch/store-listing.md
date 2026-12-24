@@ -68,7 +68,7 @@ The same facts as [the privacy policy](privacy-policy.md). If one changes, chang
 
 - **Signing in** uses a code sent by email, which a reviewer can't receive. So one account of ours has a password:
   1. Choose an address used for nothing else, and put it in `EXPO_PUBLIC_REVIEW_EMAIL` before building the app. It isn't secret.
-  2. Run `npm run reviewer -- open --email <address> --project <name>` yourself, not through Claude Code, because it shows the password.
+  2. Run `npm run reviewer -- open --email <address> --project <name>` yourself, in your own terminal, because it shows the password.
   3. Put the address and password in each store's sign-in form, and nowhere else. Add: "Type this email under Sign in, and the app asks for the password."
   4. When the review ends, run the same with `close`. Open it again for the next version. A new password replaces the old one, so update both stores.
   5. If a reviewer says the password fails, they may have changed it or deleted the account to test that. Run `open` again and update both stores.

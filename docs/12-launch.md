@@ -1,10 +1,11 @@
 # 12. Launch
 
-**Real money must not move until every line in "Must be true" is ticked.** The owner ticks the business lines, not Claude Code.
+**Real money must not move until every line in "Must be true" is ticked.** Only the owner ticks the business lines.
 
 ## Must be true
 
 **Stays**
+
 - [ ] Only real stays are in production, each seen or video-checked by our team
 - [ ] Each host has agreed in writing to be listed, to the price, and to the payout terms
 - [ ] Each host has shown they own the place or may let it for short stays
@@ -12,6 +13,7 @@
 - [ ] `allow_sample_listings` is false, and searching production shows no sample stays
 
 **Money**
+
 - [ ] The business is registered, and Paystack has approved it for live payments
 - [ ] An accountant has confirmed the tax rules, and `tax_rules` matches
 - [ ] A lawyer has confirmed that we may collect guests' money and pay hosts later
@@ -19,6 +21,7 @@
 - [ ] Someone is responsible for payouts and failed refunds every day
 
 **Law and trust**
+
 - [ ] Terms, privacy policy, cancellation rules and host agreement are reviewed by a lawyer and public
 - [ ] Data protection advice taken (docs/10)
 - [ ] State rules checked for every state we list in
@@ -26,6 +29,7 @@
 - [ ] The name "Homely" is cleared for use, with domain and app names secured
 
 **Technology**
+
 - [ ] Phase 11 is done, and all five reviewers report nothing serious
 - [ ] Production uses its own Supabase project, on a plan with backups, and a restore has been tried
 - [ ] Alerts reach a person for payment mismatches, failed refunds, failed jobs and errors
