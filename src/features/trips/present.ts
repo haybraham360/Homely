@@ -72,6 +72,23 @@ export function tripsIn(trips: Trip[], tab: TripTab, today: IsoDate, nowMs: numb
     .sort((a, b) => way * compareDates(a.check_in, b.check_in));
 }
 
+/** The person's own unfinished booking, when that is what makes these dates look taken. */
+export function ownHold(
+  trips: Trip[],
+  listingId: string,
+  dates: { checkIn: IsoDate; checkOut: IsoDate },
+  nowMs: number,
+): Trip | undefined {
+  return trips.find(
+    (t) =>
+      t.status === 'held' &&
+      t.listing_id === listingId &&
+      Date.parse(t.hold_expires_at) > nowMs &&
+      compareDates(t.check_in, dates.checkOut) < 0 &&
+      compareDates(t.check_out, dates.checkIn) > 0,
+  );
+}
+
 export function guestsWords(guests: number): string {
   return guests === 1 ? '1 guest' : `${guests} guests`;
 }

@@ -125,12 +125,19 @@ export default function MapView({
 type MarkerProps = {
   coordinate: Point;
   onPress?: () => void;
+  accessibilityLabel?: string;
   zIndex?: number;
   children?: ReactNode;
 };
 
 /** Any view, standing on its point as on the phone. */
-export function Marker({ coordinate, onPress, zIndex = 0, children }: MarkerProps) {
+export function Marker({
+  coordinate,
+  onPress,
+  accessibilityLabel,
+  zIndex = 0,
+  children,
+}: MarkerProps) {
   const map = use(OnMap);
   const [spot] = useState(() => {
     const el = document.createElement('div');
@@ -157,6 +164,23 @@ export function Marker({ coordinate, onPress, zIndex = 0, children }: MarkerProp
   useEffect(() => {
     pin.current?.setLatLng([latitude, longitude]).setZIndexOffset(zIndex * 1000);
   }, [map, latitude, longitude, zIndex]);
+
+  // Leaflet hears only taps, so the Tab, Enter and Space keys are answered here.
+  useEffect(() => {
+    if (!accessibilityLabel) return;
+    spot.setAttribute('tabindex', '0');
+    spot.setAttribute('role', 'button');
+    spot.setAttribute('aria-label', accessibilityLabel);
+  }, [spot, accessibilityLabel]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      pressed();
+    };
+    spot.addEventListener('keydown', key);
+    return () => spot.removeEventListener('keydown', key);
+  }, [spot]);
 
   return createPortal(children, spot);
 }

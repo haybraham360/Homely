@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { compareDates, todayInLagos } from '@/lib/dates';
 import { toPhoto } from '@/lib/photos';
 import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
+import { useOwnHold } from '@/features/trips/hooks';
 import { Alert } from '@/ui/alert';
 import { Avatar } from '@/ui/avatar';
 import { BookingBar } from '@/ui/booking-bar';
@@ -45,6 +46,7 @@ import {
   orderFeatures,
   quoteNote,
   refundLines,
+  OWN_HOLD_NOTE,
   TAKEN_NOTE,
   whereLine,
   chosenDatesLine,
@@ -158,6 +160,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   const taken = useTaken(stay.id, today, true);
   const takenSet = useMemo(() => new Set(taken.data ?? []), [taken.data]);
   const isTaken = dates !== null && datesTaken(dates, takenSet);
+  const hold = useOwnHold(session?.user.id, stay.id, isTaken ? dates : null);
   const searchedDates =
     filters?.check_in && filters.check_out
       ? { checkIn: filters.check_in, checkOut: filters.check_out }
@@ -190,15 +193,21 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   const offline = [quote, taken, rules, tags].some((q) => q.fetchStatus === 'paused');
   const waiting = dates !== null && !isTaken && !quoteError && !quote.data && !offline;
   const barNote = isTaken
-    ? TAKEN_NOTE
+    ? hold
+      ? OWN_HOLD_NOTE
+      : TAKEN_NOTE
     : quoteError
       ? quoteNote(quoteError, stay)
       : offline && dates
         ? "You're offline. We'll get the price when you're back."
         : undefined;
   // What the bar's button does depends on what is wrong.
-  const action: { label: string; run: () => void; disabled?: boolean } =
-    !dates || isTaken || quoteError === 'invalid_nights' || quoteError === 'invalid_dates'
+  const action: { label: string; run: () => void; disabled?: boolean } = hold
+    ? {
+        label: 'Finish paying',
+        run: () => router.push({ pathname: '/trip/[id]', params: { id: hold.id } }),
+      }
+    : !dates || isTaken || quoteError === 'invalid_nights' || quoteError === 'invalid_dates'
       ? { label: 'Choose dates', run: openCalendar }
       : quoteError === 'unavailable'
         ? { label: 'Try again', run: () => void quote.refetch() }

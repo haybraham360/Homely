@@ -4,6 +4,7 @@ import {
   canCancel,
   cancelOffer,
   mapsUrl,
+  ownHold,
   refundWords,
   tripsIn,
   tripTab,
@@ -110,4 +111,22 @@ it('someone who paid twice is told about the extra apart from any cancellation',
   const cancelled = trip({ status: 'cancelled', extra_refunds });
   expect(refundWords(cancelled)).toBe('There was no refund for this cancellation.');
   expect(extraWords(cancelled)).not.toMatch(/still stands/);
+});
+
+describe('dates that are taken by your own unfinished booking', () => {
+  const held = trip({ status: 'held', paid: false, hold_expires_at: '2026-12-24T12:10:00Z' });
+  const find = (t: typeof held, checkIn = '2027-01-10', checkOut = '2027-01-12') =>
+    ownHold([t], 'stay-1', { checkIn, checkOut }, NOW)?.id;
+
+  it('is found while the hold lasts, for the dates it covers', () => {
+    expect(find(held)).toBe('trip-1');
+    expect(find(held, '2027-01-11', '2027-01-14')).toBe('trip-1');
+  });
+
+  it('is not found for other dates, another stay, or once the hold has ended or is booked', () => {
+    expect(find(held, '2027-01-12', '2027-01-14')).toBeUndefined();
+    expect(find({ ...held, listing_id: 'stay-2' })).toBeUndefined();
+    expect(find({ ...held, hold_expires_at: '2026-12-24T12:00:00Z' })).toBeUndefined();
+    expect(find({ ...held, status: 'confirmed' })).toBeUndefined();
+  });
 });

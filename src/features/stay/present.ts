@@ -315,6 +315,7 @@ export function datesTaken(dates: ChosenDates, taken: ReadonlySet<IsoDate>): boo
 }
 
 /** docs/06 wording for dates that were free when found but are taken now. */
+export const OWN_HOLD_NOTE = 'We are holding these dates for you. Pay to book them.';
 export const TAKEN_NOTE = 'Someone just booked these dates. Pick other dates to continue.';
 
 export type PlaceStep = { slug: string; name: string; kind: string };

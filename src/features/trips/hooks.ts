@@ -2,11 +2,12 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 
 import type { SessionState } from '@/features/account/session';
+import type { IsoDate } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
 import { fetchTrips } from './api';
 import { tripKeys } from './keys';
-import { asCancelled, type Trip } from './present';
+import { asCancelled, ownHold, type Trip } from './present';
 import { keepTrips, keptTrips } from './stored';
 
 async function isSignedIn(userId: string) {
@@ -67,6 +68,22 @@ export function useTrips({ userId, access }: Viewer) {
     refetch: async () =>
       access === 'signed-in' && (await live.refetch({ cancelRefetch: false })).isSuccess,
   };
+}
+
+/** Asked only when `dates` look taken: is it by this person's own unfinished booking? */
+export function useOwnHold(
+  userId: string | undefined,
+  listingId: string,
+  dates: { checkIn: IsoDate; checkOut: IsoDate } | null,
+) {
+  return useQuery({
+    queryKey: tripKeys.list(userId ?? ''),
+    queryFn: ({ client }) => loadAndKeep(userId ?? '', client),
+    enabled: Boolean(userId) && dates !== null,
+    // The hold may be newer than the trips last loaded.
+    staleTime: 0,
+    select: (trips) => (dates ? ownHold(trips, listingId, dates, Date.now()) : undefined),
+  }).data;
 }
 
 /**
