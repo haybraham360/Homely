@@ -29,7 +29,7 @@ We don't see or keep your card details: Paystack takes your payment. We don't as
 
 ## Who sees it
 
-- **Your host or guest** sees your first name and your messages. **If you are a host, anyone looking at your stay sees your first name.** Once you've paid for a booking, the app also shows your host your phone number, until the stay ends or is cancelled. If they call you, it stays in their call history.
+- **Your host or guest** sees your first name and your messages. **If you are a host, anyone looking at your stay sees your first name.** Once you've paid for a booking, the app also shows your host your phone number, until the stay ends, it is cancelled or you block them. If they call you, it stays in their call history.
 - **A stay's exact address and the host's phone** are shown only to guests with a confirmed booking, the host and our team. The map shows an approximate place.
 - **Our team**, when they need to run a booking, pay a host or handle a report.
 - **Companies that work for us**, only for their part:

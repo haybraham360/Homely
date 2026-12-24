@@ -93,5 +93,5 @@ A sheet over the current screen: Apple (iOS), Google, email code. Then ask for a
 Name, photo, phone, notifications, help, terms, privacy, sign out, delete account. "Hosting" appears only for hosts.
 
 ## Hosting
-- Upcoming bookings with guest first name, dates and guests, and "Call Ada" until the stay ends. Calendar to block and unblock dates. Messages. Money due and paid, read only.
+- Upcoming bookings with guest first name, dates and guests, and "Call Ada" until the stay ends or the guest blocks them. Calendar to block and unblock dates. Messages. Money due and paid, read only.
 - Hosts can't edit stays. "Need a change? Contact us."

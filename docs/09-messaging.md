@@ -13,7 +13,7 @@
 ## Report and block
 
 - **Report** a stay or conversation with a reason. Operators see it in the dashboard and aim to act within 24 hours.
-- **Block** stops messages both ways. It doesn't cancel a booking, so say that when it happens and offer support.
+- **Block** stops messages both ways, and hides a guest's phone from a host they block. It doesn't cancel a booking, so say that when it happens and offer support.
 - App stores expect both of these in apps where people message each other.
 
 ## Notifications

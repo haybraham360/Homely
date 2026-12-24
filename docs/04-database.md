@@ -29,7 +29,7 @@
 |---|---|---|---|---|
 | Published stays, photos | Read | Read | Read, plus own drafts | Read |
 | Exact address, phone | No | Only with a confirmed booking | Own stays | Read |
-| Guest's phone | No | Own | Paid bookings, until the stay ends | Read |
+| Guest's phone | No | Own | Paid bookings, until the stay ends or the guest blocks them | Read |
 | Bookings | No | Own | Own stays, once confirmed | Read |
 | Payments, refunds | No | Own, read only | No | Read |
 | Payouts | No | No | Own, read only | Read |
