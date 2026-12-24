@@ -163,8 +163,8 @@ describe('DateRangePicker', () => {
         months={1}
       />,
     );
-    // Checking out on the morning of a taken night is fine.
-    await fireEvent.press(screen.getByRole('button', { name: 'Monday 28 December 2026, taken' }));
+    // Checking out on the morning of a taken night is fine, so it isn't read out as taken.
+    await fireEvent.press(screen.getByRole('button', { name: 'Monday 28 December 2026' }));
     expect(onChange).toHaveBeenLastCalledWith({ checkIn: '2026-12-25', checkOut: '2026-12-28' });
   });
 });

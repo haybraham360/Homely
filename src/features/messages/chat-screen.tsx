@@ -16,6 +16,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
@@ -179,6 +180,7 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
       .map((m) => ({ kind: 'unsent' as const, m })),
     ...sent.map((m) => ({ kind: 'sent' as const, m })),
   ];
+  const reduceMotion = useReducedMotion();
   const list = useRef<ComponentRef<typeof FlatList<Item>>>(null);
   const [reporting, setReporting] = useState(false);
   const [remind, setRemind] = useState(false);
@@ -240,7 +242,7 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
     setRemind(warn);
     if (warn) AccessibilityInfo.announceForAccessibility(KEEP_PAYMENT_HERE);
     await addUnsent(userId, chat.id, body);
-    list.current?.scrollToOffset({ offset: 0, animated: true });
+    list.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     void sendWaiting(client, userId);
   }
   function remove(messageId: string) {

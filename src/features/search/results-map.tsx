@@ -1,9 +1,18 @@
 // The map view of Results (docs/07, Map): price pins for exactly the stays the list has
 // loaded, grouped where they overlap, with the same stays in a pull-up sheet.
 // Pins sit on each stay's public, moved point; the exact address is never sent to the app.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { formatNaira } from '@/lib/money';
 import type { ResolvedFilters } from '@/lib/search-contract';
@@ -74,11 +83,23 @@ const SheetCard = memo(function SheetCard({
       <StayCard
         stay={stay}
         onPress={() => onOpen(item.id)}
+        // Beside the map a shorter photo leaves room for the name and the total.
+        photoRatio={width ? 2.2 : undefined}
         onToggleSave={() => onToggleSave(item.id, !saved)}
       />
     </View>
   );
 });
+
+/** Android redraws a pin all the time unless told to stop, so it stops once `looks` is drawn. */
+function StillMarker({ looks, ...marker }: ComponentProps<typeof Marker> & { looks: string }) {
+  const [drawn, setDrawn] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setDrawn(looks), 500);
+    return () => clearTimeout(timer);
+  }, [looks]);
+  return <Marker {...marker} tracksViewChanges={drawn !== looks} />;
+}
 
 function GroupPin({ count }: { count: number }) {
   return (
@@ -120,6 +141,7 @@ export function ResultsMap({
   onEndReached,
 }: Props) {
   const { width } = useWindowDimensions();
+  const moveMs = useReducedMotion() ? 0 : 500;
   const mapRef = useRef<MapView>(null);
   const pagerRef = useRef<FlatList<ListingRow>>(null);
   // Fitted to the stays when the map opens. After that the person moves it.
@@ -147,13 +169,14 @@ export function ResultsMap({
     fittedKey.current = fitKey;
     if (listings.length === 0) return;
     fitting.current = true;
-    mapRef.current?.animateToRegion(regionFor(listings));
-  }, [fitKey, searching, listings]);
+    mapRef.current?.animateToRegion(regionFor(listings), moveMs);
+  }, [fitKey, searching, listings, moveMs]);
 
   // Keep the chosen stay's card in view when a pin is tapped.
   useEffect(() => {
-    if (chosenIndex >= 0) pagerRef.current?.scrollToIndex({ index: chosenIndex, animated: true });
-  }, [chosenIndex]);
+    if (chosenIndex >= 0)
+      pagerRef.current?.scrollToIndex({ index: chosenIndex, animated: moveMs > 0 });
+  }, [chosenIndex, moveMs]);
 
   function choose(id: string) {
     setSelected(id);
@@ -166,12 +189,15 @@ export function ResultsMap({
       choose(group.ids[0]!);
       return;
     }
-    mapRef.current?.animateToRegion({
-      latitude: group.latitude,
-      longitude: group.longitude,
-      latitudeDelta: region.latitudeDelta / 4,
-      longitudeDelta: region.longitudeDelta / 4,
-    });
+    mapRef.current?.animateToRegion(
+      {
+        latitude: group.latitude,
+        longitude: group.longitude,
+        latitudeDelta: region.latitudeDelta / 4,
+        longitudeDelta: region.longitudeDelta / 4,
+      },
+      moveMs,
+    );
   }
 
   function onMapPress(e: MapPressEvent) {
@@ -236,28 +262,30 @@ export function ResultsMap({
         {groups.map((g) => {
           if (g.ids.length > 1) {
             return (
-              <Marker
+              <StillMarker
                 key={g.key}
+                looks={String(g.ids.length)}
                 coordinate={{ latitude: g.latitude, longitude: g.longitude }}
                 onPress={() => openGroup(g)}
                 accessibilityLabel={`${g.ids.length} stays here`}
               >
                 <GroupPin count={g.ids.length} />
-              </Marker>
+              </StillMarker>
             );
           }
           const row = byId.get(g.ids[0]!)!;
           const price = pinPrice(row);
           return (
-            <Marker
+            <StillMarker
               key={g.key}
+              looks={`${price} ${chosen === row.id}`}
               coordinate={{ latitude: row.public_lat, longitude: row.public_lng }}
               onPress={() => choose(row.id)}
               accessibilityLabel={`${row.title}, ${formatNaira(price)}`}
               zIndex={chosen === row.id ? 2 : 1}
             >
               <PricePin priceKobo={price} selected={chosen === row.id} />
-            </Marker>
+            </StillMarker>
           );
         })}
       </MapView>

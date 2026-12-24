@@ -1,5 +1,6 @@
 // Saved stays, read and written straight to the database. Row level security allows only
 // your own saves, and only of stays you can see (migration 20261223150000).
+import { isOffline } from '@/lib/offline';
 import { supabase } from '@/lib/supabase';
 
 import type { SavedRow } from './present';
@@ -14,8 +15,7 @@ export class SavedError extends Error {
 }
 
 function toError(error: { code?: string; message?: string }): SavedError {
-  if (/network request failed|failed to fetch/i.test(error.message ?? ''))
-    return new SavedError('offline');
+  if (isOffline(error.message)) return new SavedError('offline');
   if (error.code === '42501') return new SavedError('not_available');
   return new SavedError('unavailable');
 }

@@ -21,10 +21,11 @@ import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Field, type FieldHandle } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
+import { NoConnection } from '@/ui/no-connection';
 import { Notice } from '@/ui/notice';
 import { PriceBreakdown } from '@/ui/price-breakdown';
 import { Screen } from '@/ui/screen';
-import { Skeleton } from '@/ui/skeleton';
+import { Loading, Skeleton } from '@/ui/skeleton';
 import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
@@ -65,7 +66,7 @@ export function readBookParams(p: Params) {
 
 export function BookScreen() {
   const params = readBookParams(useLocalSearchParams<Params>());
-  const { ready, session } = useSession();
+  const { ready, session, keptUserId } = useSession();
   if (!params) {
     return (
       <Screen title="Check and pay" header={back}>
@@ -81,7 +82,14 @@ export function BookScreen() {
   if (!ready) {
     return (
       <Screen title="Check and pay" header={back}>
-        <Skeleton height={160} />
+        <Loading what="this booking" height={160} />
+      </Screen>
+    );
+  }
+  if (!session && keptUserId) {
+    return (
+      <Screen title="Check and pay" header={back}>
+        <NoConnection />
       </Screen>
     );
   }
@@ -180,11 +188,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
     if (paused)
       return (
         <Screen title="Check and pay" header={back}>
-          <EmptyState
-            icon="wifi-off"
-            title="No connection"
-            message="You're offline. We'll load this when you're back."
-          />
+          <NoConnection />
         </Screen>
       );
     return (
@@ -208,7 +212,8 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
       </Screen>
     );
   }
-  if (stay.isError || quote.isError || rules.isError || profile.isError) {
+  // A quiet refresh that fails keeps what is loaded: the server checks the price again anyway.
+  if (!stay.data || !quote.data || !rules.data || !profile.data) {
     return (
       <Screen title="Check and pay" header={back}>
         <Notice

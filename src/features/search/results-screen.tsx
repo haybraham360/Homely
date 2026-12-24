@@ -14,9 +14,11 @@ import {
 import {
   ActivityIndicator,
   FlatList,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
+  useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -40,7 +42,7 @@ import { Text } from '@/ui/text';
 
 import { SearchError, type ListingRow, type SearchResult } from './api';
 import { unusedFields, FIELD_ORDER, usesField } from './edit';
-import { FilterEditor, PartPicker } from './editors';
+import { FilterEditor, PartPicker, PlacesPending } from './editors';
 import { usePlaces, useSearchResults, type SearchRequest } from './hooks';
 import {
   countLine,
@@ -96,20 +98,22 @@ export function ResultsScreen() {
   if (!request) {
     return (
       <SafeAreaView style={styles.page}>
-        <EmptyState
-          icon="search"
-          title="Start a search"
-          message={NOT_A_SEARCH}
-          action={{
-            label: 'Search',
-            // Text from a link is put in the box, never run until the person presses Search.
-            onPress: () =>
-              router.replace({
-                pathname: '/search',
-                params: params.text ? { text: params.text.slice(0, 300) } : {},
-              }),
-          }}
-        />
+        <ScrollView contentContainerStyle={styles.header}>
+          <EmptyState
+            icon="search"
+            title="Start a search"
+            message={NOT_A_SEARCH}
+            action={{
+              label: 'Search',
+              // Text from a link is put in the box, never run until the person presses Search.
+              onPress: () =>
+                router.replace({
+                  pathname: '/search',
+                  params: params.text ? { text: params.text.slice(0, 300) } : {},
+                }),
+            }}
+          />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -143,6 +147,8 @@ function Results({
   const first: SearchResult | undefined = query.data?.pages[0];
   // With no connection, TanStack pauses the request instead of failing it.
   const paused = query.fetchStatus === 'paused';
+  // Asked for with no connection: what is on screen is still the search before it.
+  const waiting = paused && (!first || query.isPlaceholderData);
   const searching = (query.isPending || query.isPlaceholderData) && !paused;
   const shown = first ?? lastGood;
 
@@ -153,10 +159,10 @@ function Results({
       .filter((l) => !seen.has(l.id) && seen.add(l.id));
   }, [query.data]);
 
-  const filters = shown?.filters ?? request.filters;
+  const filters = (waiting ? request.filters : null) ?? shown?.filters ?? request.filters;
   // While searching, show the guest's own words; otherwise the last sentence that worked.
   const pieces: SentencePiece[] =
-    searching && request.text !== null
+    (searching || waiting) && request.text !== null
       ? [{ kind: 'text', text: request.text }]
       : shown
         ? toPieces(shown.sentence)
@@ -164,6 +170,8 @@ function Results({
 
   function run(next: Omit<SearchRequest, 'id'>, field?: Field, keepMapView = false) {
     if (!keepMapView) setMapFitKey(request.id + 1);
+    setOneLine(false);
+    lastY.current = 0;
     setEditing(null);
     setPicker(null);
     if (first) setLastGood(first);
@@ -190,13 +198,16 @@ function Results({
     setVisible(new Set(viewableItems.map((v) => String(v.key))));
   }, []);
 
-  const error =
-    query.error instanceof SearchError
-      ? query.error.code
-      : query.isError
-        ? 'unavailable'
-        : paused && !first
-          ? 'offline'
+  // Only the next page failed: the stays already here are fine, and it is said under them.
+  const moreFailed = query.isFetchNextPageError;
+  const error = waiting
+    ? 'offline'
+    : moreFailed
+      ? null
+      : query.error instanceof SearchError
+        ? query.error.code
+        : query.isError
+          ? 'unavailable'
           : null;
 
   // Tell screen reader users when a search starts and how it ended.
@@ -256,12 +267,14 @@ function Results({
   function loadMore() {
     if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
   }
+  // At large text sizes the sentence would push the stays off the screen, so it scrolls by itself.
+  const { height, fontScale } = useWindowDimensions();
+  const Top = fontScale > 1.3 ? ScrollView : View;
   const resultFilters = first?.filters ?? null;
   const onOpenStayFromMap = useCallback(
     (id: string) => openStay(id, resultFilters ?? request.filters ?? EMPTY_FILTERS),
     [resultFilters, request.filters],
   );
-  // The map stays up while a "Search this area" search runs, so it doesn't jump away.
   // The map stays up while a search runs and when an area has nothing, so it doesn't jump away.
   const mapActive =
     mode === 'map' &&
@@ -280,16 +293,18 @@ function Results({
     );
   } else if (first?.outcome === 'not_a_search') {
     body = (
-      <EmptyState
-        icon="search"
-        title="Tell us more"
-        message={NOT_A_SEARCH}
-        action={{ label: 'Type a search', onPress: () => setFollowUpOpen(true) }}
-      />
+      <ScrollView contentContainerStyle={styles.header}>
+        <EmptyState
+          icon="search"
+          title="Tell us more"
+          message={NOT_A_SEARCH}
+          action={{ label: 'Type a search', onPress: () => setFollowUpOpen(true) }}
+        />
+      </ScrollView>
     );
   } else if (first?.outcome === 'nothing_found') {
     body = (
-      <View style={styles.header}>
+      <ScrollView contentContainerStyle={styles.header}>
         {noticeLines(first).length > 0 ? <Notice messages={noticeLines(first)} /> : null}
         <EmptyState
           icon="search"
@@ -297,12 +312,13 @@ function Results({
           message={NOTHING_FOUND}
           action={{ label: 'Change search', onPress: () => setPicker('all') }}
         />
-      </View>
+      </ScrollView>
     );
   } else if (first?.outcome === 'place_not_covered') {
     body = (
-      <View style={styles.header}>
+      <ScrollView contentContainerStyle={styles.header}>
         <Notice messages={noticeLines(first)} />
+        {places.isPending ? <PlacesPending paused={places.fetchStatus === 'paused'} /> : null}
         {places.isError ? (
           <Button label="Show cities again" variant="quiet" onPress={() => void places.refetch()} />
         ) : null}
@@ -325,13 +341,18 @@ function Results({
             />
           ))}
         </View>
-      </View>
+      </ScrollView>
     );
   }
 
   return (
     <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
-      <View style={styles.top}>
+      <Top
+        style={Top === ScrollView ? { maxHeight: height * 0.4, flexGrow: 0 } : styles.top}
+        {...(Top === ScrollView
+          ? { contentContainerStyle: styles.top, keyboardShouldPersistTaps: 'handled' as const }
+          : {})}
+      >
         <View style={styles.barRow}>
           <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
           <View style={styles.bar}>
@@ -374,7 +395,7 @@ function Results({
             maxLength={300}
           />
         ) : null}
-      </View>
+      </Top>
 
       {mapActive && filters ? (
         <ResultsMap
@@ -396,12 +417,14 @@ function Results({
       ) : (
         (body ?? (
           <FlatList
+            testID="results-list"
             data={listings}
             keyExtractor={(item) => item.id}
             ListHeaderComponent={header}
             renderItem={renderItem}
             extraData={visible}
-            onEndReached={loadMore}
+            // After a failure it waits for "Try again", rather than asking at every scroll.
+            onEndReached={moreFailed ? undefined : loadMore}
             onEndReachedThreshold={0.6}
             ListFooterComponent={
               query.isFetchingNextPage ? (
@@ -410,6 +433,14 @@ function Results({
                   color={colors.indigo}
                   style={styles.more}
                 />
+              ) : moreFailed ? (
+                <View style={styles.header}>
+                  <Notice
+                    tone="error"
+                    messages="We couldn't load more stays."
+                    action={{ label: 'Try again', onPress: loadMore }}
+                  />
+                </View>
               ) : undefined
             }
             onScroll={onScroll}

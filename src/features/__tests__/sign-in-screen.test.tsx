@@ -99,7 +99,7 @@ it('a new person is asked for a first name first', async () => {
 });
 
 it('offline says so in plain words', async () => {
-  send.mockRejectedValue({ name: 'AuthRetryableFetchError' });
+  send.mockRejectedValue({ name: 'AuthRetryableFetchError', message: 'fetch failed: no route' });
   await render(<SignInScreen />, { wrapper: wrap });
   await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
   await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));

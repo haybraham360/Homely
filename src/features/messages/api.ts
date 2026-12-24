@@ -1,6 +1,7 @@
 // Reading and writing chats. Row level security decides who may; this only asks.
 import { onlineManager } from '@tanstack/react-query';
 
+import { isOffline } from '@/lib/offline';
 import { supabase } from '@/lib/supabase';
 
 import type { Conversation, Message, Problem, StartErrorCode, Unsent } from './present';
@@ -124,7 +125,7 @@ export async function startConversation(listingId: string): Promise<string> {
     .rpc('start_conversation', { p_listing: listingId })
     .abortSignal(limited());
   if (!error) return data;
-  if (status === 0) throw new StartError('offline');
+  if (status === 0) throw new StartError(isOffline(error.message) ? 'offline' : 'unavailable');
   if (status === 401) throw new StartError('sign_in_required');
   throw new StartError(START_CODES.find((c) => c === error.message) ?? 'unavailable');
 }

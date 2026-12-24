@@ -35,6 +35,7 @@ import type { QuoteErrorCode, Stay, StayError } from './api';
 import { useAvailable, useQuote, useRefundRules, useStay, useTagLabels, useTaken } from './hooks';
 import {
   bookingBar,
+  calendarWords,
   datesTaken,
   factsLine,
   houseRules,
@@ -129,7 +130,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undefined }) {
   const today = todayInLagos();
-  const { session } = useSession();
+  const { session, keptUserId } = useSession();
   const filters = useMemo(() => filtersFromParam(rawFilters), [rawFilters]);
   const [dates, setDates] = useState<ChosenDates | null>(() =>
     filters?.check_in && filters.check_out
@@ -138,6 +139,9 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   );
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<DateRange>({});
+  const [restarted, setRestarted] = useState(false);
+  const calendarHint = calendarWords(draft, restarted, stay, today);
+  useAnnounce(picking && draft.checkIn && !draft.checkOut ? calendarHint : undefined);
   const [allFeatures, setAllFeatures] = useState(false);
   const [fullDescription, setFullDescription] = useState(false);
   // Measured from a hidden full copy, so "Read more" shows whenever the text is really cut.
@@ -182,6 +186,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   const quoteError = quote.isError ? (quote.error as StayError<QuoteErrorCode>).code : null;
   // With no connection TanStack pauses requests; say so instead of waiting quietly.
   const offline = [quote, taken, rules, tags].some((q) => q.fetchStatus === 'paused');
+  const waiting = dates !== null && !isTaken && !quoteError && !quote.data && !offline;
   const barNote = isTaken
     ? TAKEN_NOTE
     : quoteError
@@ -208,6 +213,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
 
   function openCalendar() {
     setDraft(dates ? { checkIn: dates.checkIn, checkOut: dates.checkOut } : {});
+    setRestarted(false);
     setPicking(true);
   }
 
@@ -223,7 +229,8 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
         guests: String(guests),
       },
     };
-    if (session) router.push(href);
+    // Signed in but offline: the booking page says so, rather than asking to sign in again.
+    if (session || keptUserId) router.push(href);
     else askToSignIn(() => router.push(href));
   }
 
@@ -299,7 +306,9 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
           {host ? (
             <View style={styles.host} accessible accessibilityLabel={`Hosted by ${host}`}>
               <Avatar name={host} photoUri={null} />
-              <Text variant="heading">Hosted by {host}</Text>
+              <Text variant="heading" style={styles.hostName}>
+                Hosted by {host}
+              </Text>
             </View>
           ) : null}
           {host ? (
@@ -388,9 +397,10 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
                 <Text key={l}>{l}</Text>
               ))
             ) : rules.isError ? (
-              <Text color="soft">
-                We couldn&apos;t load the cancellation rules. Try again in a moment.
-              </Text>
+              <>
+                <Text color="soft">We couldn&apos;t load the cancellation rules.</Text>
+                <Button variant="quiet" label="Try again" onPress={() => void rules.refetch()} />
+              </>
             ) : (
               <Skeleton height={60} />
             )}
@@ -413,12 +423,13 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
       </ScrollView>
 
       <BookingBar
-        price={bar.price}
-        caption={bar.caption}
+        // With dates chosen, never a price that isn't the full total.
+        price={waiting ? 'Getting the total' : bar.price}
+        caption={waiting ? 'All fees included' : bar.caption}
         actionLabel={action.label}
         onAction={action.run}
         disabled={action.disabled}
-        loading={dates !== null && !isTaken && !quoteError && quote.isFetching}
+        loading={waiting || (dates !== null && !isTaken && !quoteError && quote.isFetching)}
         note={barNote}
       />
 
@@ -436,7 +447,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
         visible={picking}
         onClose={() => setPicking(false)}
         title="Choose dates"
-        description="Crossed-out nights are taken."
+        description={calendarHint}
         primaryLabel="Use these dates"
         primaryDisabled={!draft.checkIn || !draft.checkOut}
         onPrimary={() => {
@@ -453,7 +464,13 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
       >
         <DateRangePicker
           value={draft}
-          onChange={setDraft}
+          onChange={(next) => {
+            // A check-out that isn't possible starts again from that day.
+            setRestarted(
+              Boolean(draft.checkIn && !draft.checkOut && next.checkIn && !next.checkOut),
+            );
+            setDraft(next);
+          }}
           today={today}
           unavailable={taken.data ? takenSet : NO_NIGHTS}
           maxNights={stay.max_nights}
@@ -523,6 +540,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: hairline,
     borderColor: colors.pale,
   },
+  hostName: { flexShrink: 1 },
   gap: { gap: space.s },
   measure: { position: 'absolute', opacity: 0, left: 0, right: 0 },
   link: { minHeight: minTouch, justifyContent: 'center', alignSelf: 'flex-start' },

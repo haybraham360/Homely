@@ -1,6 +1,8 @@
 // Rules and wording for signing in with an emailed 6-digit code (docs/07, Sign in).
 import { z } from 'zod';
 
+import { isOffline } from '@/lib/offline';
+
 type Checked = { ok: true; value: string } | { ok: false; error: string };
 
 export const RESEND_SECONDS = 60;
@@ -35,9 +37,7 @@ export type SignInErrorCode =
 /** Turns whatever Supabase Auth threw into one of our codes. Never shows the raw error. */
 export function signInErrorCode(error: unknown): SignInErrorCode {
   const e = (error ?? {}) as { code?: unknown; name?: unknown; message?: unknown };
-  if (e.name === 'AuthRetryableFetchError') return 'offline';
-  // A failed connection is a TypeError from fetch, or the same words in a database error.
-  if (/network request failed|failed to fetch/i.test(String(e.message ?? ''))) return 'offline';
+  if (isOffline(String(e.message ?? ''))) return 'offline';
   switch (e.code) {
     case 'otp_expired':
       return 'code_wrong';

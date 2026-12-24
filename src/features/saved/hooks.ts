@@ -67,7 +67,8 @@ function saveAfterSignIn(queryClient: QueryClient, id: string) {
  */
 export function useSaveToggle() {
   const queryClient = useQueryClient();
-  const userId = useUserId();
+  const { session, keptUserId } = useSession();
+  const userId = session?.user.id ?? null;
   const ids = useSavedIds();
 
   const { mutate } = useMutation({
@@ -97,6 +98,12 @@ export function useSaveToggle() {
 
   const toggle = useCallback(
     (id: string, save: boolean, onFailed?: () => void) => {
+      if (!userId && keptUserId) {
+        // Signed in, but it can't be renewed without a connection.
+        tellFailed(new SavedError('offline'), save);
+        onFailed?.();
+        return;
+      }
       if (!userId) {
         // Saving asks for an account, then finishes the save (BUILD_PLAN Phase 6).
         if (save) askToSignIn(() => saveAfterSignIn(queryClient, id));
@@ -104,7 +111,7 @@ export function useSaveToggle() {
       }
       mutate({ id, save, user: userId }, { onError: onFailed });
     },
-    [userId, queryClient, mutate],
+    [userId, keptUserId, queryClient, mutate],
   );
 
   return { savedIds: ids.data, toggle };

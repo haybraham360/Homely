@@ -28,10 +28,19 @@ type Props = {
   size?: 'large' | 'compact';
   /** False while the card is off screen, so only its first photo loads. */
   active?: boolean;
+  /** Photo width divided by height, when the usual one is too tall. */
+  photoRatio?: number;
 };
 
 /** Photos with text below, no box around them. */
-export function StayCard({ stay, onPress, onToggleSave, size = 'large', active = true }: Props) {
+export function StayCard({
+  stay,
+  onPress,
+  onToggleSave,
+  size = 'large',
+  active = true,
+  photoRatio,
+}: Props) {
   const compact = size === 'compact';
   const words = [
     stay.sample ? 'Sample stay' : null,
@@ -47,7 +56,7 @@ export function StayCard({ stay, onPress, onToggleSave, size = 'large', active =
       <PhotoSwiper
         photos={stay.photos}
         title={stay.title}
-        aspectRatio={compact ? 1.15 : 4 / 3}
+        aspectRatio={photoRatio ?? (compact ? 1.15 : 4 / 3)}
         active={active}
         swipe={!compact}
         onPress={onPress}

@@ -1,5 +1,6 @@
 // What a host sees and may change (docs/07, Hosting). The database gives each host only their own.
 import { addDays, type IsoDate } from '@/lib/dates';
+import { isOffline } from '@/lib/offline';
 import { supabase } from '@/lib/supabase';
 
 import { nightsIn, type Booking, type Money, type Nights, type Stay } from './present';
@@ -74,7 +75,5 @@ export async function changeNights(stayId: string, { kind, from, to }: Change): 
   });
   if (!error) return;
   if (error.message === 'dates_booked') throw new ChangeError('dates_booked');
-  throw new ChangeError(
-    /network request failed|failed to fetch/i.test(error.message) ? 'offline' : 'unavailable',
-  );
+  throw new ChangeError(isOffline(error.message) ? 'offline' : 'unavailable');
 }

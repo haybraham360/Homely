@@ -125,7 +125,12 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.white },
   box: { gap: space.s, marginTop: space.xl },
   section: { marginTop: space.xxl },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   row: {
     minHeight: minTouch,
     justifyContent: 'center',

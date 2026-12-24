@@ -1,16 +1,17 @@
 // Saved stays: one simple list, newest first (docs/01, docs/07).
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { stayHref } from '@/features/stay/stay-params';
 import { space } from '@/theme';
 import { EmptyState } from '@/ui/empty-state';
+import { NoConnection } from '@/ui/no-connection';
 import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
-import { Skeleton } from '@/ui/skeleton';
+import { Loading, Skeleton } from '@/ui/skeleton';
 import { StayCard, type StayCardData } from '@/ui/stay-card';
 import { useAnnounce } from '@/ui/use-announce';
 
@@ -21,20 +22,24 @@ import { listErrorWords, toSavedCard } from './present';
 const EMPTY_MESSAGE = 'Tap the heart on a stay to keep it here.';
 
 export function SavedScreen() {
-  const { ready, session } = useSession();
+  const { ready, session, keptUserId } = useSession();
   return (
     <Screen title="Saved" scroll={false}>
       {!ready ? (
-        <Skeleton height={96} />
+        <Loading what="saved stays" height={96} />
       ) : session ? (
         <SavedList />
+      ) : keptUserId ? (
+        <NoConnection />
       ) : (
-        <EmptyState
-          icon="heart"
-          title="No saved stays yet"
-          message={`${EMPTY_MESSAGE} Saved on another phone? Sign in to see them here.`}
-          action={{ label: 'Sign in', onPress: () => askToSignIn() }}
-        />
+        <ScrollView>
+          <EmptyState
+            icon="heart"
+            title="No saved stays yet"
+            message={`${EMPTY_MESSAGE} Saved on another phone? Sign in to see them here.`}
+            action={{ label: 'Sign in', onPress: () => askToSignIn() }}
+          />
+        </ScrollView>
       )}
     </Screen>
   );
@@ -45,6 +50,7 @@ function SavedList() {
   const heart = useSaveToggle();
   // Stays removed here leave the list at once, and come back if removing fails.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [pulled, setPulled] = useState(false);
   const [said, setSaid] = useState<string | undefined>();
   useAnnounce(said);
 
@@ -63,13 +69,7 @@ function SavedList() {
   if (saved.isPending) {
     // Paused means offline with nothing loaded yet.
     if (saved.fetchStatus === 'paused') {
-      return (
-        <EmptyState
-          icon="wifi-off"
-          title="No connection"
-          message="You're offline. We'll load this when you're back."
-        />
-      );
+      return <NoConnection />;
     }
     return (
       <View
@@ -88,12 +88,14 @@ function SavedList() {
     : null;
   if (errorWords && !saved.data) {
     return (
-      <EmptyState
-        icon="alert-circle"
-        title={errorWords.title}
-        message={errorWords.message}
-        action={{ label: 'Try again', onPress: () => void saved.refetch() }}
-      />
+      <ScrollView>
+        <EmptyState
+          icon="alert-circle"
+          title={errorWords.title}
+          message={errorWords.message}
+          action={{ label: 'Try again', onPress: () => void saved.refetch() }}
+        />
+      </ScrollView>
     );
   }
 
@@ -111,8 +113,12 @@ function SavedList() {
       data={stays}
       keyExtractor={(stay) => stay.id}
       contentContainerStyle={styles.list}
-      onRefresh={() => void saved.refetch()}
-      refreshing={saved.isRefetching}
+      // The spinner is for a pull, not for the quiet check after a heart.
+      onRefresh={() => {
+        setPulled(true);
+        void saved.refetch().finally(() => setPulled(false));
+      }}
+      refreshing={pulled}
       // A failed refresh keeps the list and says so above it (docs/06: last results kept).
       ListHeaderComponent={
         errorWords ? (
@@ -121,6 +127,8 @@ function SavedList() {
             messages={errorWords.message}
             action={{ label: 'Try again', onPress: () => void saved.refetch() }}
           />
+        ) : saved.fetchStatus === 'paused' ? (
+          <Notice tone="warning" messages="You're offline. This is what we last loaded." />
         ) : undefined
       }
       renderItem={({ item }) => (

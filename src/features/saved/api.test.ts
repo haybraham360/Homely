@@ -55,7 +55,7 @@ describe('saveStay', () => {
 
   it('a failed connection is offline', async () => {
     mock.chain.insert.mockResolvedValue({
-      error: { message: 'TypeError: Network request failed' },
+      error: { message: 'FetchError: fetch failed: Unable to resolve host' },
     });
     await expect(saveStay('stay-1')).rejects.toEqual(new SavedError('offline'));
   });

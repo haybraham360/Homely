@@ -164,6 +164,8 @@ function Calendar({
         }
         value={range}
         onChange={(next) => {
+          // While a change is being saved, a new choice would be wiped when it finishes.
+          if (change.isPending) return;
           // A tap past a booking can't end the range, so it starts a new one.
           setRestarted(
             Boolean(

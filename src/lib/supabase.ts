@@ -22,6 +22,8 @@ export const supabase = createClient<Database>(
   env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   {
     global: { fetch: timedFetch() },
+    // TanStack Query tries a failed read once more. Trying here as well made people wait.
+    db: { retry: false },
     auth: {
       ...(onServer ? {} : { storage: AsyncStorage }),
       storageKey: AUTH_STORAGE_KEY,

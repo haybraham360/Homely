@@ -77,7 +77,8 @@ const Day = memo(function Day({
     state.end ? say.end : null,
     state.inRange ? say.inRange : null,
     state.today ? 'today' : null,
-    state.unavailable && !state.end ? say.unavailable : null,
+    // A taken night can still be the check-out day.
+    state.unavailable && state.disabled ? say.unavailable : null,
     marked ? say.marked : null,
   ]
     .filter(Boolean)

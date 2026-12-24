@@ -1,7 +1,7 @@
 // Trips (docs/07): upcoming, past and cancelled. Confirmed trips also open with no network.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
@@ -9,6 +9,7 @@ import { formatDateRange, todayInLagos, type IsoDate } from '@/lib/dates';
 import { colors, hairline, space } from '@/theme';
 import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';
+import { NoConnection } from '@/ui/no-connection';
 import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
 import { Segmented } from '@/ui/segmented';
@@ -28,12 +29,14 @@ export function TripsScreen() {
       ) : !state.ready ? (
         <Loading />
       ) : (
-        <EmptyState
-          icon="briefcase"
-          title="Sign in to see your trips"
-          message="Your bookings show here once you're signed in."
-          action={{ label: 'Sign in', onPress: () => askToSignIn() }}
-        />
+        <ScrollView>
+          <EmptyState
+            icon="briefcase"
+            title="Sign in to see your trips"
+            message="Your bookings show here once you're signed in."
+            action={{ label: 'Sign in', onPress: () => askToSignIn() }}
+          />
+        </ScrollView>
       )}
     </Screen>
   );
@@ -95,18 +98,16 @@ function TripList({ viewer }: { viewer: Viewer }) {
   if (!trips) {
     if (loading || !(offline || failed)) return <Loading />;
     return offline ? (
-      <EmptyState
-        icon="wifi-off"
-        title="No connection"
-        message="You're offline. We'll load this when you're back."
-      />
+      <NoConnection />
     ) : (
-      <EmptyState
-        icon="alert-circle"
-        title="We couldn't load your trips"
-        message="Check your connection and try again."
-        action={{ label: 'Try again', onPress: () => void refetch() }}
-      />
+      <ScrollView>
+        <EmptyState
+          icon="alert-circle"
+          title="We couldn't load your trips"
+          message="Check your connection and try again."
+          action={{ label: 'Try again', onPress: () => void refetch() }}
+        />
+      </ScrollView>
     );
   }
 

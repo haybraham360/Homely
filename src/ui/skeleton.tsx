@@ -20,6 +20,15 @@ export function Skeleton({ width = '100%', height, round = false }: Props) {
   );
 }
 
+/** One grey block that screen readers hear as "Loading" and what. */
+export function Loading({ what, height }: { what: string; height: number }) {
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={`Loading ${what}`}>
+      <Skeleton height={height} />
+    </View>
+  );
+}
+
 /** Placeholder for a StayCard while it loads. Screen readers hear "Loading" once. */
 export function StayCardSkeleton({ compact = false }: { compact?: boolean }) {
   return (

@@ -339,3 +339,19 @@ export function chosenDatesLine(dates: ChosenDates | null, today: IsoDate): stri
   const nights = nightsBetween(dates.checkIn, dates.checkOut);
   return `${formatDateRange(dates.checkIn, dates.checkOut, today)} · ${count(nights, 'night')}`;
 }
+
+/** Above the calendar: what to tap next, the shortest stay, and why a choice started again. */
+export function calendarWords(
+  draft: { checkIn?: IsoDate; checkOut?: IsoDate },
+  restarted: boolean,
+  stay: { min_nights: number; max_nights: number },
+  today: IsoDate,
+): string {
+  const shortest =
+    stay.min_nights > 1 ? ` The shortest stay is ${count(stay.min_nights, 'night')}.` : '';
+  if (!draft.checkIn || draft.checkOut) return `Crossed-out nights are taken.${shortest}`;
+  const day = formatDate(draft.checkIn, today);
+  return restarted
+    ? `Those dates can't be booked together, so check-in is now ${day}. Choose check-out.${shortest}`
+    : `Check-in ${day}. Now choose check-out.${shortest}`;
+}

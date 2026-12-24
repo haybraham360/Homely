@@ -1,3 +1,5 @@
+import { onlineManager } from '@tanstack/react-query';
+
 import {
   checkCode,
   checkEmail,
@@ -55,8 +57,15 @@ describe('signInErrorCode', () => {
     expect(signInErrorCode({ code: 'email_address_invalid' })).toBe('email_invalid');
   });
   it('treats a failed connection as offline', () => {
-    expect(signInErrorCode({ name: 'AuthRetryableFetchError' })).toBe('offline');
+    expect(signInErrorCode({ message: 'fetch failed: Unable to resolve host' })).toBe('offline');
     expect(signInErrorCode(new TypeError('Network request failed'))).toBe('offline');
+  });
+  it('a slow server is not called offline, and no connection always is', () => {
+    const slow = { name: 'AuthRetryableFetchError', message: 'aborted' };
+    expect(signInErrorCode(slow)).toBe('unavailable');
+    onlineManager.setOnline(false);
+    expect(signInErrorCode(slow)).toBe('offline');
+    onlineManager.setOnline(true);
   });
   it('anything else is unavailable', () => {
     expect(signInErrorCode({ code: 'something_new' })).toBe('unavailable');
@@ -98,7 +107,7 @@ describe('resendWait', () => {
 
 describe('signOutWords', () => {
   it('says offline when offline, and never "signing in"', () => {
-    expect(signOutWords({ name: 'AuthRetryableFetchError' })).toBe(signInWords('offline'));
+    expect(signOutWords({ message: 'fetch failed: no route' })).toBe(signInWords('offline'));
     expect(signOutWords({ code: 'x' })).toBe(
       "Signing out isn't working right now. Try again in a minute.",
     );

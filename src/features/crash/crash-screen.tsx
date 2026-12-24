@@ -6,11 +6,13 @@ import { reportCrash } from '@/lib/crash';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Screen } from '@/ui/screen';
+import { useAnnounce } from '@/ui/use-announce';
 
 export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
     void reportCrash(error);
   }, [error]);
+  useAnnounce('This screen stopped working');
   return (
     <Screen>
       <EmptyState

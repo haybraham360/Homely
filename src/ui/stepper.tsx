@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { space } from '@/theme';
 
@@ -20,6 +20,11 @@ export function Stepper({ label, value, onChange, min = 0, max, describe = Strin
   const canLower = value > min;
   const canRaise = value < max;
   const change = (next: number) => onChange(Math.min(max, Math.max(min, next)));
+  // The buttons say only "More guests", so say the new number too.
+  const press = (next: number) => {
+    change(next);
+    AccessibilityInfo.announceForAccessibility(describe(next));
+  };
 
   return (
     <View style={styles.row}>
@@ -41,7 +46,7 @@ export function Stepper({ label, value, onChange, min = 0, max, describe = Strin
         <IconButton
           icon="minus"
           label={`Fewer ${label.toLowerCase()}`}
-          onPress={() => change(value - 1)}
+          onPress={() => press(value - 1)}
           disabled={!canLower}
           variant="floating"
         />
@@ -58,7 +63,7 @@ export function Stepper({ label, value, onChange, min = 0, max, describe = Strin
         <IconButton
           icon="plus"
           label={`More ${label.toLowerCase()}`}
-          onPress={() => change(value + 1)}
+          onPress={() => press(value + 1)}
           disabled={!canRaise}
           variant="floating"
         />

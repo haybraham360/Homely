@@ -78,6 +78,9 @@ export function StayShelf({
           data={stays}
           keyExtractor={(s) => s.id}
           horizontal
+          initialNumToRender={3}
+          maxToRenderPerBatch={2}
+          windowSize={3}
           showsHorizontalScrollIndicator={false}
           snapToInterval={cardWidth + space.m}
           decelerationRate="fast"

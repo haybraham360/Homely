@@ -10,6 +10,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 
+import { useOnline } from '@/lib/query';
 import { colors, radius, space } from '@/theme';
 
 import { Icon } from './icon';
@@ -56,6 +57,13 @@ const MAX_DOTS = 8;
 /** The plain placeholder when there is no photo, or it can't be loaded. */
 function OnePhoto({ photo, fit }: { photo: Photo; fit: 'cover' | 'contain' }) {
   const [failed, setFailed] = useState(false);
+  // Back online: a photo that couldn't load gets another chance.
+  const online = useOnline();
+  const [wasOnline, setWasOnline] = useState(online);
+  if (online !== wasOnline) {
+    setWasOnline(online);
+    if (online) setFailed(false);
+  }
   if (!photo.uri || failed) {
     return (
       <View style={styles.empty}>
@@ -95,7 +103,7 @@ export function PhotoSwiper({
   const [index, setIndex] = useState(initialIndex);
   const list = useRef<FlatList<Photo>>(null);
   const shown = all ? photos : photos.slice(0, MAX_PHOTOS);
-  const data = active && swipe ? shown : shown.slice(0, 1);
+  const data = active ? shown : shown.slice(0, 1);
   const count = swipe ? shown.length : Math.min(1, shown.length);
   // If the list shrinks (card scrolled away), never point past its end.
   const current = Math.min(index, Math.max(0, data.length - 1));
@@ -141,7 +149,17 @@ export function PhotoSwiper({
         }}
         style={StyleSheet.absoluteFill}
       >
-        {width > 0 ? (
+        {!swipe ? (
+          // Home rows: one photo, and only once the card has been on screen.
+          <Pressable
+            accessible={false}
+            onPress={() => onPress?.(0)}
+            disabled={!onPress}
+            style={StyleSheet.absoluteFill}
+          >
+            <OnePhoto photo={(active ? shown[0] : undefined) ?? { uri: null }} fit={fit} />
+          </Pressable>
+        ) : width > 0 ? (
           <FlatList
             ref={list}
             data={data.length > 0 ? data : [{ uri: null }]}
@@ -152,7 +170,7 @@ export function PhotoSwiper({
             initialNumToRender={1}
             maxToRenderPerBatch={1}
             windowSize={3}
-            scrollEnabled={swipe && data.length > 1}
+            scrollEnabled={data.length > 1}
             pagingEnabled
             nestedScrollEnabled
             showsHorizontalScrollIndicator={false}

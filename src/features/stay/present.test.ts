@@ -2,6 +2,7 @@ import { EMPTY_FILTERS, withFilters } from '@/features/search/filters';
 
 import {
   bookingBar,
+  calendarWords,
   chosenDatesLine,
   datesTaken,
   factsLine,
@@ -376,4 +377,19 @@ describe('chosenDatesLine', () => {
 
 it('uses the design wording for dates someone just booked', () => {
   expect(TAKEN_NOTE).toBe('Someone just booked these dates. Pick other dates to continue.');
+});
+
+describe('calendarWords', () => {
+  const stay = { min_nights: 3, max_nights: 28 };
+  it('says the shortest stay, what to tap next, and why it started again', () => {
+    expect(calendarWords({}, false, stay, '2026-12-22')).toBe(
+      'Crossed-out nights are taken. The shortest stay is 3 nights.',
+    );
+    expect(calendarWords({ checkIn: '2026-12-27' }, false, stay, '2026-12-22')).toMatch(
+      /^Check-in .*27.*\. Now choose check-out\./,
+    );
+    expect(calendarWords({ checkIn: '2026-12-28' }, true, stay, '2026-12-22')).toMatch(
+      /^Those dates can't be booked together, so check-in is now .*28/,
+    );
+  });
 });

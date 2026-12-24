@@ -102,6 +102,11 @@ describe('Explore', () => {
     expect(
       await screen.findByText("You're offline. We'll load this when you're back."),
     ).toBeOnTheScreen();
+    // Still offline after trying again: it must not go blank.
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByText("You're offline. We'll load this when you're back."),
+    ).toBeOnTheScreen();
   });
 });
 
@@ -351,6 +356,43 @@ describe('Results', () => {
     expect(
       await screen.findByText("You're offline. We'll load this when you're back."),
     ).toBeOnTheScreen();
+  });
+
+  it('a change made offline says so, and keeps the words that were typed', async () => {
+    withText('lekki under 150k');
+    answer = () => response({ filters: lekki, sentence, total: 3, listings: three });
+    await render(wrap(<ResultsScreen />));
+    await screen.findByText('3 stays, best match first');
+    await act(async () => onlineManager.setOnline(false));
+    await fireEvent.press(screen.getByRole('button', { name: 'Search again by typing' }));
+    await fireEvent.changeText(
+      screen.getByLabelText('Change something in your search'),
+      'add a gym',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Update search' }));
+    expect(
+      await screen.findByText("You're offline. We'll load this when you're back."),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('gym', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('a next page that fails is said under the stays, and trying again never sends text', async () => {
+    withText('lekki under 150k');
+    // A full page, so there is another to ask for.
+    const page = Array.from({ length: 20 }, (_, i) => listing({ id: `p${i}` }));
+    answer = (body) =>
+      body.offset
+        ? { status: 500 }
+        : response({ filters: lekki, sentence, total: 40, listings: page });
+    await render(wrap(<ResultsScreen />));
+    await screen.findByText('40 stays, best match first');
+    await fireEvent(screen.getByTestId('results-list'), 'endReached');
+    expect(await screen.findByText("We couldn't load more stays.")).toBeOnTheScreen();
+    expect(screen.getByText('40 stays, best match first')).toBeOnTheScreen();
+    const before = searches.length;
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(searches.length).toBe(before + 1));
+    expect(searches.at(-1)).toMatchObject({ text: null });
   });
 
   it('a follow-up is not saved as a recent search', async () => {

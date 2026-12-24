@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
 import { postSearch, SearchError, type SearchErrorCode } from '@/features/search/api';
+import { PlacesPending } from '@/features/search/editors';
 import { usePlaces } from '@/features/search/hooks';
 import { searchKeys } from '@/features/search/keys';
 import { errorWords, toStayCard } from '@/features/search/present';
@@ -184,6 +185,9 @@ export function ExploreScreen() {
     return states[r.id] === 'ok' && value !== undefined && value.total < MIN_ROW_STAYS;
   });
 
+  // What failed stays on screen until a row loads: offline, nothing would put it back.
+  const loadAgain = () => void queryClient.refetchQueries({ queryKey: ['search', 'row'] });
+
   return (
     <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
       <View style={styles.bar}>
@@ -215,11 +219,20 @@ export function ExploreScreen() {
               messages={errorWords(failure).message}
               action={{
                 label: 'Try again',
-                onPress: () => {
-                  setStates({});
-                  void queryClient.refetchQueries({ queryKey: ['search', 'row'] });
-                },
+                onPress: loadAgain,
               }}
+            />
+          </View>
+        ) : failures.length > 0 ? (
+          <View style={styles.margin}>
+            <Notice
+              tone="warning"
+              messages={
+                failure === 'offline'
+                  ? "You're offline. These are the stays we last loaded."
+                  : "Some stays didn't load."
+              }
+              action={{ label: 'Try again', onPress: loadAgain }}
             />
           </View>
         ) : null}
@@ -247,6 +260,7 @@ export function ExploreScreen() {
         primaryLabel="Close"
         onPrimary={() => setChoosing(false)}
       >
+        {places.isPending ? <PlacesPending paused={places.fetchStatus === 'paused'} /> : null}
         {places.isError ? (
           <Text color="soft">
             {
@@ -288,6 +302,7 @@ const styles = StyleSheet.create({
   margin: { paddingHorizontal: screenMargin },
   city: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: space.xs,
     minHeight: minTouch,

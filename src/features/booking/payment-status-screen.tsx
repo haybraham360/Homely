@@ -21,8 +21,9 @@ import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';
 import { IconButton } from '@/ui/icon-button';
 import { Notice } from '@/ui/notice';
+import { NoConnection } from '@/ui/no-connection';
 import { Screen } from '@/ui/screen';
-import { Skeleton } from '@/ui/skeleton';
+import { Loading, Skeleton } from '@/ui/skeleton';
 import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
@@ -49,11 +50,18 @@ const close = <IconButton icon="x" label="Close" onPress={goTrips} />;
 
 export function PaymentStatusScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { ready, session } = useSession();
+  const { ready, session, keptUserId } = useSession();
   if (!ready) {
     return (
       <Screen header={close}>
-        <Skeleton height={160} />
+        <Loading what="your booking" height={160} />
+      </Screen>
+    );
+  }
+  if (!session && keptUserId) {
+    return (
+      <Screen title="Your booking" header={close}>
+        <NoConnection message="You're offline. If you paid, your payment is safe. We'll show your booking when you're back." />
       </Screen>
     );
   }

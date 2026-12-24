@@ -13,6 +13,7 @@ import { EditorSheet } from '@/ui/editor-sheet';
 import { Field as InputField } from '@/ui/field';
 import { Icon } from '@/ui/icon';
 import { Segmented } from '@/ui/segmented';
+import { Loading } from '@/ui/skeleton';
 import { Stepper } from '@/ui/stepper';
 import { Text } from '@/ui/text';
 
@@ -180,6 +181,7 @@ function PlaceEditor({
       {places.isError ? (
         <Text color="soft">We couldn&apos;t load places. Close this and try again.</Text>
       ) : null}
+      {places.isPending ? <PlacesPending paused={places.fetchStatus === 'paused'} /> : null}
       {cities.length > 0 ? <GroupTitle>Cities</GroupTitle> : null}
       {cities.map(tick)}
       {areas.length > 0 ? <GroupTitle>{searching ? 'Places' : 'Popular areas'}</GroupTitle> : null}
@@ -199,6 +201,15 @@ function PlaceEditor({
         <Text color="soft">We don&apos;t have stays there yet. Try another name.</Text>
       ) : null}
     </ScrollView>
+  );
+}
+
+/** Before the list of places has loaded. */
+export function PlacesPending({ paused }: { paused: boolean }) {
+  return paused ? (
+    <Text color="soft">You&apos;re offline. Places show here when you&apos;re back.</Text>
+  ) : (
+    <Loading what="places" height={120} />
   );
 }
 

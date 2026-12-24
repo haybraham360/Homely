@@ -1,12 +1,13 @@
 // The frame both hosting screens share: back, and what to show before anyone is signed in.
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { EmptyState } from '@/ui/empty-state';
 import { IconButton } from '@/ui/icon-button';
+import { NoConnection } from '@/ui/no-connection';
 import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
 import { Skeleton } from '@/ui/skeleton';
@@ -33,14 +34,16 @@ export function HostGate({
       ) : !ready ? (
         <Loading />
       ) : keptUserId ? (
-        <Offline />
+        <NoConnection />
       ) : (
-        <EmptyState
-          icon="user"
-          title="Sign in to see your hosting"
-          message="Use the account your stays are listed under."
-          action={{ label: 'Sign in', onPress: () => askToSignIn() }}
-        />
+        <ScrollView>
+          <EmptyState
+            icon="user"
+            title="Sign in to see your hosting"
+            message="Use the account your stays are listed under."
+            action={{ label: 'Sign in', onPress: () => askToSignIn() }}
+          />
+        </ScrollView>
       )}
     </Screen>
   );
@@ -54,15 +57,7 @@ export function Loading({ what = 'hosting' }: { what?: string }) {
   );
 }
 
-export function Offline() {
-  return (
-    <EmptyState
-      icon="wifi-off"
-      title="No connection"
-      message="You're offline. We'll load this when you're back."
-    />
-  );
-}
+export { NoConnection as Offline };
 
 /** Over what was last loaded, when it can't be read again. */
 export function StaleNotice({ paused, retry }: { paused: boolean; retry: () => void }) {
@@ -92,14 +87,16 @@ export function NotLoaded({
   failed: boolean;
   retry: () => void;
 }) {
-  if (paused) return <Offline />;
+  if (paused) return <NoConnection />;
   if (!failed) return <Loading what={what} />;
   return (
-    <EmptyState
-      icon="alert-circle"
-      title={`We couldn't load your ${what}`}
-      message="Check your connection and try again."
-      action={{ label: 'Try again', onPress: retry }}
-    />
+    <ScrollView>
+      <EmptyState
+        icon="alert-circle"
+        title={`We couldn't load your ${what}`}
+        message="Check your connection and try again."
+        action={{ label: 'Try again', onPress: retry }}
+      />
+    </ScrollView>
   );
 }

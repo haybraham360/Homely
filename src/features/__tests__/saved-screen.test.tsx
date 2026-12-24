@@ -78,6 +78,27 @@ beforeEach(() => {
   jest.mocked(unsaveStay).mockResolvedValue(undefined);
 });
 
+describe('signed in, but offline for hours', () => {
+  const kept = { ready: true, session: null, keptUserId: 'user-1' };
+
+  it('says there is no connection, not that nothing is saved', async () => {
+    session.mockReturnValue(kept);
+    await render(wrap(<SavedScreen />));
+    expect(await screen.findByText('No connection')).toBeOnTheScreen();
+    expect(screen.queryByText('No saved stays yet')).toBeNull();
+  });
+
+  it('a heart says so, and does not ask to sign in again', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    session.mockReturnValue(kept);
+    await render(wrap(<Heart id="stay-9" />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(alert).toHaveBeenCalledWith('Not saved', expect.stringMatching(/offline/));
+    expect(askToSignIn).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+});
+
 describe('the heart', () => {
   it('signed out, it asks for sign-in, then finishes the save', async () => {
     session.mockReturnValue(signedOut);

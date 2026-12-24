@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, StyleSheet, View, type ScrollView } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
@@ -153,6 +154,7 @@ function Details({
   const today = todayInLagos();
   const stale = offline || failed;
   const [problem, setProblem] = useState<Problem | null>(null);
+  const reduceMotion = useReducedMotion();
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
   const { stay, arrival } = trip;
   const refund = refundWords(trip);
@@ -243,7 +245,7 @@ function Details({
           userId={userId}
           onProblem={setProblem}
           onRefetch={() => void refetch()}
-          onOpened={() => page.current?.scrollToEnd({ animated: true })}
+          onOpened={() => page.current?.scrollToEnd({ animated: !reduceMotion })}
         />
       ) : null}
       {cancellable && stale ? (

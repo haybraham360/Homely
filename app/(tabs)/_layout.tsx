@@ -1,10 +1,14 @@
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
+import { CrashScreen } from '@/features/crash/crash-screen';
 import { useUnreadTotal } from '@/features/messages/hooks';
 import { colors, fonts } from '@/theme';
 import { Icon, type IconName } from '@/ui/icon';
 import { Text } from '@/ui/text';
+
+/** A tab that breaks leaves the others, and the tab bar, working. */
+export const unstable_settings = { screenErrorBoundary: CrashScreen };
 
 function tabIcon(name: IconName) {
   // eslint-disable-next-line react/display-name

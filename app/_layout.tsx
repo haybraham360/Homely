@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CrashScreen } from '@/features/crash/crash-screen';
 import { ForgetOnSignOut } from '@/features/account/forget';
 import { MessagesLive } from '@/features/messages/hooks';
 import { PushSetup } from '@/features/notifications/push-setup';
@@ -16,8 +17,10 @@ import { fontFiles } from '@/theme';
 SplashScreen.preventAutoHideAsync();
 startCrashReports();
 
-/** Shown by Expo Router in place of a screen that broke. */
-export { CrashScreen as ErrorBoundary } from '@/features/crash/crash-screen';
+/** Shown by Expo Router when the app itself broke. */
+export { CrashScreen as ErrorBoundary };
+/** The same for each screen, so one that breaks leaves the rest of the app standing. */
+export const unstable_settings = { screenErrorBoundary: CrashScreen };
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontFiles);
