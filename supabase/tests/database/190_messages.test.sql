@@ -1,6 +1,6 @@
 -- Chat rules (docs/09): limits, blocking both ways, unread counts, paused and sample stays.
 begin;
-select plan(44);
+select plan(46);
 
 create temp table t as
 select tests.create_user('host-m@test.homely', 'Ngozi') as host,
@@ -29,6 +29,8 @@ select is((select other_first_name || ' / ' || listing_title || ' / ' || can_sen
 select tests.as_admin();
 select tests.as_user((select host from t));
 select is((select count(*)::int from my_conversations((select id from chat))), 0, 'the host does not see an empty chat');
+select is((select count(*)::int from conversations), 0, 'nor find it directly');
+select throws_ok($$ insert into messages (conversation_id, sender_id, body) select id, host, 'pay me' from chat, t $$, '42501', null, 'nor write in it first');
 select tests.as_admin();
 
 -- Sending and unread counts. Times are set by hand: everything here is one transaction.

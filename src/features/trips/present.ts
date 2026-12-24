@@ -15,6 +15,7 @@ export type Arrival = {
   exact_lng: number | null;
 };
 
+export type Refund = { amount_kobo: number; status: RefundStatus };
 export type Trip = {
   id: string;
   code: string;
@@ -32,7 +33,10 @@ export type Trip = {
   total_kobo: number;
   /** A payment arrived. */
   paid: boolean;
-  refunds: { amount_kobo: number; status: RefundStatus }[];
+  /** For this booking being cancelled or not given. */
+  refunds: Refund[];
+  /** For paying twice. The booking itself didn't change. */
+  extra_refunds: Refund[];
   stay: {
     title: string;
     area: string;
@@ -72,12 +76,12 @@ export function guestsWords(guests: number): string {
   return guests === 1 ? '1 guest' : `${guests} guests`;
 }
 
-function refundTotal(t: Trip): string {
-  return formatNaira(t.refunds.reduce((sum, r) => sum + r.amount_kobo, 0));
+function refundTotal(refunds: Refund[]): string {
+  return formatNaira(refunds.reduce((sum, r) => sum + r.amount_kobo, 0));
 }
 
-function refundIsLate(t: Trip): boolean {
-  return t.refunds.some((r) => r.status === 'needs_attention' || r.status === 'failed');
+function refundIsLate(refunds: Refund[]): boolean {
+  return refunds.some((r) => r.status === 'needs_attention' || r.status === 'failed');
 }
 
 /** One short line in the list. Null when the dates say enough. */
@@ -88,8 +92,8 @@ export function rowNote(t: Trip): string | null {
   if (t.refunds.length === 0) {
     return t.status === 'expired' ? `${start}We're sorting out your payment` : 'No refund';
   }
-  const amount = refundTotal(t);
-  if (refundIsLate(t)) return `${start}Refund of ${amount} is taking longer`;
+  const amount = refundTotal(t.refunds);
+  if (refundIsLate(t.refunds)) return `${start}Refund of ${amount} is taking longer`;
   const done = t.refunds.every((r) => r.status === 'processed');
   return `${start}${done ? 'Refunded' : 'Refunding'} ${amount}`;
 }
@@ -106,6 +110,19 @@ export function asCancelled(t: Trip, refundKobo: number): Trip {
 
 const TAKES = 'It can take up to 10 business days to reach you.';
 
+/** For someone who paid twice. Null for everyone else. */
+export function extraWords(t: Trip): string | null {
+  if (t.extra_refunds.length === 0) return null;
+  const amount = refundTotal(t.extra_refunds);
+  const stands = t.status === 'confirmed' ? ' Your booking still stands.' : '';
+  if (refundIsLate(t.extra_refunds)) {
+    return `You paid twice. Returning the extra ${amount} is taking longer than usual. We're sorting it out.${stands}`;
+  }
+  return t.extra_refunds.every((r) => r.status === 'processed')
+    ? `You paid twice, so we returned the extra ${amount}. ${TAKES}${stands}`
+    : `You paid twice, so we're returning the extra ${amount}. ${TAKES}${stands}`;
+}
+
 /** How a refund is going, or why there is none. Null when there is nothing to say. */
 export function refundWords(t: Trip): string | null {
   if (!t.paid || (t.status !== 'cancelled' && t.status !== 'expired')) return null;
@@ -115,8 +132,8 @@ export function refundWords(t: Trip): string | null {
       ? 'There was no refund for this cancellation.'
       : "Your payment arrived, but this stay isn't booked. We're sorting it out.";
   }
-  const amount = refundTotal(t);
-  if (refundIsLate(t)) {
+  const amount = refundTotal(t.refunds);
+  if (refundIsLate(t.refunds)) {
     return `${lost}Your refund of ${amount} is taking longer than usual. We're sorting it out.`;
   }
   return t.refunds.every((r) => r.status === 'processed')

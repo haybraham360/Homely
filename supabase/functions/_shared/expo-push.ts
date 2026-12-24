@@ -42,6 +42,16 @@ export async function sendPushes(deps: Deps, messages: PushMessage[]): Promise<P
   }
   // Expo says to try again after 429 and 5xx, and that other refusals won't change.
   if (response.status === 429 || response.status >= 500) return all({ later: true });
+  // One bad token can have the whole request refused, so it is found by halves: nobody else's
+  // push is lost to it.
+  if (!response.ok && messages.length > 1) {
+    const half = Math.ceil(messages.length / 2);
+    const parts = await Promise.all([
+      sendPushes(deps, messages.slice(0, half)),
+      sendPushes(deps, messages.slice(half)),
+    ]);
+    return parts.flat();
+  }
   const parsed = Tickets.safeParse(raw);
   if (!response.ok || !parsed.success || parsed.data.data.length !== messages.length) {
     console.error(JSON.stringify({ event: 'push_refused', status: response.status }));

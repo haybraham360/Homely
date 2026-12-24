@@ -11,6 +11,10 @@ import { type Trip, tripTab } from './present';
 const KEY = 'trips.confirmed';
 
 const kobo = z.number().int();
+const StoredRefund = z.object({
+  amount_kobo: kobo,
+  status: z.enum(['requested', 'processing', 'needs_attention', 'processed', 'failed']),
+});
 const StoredTrip: z.ZodType<Trip> = z.object({
   id: z.string(),
   code: z.string(),
@@ -27,12 +31,8 @@ const StoredTrip: z.ZodType<Trip> = z.object({
   tax_kobo: kobo,
   total_kobo: kobo,
   paid: z.boolean(),
-  refunds: z.array(
-    z.object({
-      amount_kobo: kobo,
-      status: z.enum(['requested', 'processing', 'needs_attention', 'processed', 'failed']),
-    }),
-  ),
+  refunds: z.array(StoredRefund),
+  extra_refunds: z.array(StoredRefund).default([]),
   stay: z
     .object({
       title: z.string(),

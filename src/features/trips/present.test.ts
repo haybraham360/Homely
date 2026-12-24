@@ -1,5 +1,13 @@
 import { trip } from './test-data';
-import { canCancel, cancelOffer, mapsUrl, refundWords, tripsIn, tripTab } from './present';
+import {
+  extraWords,
+  canCancel,
+  cancelOffer,
+  mapsUrl,
+  refundWords,
+  tripsIn,
+  tripTab,
+} from './present';
 
 const TODAY = '2026-12-24';
 const NOW = Date.parse('2026-12-24T12:00:00Z');
@@ -93,4 +101,13 @@ it('opens the exact point in Maps, or the address when there is no point', () =>
   expect(mapsUrl({ ...arrival, exact_lat: null })).toContain(
     'query=12%20Admiralty%20Way%2C%20Lekki',
   );
+});
+
+it('someone who paid twice is told about the extra apart from any cancellation', () => {
+  const extra_refunds = [{ amount_kobo: 31_350_000, status: 'processed' as const }];
+  expect(extraWords(trip())).toBeNull();
+  expect(extraWords(trip({ extra_refunds }))).toMatch(/returned the extra ₦313,500.*still stands/);
+  const cancelled = trip({ status: 'cancelled', extra_refunds });
+  expect(refundWords(cancelled)).toBe('There was no refund for this cancellation.');
+  expect(extraWords(cancelled)).not.toMatch(/still stands/);
 });

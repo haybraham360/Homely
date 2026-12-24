@@ -12,7 +12,9 @@ import { Notice } from '@/ui/notice';
 import { startConversation, StartError } from './api';
 import { startWords } from './present';
 
-export function MessageHost({ listingId, host }: { listingId: string; host: string }) {
+type Props = { listingId: string; host: string; label?: string };
+
+export function MessageHost({ listingId, host, label = `Message ${host}` }: Props) {
   const { session, keptUserId } = useSession();
   const start = useMutation({
     networkMode: 'always',
@@ -23,7 +25,7 @@ export function MessageHost({ listingId, host }: { listingId: string; host: stri
   return (
     <View style={{ gap: space.m }}>
       <Button
-        label={`Message ${host}`}
+        label={label}
         icon="message-square"
         variant="quiet"
         fullWidth

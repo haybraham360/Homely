@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { z } from 'zod';
 
-import { readStored, writeStored } from '@/lib/device-store';
+import { readStored, removeStored, writeStored } from '@/lib/device-store';
 import { supabase } from '@/lib/supabase';
 
 type Library = typeof import('expo-notifications');
@@ -16,12 +16,15 @@ type Library = typeof import('expo-notifications');
  * `blocked`: only the phone's own settings can turn it on now.
  */
 export type PushState = 'unknown' | 'unavailable' | 'ask' | 'on' | 'blocked';
-type Now = { state: PushState; asked: boolean };
+/** `failed`: allowed on the phone, but the server doesn't know this phone yet. */
+type Now = { state: PushState; asked: boolean; failed: boolean };
 
 const ASKED_KEY = 'push.asked';
+const PHONE_KEY = 'push.phone';
 const LET_GO_MS = 5_000;
+const ANSWER_MS = 10_000;
 
-let now: Now = { state: 'unknown', asked: true };
+let now: Now = { state: 'unknown', asked: true, failed: false };
 const listeners = new Set<() => void>();
 function show(next: Partial<Now>) {
   now = { ...now, ...next };
@@ -55,34 +58,85 @@ async function makeChannel(lib: Library) {
 let registered: { userId: string; token: string } | null = null;
 /** Goes up at each sign-out, so a registration already under way is dropped. */
 let turn = 0;
-let lettingGo: Promise<void> = Promise.resolve();
 
-/** Reads the permission again and, if given, tells the server about this phone. */
-export async function refreshPush(userId: string, changed = false): Promise<void> {
-  const lib = pushLibrary();
-  if (!lib) return show({ state: 'unavailable' });
-  const mine = turn;
+/** One thing at a time: a phone is never let go after the next person registered it. */
+let lane: Promise<unknown> = Promise.resolve();
+function inLane(work: () => Promise<void>): Promise<void> {
+  const run = lane.then(work);
+  lane = run.catch(() => {});
+  return run;
+}
+
+function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, no) => {
+    timer = setTimeout(() => no(new Error('timed out')), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+async function ask(name: 'register_push_token' | 'release_push_token', token: string) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ANSWER_MS);
   try {
-    const asked = (await readStored(ASKED_KEY, z.boolean())) ?? false;
-    const state = await readState(lib);
-    show({ state, asked });
-    if (state !== 'on' || (!changed && registered?.userId === userId)) return;
-    await lettingGo;
-    await makeChannel(lib);
-    const { data: token } = await lib.getExpoPushTokenAsync({ projectId: projectId() });
-    if (turn !== mine) return;
-    const { error } = await supabase.rpc('register_push_token', { p_token: token });
-    if (!error && turn === mine) registered = { userId, token };
+    const { error } = await supabase.rpc(name, { p_token: token }).abortSignal(stop.signal);
+    return !error;
   } catch {
-    // No network, or the phone's push service isn't answering: tried again when the app is next
-    // opened. Nothing else waits for this.
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
+/** Reads the permission again and, if given, tells the server about this phone. */
+export function refreshPush(userId: string, changed = false): Promise<void> {
+  const mine = turn;
+  return inLane(async () => {
+    const lib = pushLibrary();
+    if (!lib) return show({ state: 'unavailable' });
+    if (turn !== mine) return;
+    try {
+      const asked = (await readStored(ASKED_KEY, z.boolean())) ?? false;
+      const state = await readState(lib);
+      show({ state, asked });
+      if (state !== 'on' || (!changed && registered?.userId === userId)) return;
+      await makeChannel(lib);
+      const { data: token } = await within(
+        ANSWER_MS,
+        lib.getExpoPushTokenAsync({ projectId: projectId() }),
+      );
+      if (turn !== mine) return;
+      const before = await readStored(PHONE_KEY, z.string());
+      if (before && before !== token) await ask('release_push_token', before);
+      // Written down first: from here the server may know this phone.
+      await writeStored(PHONE_KEY, token);
+      const done = await ask('register_push_token', token);
+      if (turn !== mine) return;
+      if (done) registered = { userId, token };
+      show({ failed: !done });
+    } catch {
+      // No network, or the phone's push service isn't answering: tried again when the app is next
+      // opened. Nothing else waits for this.
+      if (turn === mine) show({ failed: true });
+    }
+  });
+}
+
+/**
+ * Has the server forget this phone. Until it says it has, the phone stays written down, and this
+ * is tried again each time the app is open with nobody signed in.
+ */
+export function releasePhone(): Promise<void> {
+  return inLane(async () => {
+    const token = await readStored(PHONE_KEY, z.string());
+    if (token && (await ask('release_push_token', token))) await removeStored(PHONE_KEY);
+  });
+}
+
 /** Shows the phone's own question. Only ever after the person pressed a button. */
-export async function turnOnPush(userId: string): Promise<void> {
+export async function turnOnPush(userId: string): Promise<PushState> {
   const lib = pushLibrary();
-  if (!lib) return;
+  if (!lib) return 'unavailable';
   try {
     await makeChannel(lib);
     await lib.requestPermissionsAsync();
@@ -91,6 +145,7 @@ export async function turnOnPush(userId: string): Promise<void> {
   }
   await dontAskAgain();
   await refreshPush(userId);
+  return now.state;
 }
 
 /** "Not now": the Account tab still offers it. */
@@ -99,34 +154,32 @@ export async function dontAskAgain(): Promise<void> {
   await writeStored(ASKED_KEY, true);
 }
 
-/** While still signed in: the server forgets this phone. Never holds up signing out for long. */
+/** Before signing out. Never holds it up for long: releasePhone() carries on by itself. */
 export async function leavePush(): Promise<void> {
-  const token = registered?.token;
   turn += 1;
   registered = null;
-  if (!token) return;
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), LET_GO_MS);
-  try {
-    await supabase.from('push_tokens').delete().eq('token', token).abortSignal(stop.signal);
-  } catch {
-    // The phone itself also lets go, in silencePhone().
-  } finally {
-    clearTimeout(timer);
-  }
+  await within(LET_GO_MS, releasePhone()).catch(() => {});
 }
 
-/** However a sign-in ended, this phone shows nothing more of theirs. Works without the server. */
+/** However a sign-in ended, this phone shows nothing more of theirs. */
 export function silencePhone(): Promise<void> {
   turn += 1;
   registered = null;
-  const lib = pushLibrary();
-  if (!lib) return Promise.resolve();
-  lettingGo = Promise.allSettled([
-    lib.unregisterForNotificationsAsync(),
-    lib.dismissAllNotificationsAsync(),
-  ]).then(() => {});
-  return lettingGo;
+  show({ failed: false });
+  void inLane(async () => {
+    const lib = pushLibrary();
+    if (!lib) return;
+    await within(
+      ANSWER_MS,
+      Promise.allSettled([
+        lib.unregisterForNotificationsAsync(),
+        // Or the library signs the phone up again the next time the app opens.
+        lib.setAutoServerRegistrationEnabledAsync(false),
+        lib.dismissAllNotificationsAsync(),
+      ]),
+    );
+  }).catch(() => {});
+  return releasePhone();
 }
 
 const OPENS = /^\/(?:(chat|trip)\/([0-9a-f-]{36}))?$/i;

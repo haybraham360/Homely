@@ -19,6 +19,7 @@ export function trip(over: Partial<Trip> = {}): Trip {
     total_kobo: 31_350_000,
     paid: true,
     refunds: [],
+    extra_refunds: [],
     stay: {
       title: 'Quiet flat in Lekki',
       area: 'Lekki Phase 1',

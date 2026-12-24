@@ -1,17 +1,23 @@
 // Runs once for the whole app: registers this phone while someone is signed in, and opens the
 // right screen when a notification is tapped.
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { useSession } from '@/features/account/session';
+import { bookingKeys } from '@/features/booking/keys';
+import { messageKeys } from '@/features/messages/keys';
+import { tripKeys } from '@/features/trips/keys';
 
-import { pushLibrary, refreshPush, screenFor } from './push';
+import { pushLibrary, refreshPush, releasePhone, screenFor } from './push';
 
 export function PushSetup() {
-  const { session } = useSession();
+  const { ready, session, keptUserId } = useSession();
+  const client = useQueryClient();
+  const nobody = ready && !keptUserId;
   const userId = session?.user.id ?? null;
+  const someone = Boolean(keptUserId);
   const path = usePathname();
   const showing = useRef(path);
   useEffect(() => {
@@ -19,8 +25,9 @@ export function PushSetup() {
   }, [path]);
 
   useEffect(() => {
-    if (!userId) return;
-    const go = () => void refreshPush(userId);
+    // Signed out with no network: the server still has to be told.
+    if (!userId && !nobody) return;
+    const go = () => void (userId ? refreshPush(userId) : releasePhone());
     go();
     const offOnline = onlineManager.subscribe((online) => {
       if (online) go();
@@ -29,22 +36,34 @@ export function PushSetup() {
     const app = AppState.addEventListener('change', (next) => {
       if (next === 'active') go();
     });
-    const token = pushLibrary()?.addPushTokenListener(() => void refreshPush(userId, true));
+    const token = userId
+      ? pushLibrary()?.addPushTokenListener(() => void refreshPush(userId, true))
+      : undefined;
     return () => {
       offOnline();
       app.remove();
       token?.remove();
     };
-  }, [userId]);
+  }, [userId, nobody]);
 
   useEffect(() => {
-    const lib = pushLibrary();
+    // Not while signed out: loading the library can sign the phone up again.
+    const lib = someone ? pushLibrary() : null;
     if (!lib) return;
+    // What the news is about may be on screen, or read from before it happened.
+    const readAgain = (to: ReturnType<typeof screenFor>) => {
+      if (to?.screen === 'chat') void client.invalidateQueries({ queryKey: messageKeys.all });
+      if (to?.screen === 'trip') {
+        void client.invalidateQueries({ queryKey: bookingKeys.booking(to.id) });
+        void client.invalidateQueries({ queryKey: tripKeys.all });
+      }
+    };
     lib.setNotificationHandler({
       handleNotification: async ({ request }) => {
         const to = screenFor(request.content.data);
-        // The chat it is about is already on screen.
-        const seen = to !== null && showing.current === `/${to.screen}/${to.id}`;
+        readAgain(to);
+        // A chat on screen shows the message itself.
+        const seen = to?.screen === 'chat' && showing.current === `/chat/${to.id}`;
         return {
           shouldShowBanner: !seen,
           shouldShowList: !seen,
@@ -57,6 +76,7 @@ export function PushSetup() {
       // Once only: it is kept, and would open again next time.
       lib.clearLastNotificationResponse();
       const to = screenFor(data);
+      readAgain(to);
       if (!to || showing.current === `/${to.screen}/${to.id}`) return;
       if (to.screen === 'chat') router.push({ pathname: '/chat/[id]', params: { id: to.id } });
       else router.push({ pathname: '/trip/[id]', params: { id: to.id } });
@@ -68,7 +88,7 @@ export function PushSetup() {
       open(r.notification.request.content.data),
     );
     return () => taps.remove();
-  }, []);
+  }, [someone, client]);
 
   return null;
 }

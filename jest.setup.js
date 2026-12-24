@@ -31,7 +31,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-network', () => ({
-  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
+  // Never answers: it would undo a test's own onlineManager.setOnline(false).
+  getNetworkStateAsync: () => new Promise(() => {}),
   addNetworkStateListener: () => ({ remove: () => {} }),
 }));
 

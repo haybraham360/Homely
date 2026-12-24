@@ -283,12 +283,12 @@ select is((select array_agg(c.relname::text order by c.relname) from pg_class c
 
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
             where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')),
-  array['can_message', 'is_available', 'is_operator', 'quote_booking', 'refund_rules', 'sample_ok',
+  array['can_message', 'is_available', 'is_operator', 'quote_booking', 'refund_rules', 'release_push_token', 'sample_ok',
         'search_listings', 'unavailable_nights'],
   'signed out can run exactly the expected functions');
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
             where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['block_dates', 'can_message', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'my_conversations', 'quote_booking', 'refund_rules', 'register_push_token', 'sample_ok',
+  array['block_dates', 'can_message', 'chat_started', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'my_conversations', 'quote_booking', 'refund_rules', 'register_push_token', 'release_push_token', 'sample_ok',
         'search_listings', 'start_conversation', 'unavailable_nights'],
   'signed in can run exactly the expected functions');
 

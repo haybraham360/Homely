@@ -31,6 +31,7 @@ import {
   canCancel,
   cancelErrorWords,
   cancelOffer,
+  extraWords,
   guestsWords,
   mapsUrl,
   refundWords,
@@ -155,6 +156,7 @@ function Details({
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
   const { stay, arrival } = trip;
   const refund = refundWords(trip);
+  const extra = extraWords(trip);
   const off = trip.status === 'cancelled' || trip.status === 'expired';
   const offTitle = trip.status === 'cancelled' ? 'Booking cancelled' : 'Not booked';
   const offWords = refund ?? 'This booking is no longer active.';
@@ -179,6 +181,7 @@ function Details({
         />
       ) : null}
       {off ? <Notice title={offTitle} messages={offWords} /> : null}
+      {extra ? <Notice title="Extra payment" messages={extra} /> : null}
 
       <View>
         {trip.status === 'confirmed' ? (

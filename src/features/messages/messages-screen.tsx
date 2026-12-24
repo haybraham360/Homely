@@ -1,7 +1,7 @@
 // Messages (docs/07): person, stay, last message, time and unread, newest first.
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
@@ -18,13 +18,35 @@ import { useConversations } from './hooks';
 import { nameOf, whenShort, type Conversation } from './present';
 import { useUnsent } from './unsent';
 
-const OFFLINE = (
-  <EmptyState
-    icon="wifi-off"
-    title="No connection"
-    message="You're offline. We'll load this when you're back."
-  />
-);
+const NOT_SENT = 'Not sent';
+
+/** Says what is still on this phone, so nothing written here looks lost. */
+function Offline() {
+  const unsent = useUnsent();
+  const going = unsent.filter((m) => !m.problem).length;
+  const stuck = unsent.length - going;
+  const words = [
+    going > 0
+      ? `${going === 1 ? '1 message is' : `${going} messages are`} waiting. We'll send ${going === 1 ? 'it' : 'them'} when you're back online.`
+      : null,
+    stuck > 0 ? `${stuck === 1 ? "1 message wasn't" : `${stuck} messages weren't`} sent.` : null,
+  ].filter((w) => w !== null);
+  return (
+    <Scrolls>
+      <EmptyState
+        icon="wifi-off"
+        title="No connection"
+        message="You're offline. We'll load this when you're back."
+      />
+      {words.length > 0 ? <Notice messages={words.join(' ')} /> : null}
+    </Scrolls>
+  );
+}
+
+/** For everything but the list, which scrolls by itself: large text needs the room. */
+function Scrolls({ children }: { children: ReactNode }) {
+  return <ScrollView contentContainerStyle={styles.list}>{children}</ScrollView>;
+}
 
 export function MessagesScreen() {
   const { ready, session, keptUserId } = useSession();
@@ -35,14 +57,16 @@ export function MessagesScreen() {
       ) : session ? (
         <List userId={session.user.id} />
       ) : keptUserId ? (
-        OFFLINE
+        <Offline />
       ) : (
-        <EmptyState
-          icon="message-square"
-          title="Sign in to see your messages"
-          message="Chats with hosts show here once you're signed in."
-          action={{ label: 'Sign in', onPress: () => askToSignIn() }}
-        />
+        <Scrolls>
+          <EmptyState
+            icon="message-square"
+            title="Sign in to see your messages"
+            message="Chats with hosts show here once you're signed in."
+            action={{ label: 'Sign in', onPress: () => askToSignIn() }}
+          />
+        </Scrolls>
       )}
     </Screen>
   );
@@ -69,15 +93,17 @@ function List({ userId }: { userId: string }) {
   const unsent = useUnsent();
 
   if (!chats.data) {
-    if (offline) return OFFLINE;
+    if (offline) return <Offline />;
     if (!chats.isError) return <Loading />;
     return (
-      <EmptyState
-        icon="alert-circle"
-        title="We couldn't load your messages"
-        message="Check your connection and try again."
-        action={{ label: 'Try again', onPress: () => void refetch() }}
-      />
+      <Scrolls>
+        <EmptyState
+          icon="alert-circle"
+          title="We couldn't load your messages"
+          message="Check your connection and try again."
+          action={{ label: 'Try again', onPress: () => void refetch() }}
+        />
+      </Scrolls>
     );
   }
   return (
@@ -113,7 +139,7 @@ function List({ userId }: { userId: string }) {
       renderItem={({ item }) => {
         const mine = unsent.filter((m) => m.conversation_id === item.id);
         const note = mine.some((m) => m.problem)
-          ? 'Not sent'
+          ? NOT_SENT
           : mine.length > 0
             ? 'Waiting to send'
             : null;
@@ -172,8 +198,12 @@ function Row({ chat, note }: { chat: Conversation; note: string | null }) {
         </View>
         {note ? (
           <View style={styles.note}>
-            <Icon name="alert-circle" size={14} color="error" />
-            <Text variant="small" color="error">
+            <Icon
+              name={note === NOT_SENT ? 'alert-circle' : 'clock'}
+              size={14}
+              color={note === NOT_SENT ? 'error' : 'soft'}
+            />
+            <Text variant="small" color={note === NOT_SENT ? 'error' : 'soft'}>
               {note}
             </Text>
           </View>

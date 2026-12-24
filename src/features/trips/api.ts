@@ -4,14 +4,15 @@ import { z } from 'zod';
 import { getEnv } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 
-import type { CancelErrorCode, Trip } from './present';
+import type { CancelErrorCode, Refund, Trip } from './present';
 
 const COLUMNS =
   'id, code, listing_id, check_in, check_out, guests, status, hold_expires_at, nightly_price_kobo, ' +
   'subtotal_kobo, cleaning_fee_kobo, service_fee_kobo, tax_kobo, total_kobo';
 
-type BookingRow = Omit<Trip, 'paid' | 'refunds' | 'stay' | 'arrival'> & {
-  payments: { status: string; refunds: Trip['refunds'] }[];
+type BookingRow = Omit<Trip, 'paid' | 'refunds' | 'extra_refunds' | 'stay' | 'arrival'> & {
+  confirmed_at: string | null;
+  payments: { status: string; refunds: (Refund & { reason: string })[] }[];
 };
 
 /**
@@ -22,7 +23,7 @@ export async function fetchTrips(userId: string): Promise<Trip[]> {
   const [bookings, stays] = await Promise.all([
     supabase
       .from('bookings')
-      .select(`${COLUMNS}, payments(status, refunds(amount_kobo, status))`)
+      .select(`${COLUMNS}, confirmed_at, payments(status, refunds(amount_kobo, status, reason))`)
       // A host can also read bookings of their own stays: those aren't trips.
       .eq('guest_id', userId)
       .order('check_in', { ascending: false })
@@ -42,14 +43,20 @@ export async function fetchTrips(userId: string): Promise<Trip[]> {
           .in('listing_id', [...new Set(confirmed)]);
   if (arrivals.error) throw new Error('trips_unavailable');
 
-  return bookings.data.map(({ payments, ...b }) => {
+  return bookings.data.map(({ payments, confirmed_at, ...b }) => {
+    const refunds = payments.flatMap((p) => p.refunds);
+    // The booking was given, so a payment that couldn't be used was a second one.
+    const isExtra = (r: { reason: string }) =>
+      confirmed_at !== null && r.reason === 'booking_not_available';
+    const plain = ({ amount_kobo, status }: Refund): Refund => ({ amount_kobo, status });
     const stay = stays.data.find((s) => s.listing_id === b.listing_id);
     const place =
       b.status === 'confirmed' ? arrivals.data.find((a) => a.listing_id === b.listing_id) : null;
     return {
       ...b,
       paid: payments.some((p) => p.status === 'succeeded'),
-      refunds: payments.flatMap((p) => p.refunds),
+      refunds: refunds.filter((r) => !isExtra(r)).map(plain),
+      extra_refunds: refunds.filter(isExtra).map(plain),
       stay: stay
         ? {
             title: stay.title,

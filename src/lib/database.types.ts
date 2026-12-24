@@ -530,6 +530,7 @@ export type Database = {
           created_at: string;
           id: string;
           kind: Database['public']['Enums']['notification_kind'];
+          refund_id: string | null;
           status: Database['public']['Enums']['notification_status'];
           user_id: string;
         };
@@ -543,6 +544,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           kind: Database['public']['Enums']['notification_kind'];
+          refund_id?: string | null;
           status?: Database['public']['Enums']['notification_status'];
           user_id: string;
         };
@@ -555,6 +557,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           kind?: Database['public']['Enums']['notification_kind'];
+          refund_id?: string | null;
           status?: Database['public']['Enums']['notification_status'];
           user_id?: string;
         };
@@ -571,6 +574,13 @@ export type Database = {
             columns: ['conversation_id'];
             isOneToOne: false;
             referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'notifications_refund_id_fkey';
+            columns: ['refund_id'];
+            isOneToOne: false;
+            referencedRelation: 'refunds';
             referencedColumns: ['id'];
           },
         ];
@@ -1195,6 +1205,7 @@ export type Database = {
         };
         Returns: number;
       };
+      chat_started: { Args: { p_conversation: string }; Returns: boolean };
       claim_notifications: {
         Args: { p_limit: number };
         Returns: {
@@ -1205,6 +1216,7 @@ export type Database = {
           code: string;
           conversation_id: string;
           email: string;
+          extra_payment: boolean;
           id: string;
           kind: Database['public']['Enums']['notification_kind'];
           other_name: string;
@@ -1333,7 +1345,8 @@ export type Database = {
           p_booking: string;
           p_conversation: string;
           p_kind: Database['public']['Enums']['notification_kind'];
-          p_user: string;
+          p_refund?: string;
+          p_users: string[];
         };
         Returns: undefined;
       };
@@ -1359,6 +1372,7 @@ export type Database = {
       };
       refund_sent: { Args: { p_provider_id: string; p_refund: string }; Returns: undefined };
       register_push_token: { Args: { p_token: string }; Returns: undefined };
+      release_push_token: { Args: { p_token: string }; Returns: undefined };
       sample_ok: { Args: { p_is_sample: boolean }; Returns: boolean };
       search_listings: {
         Args: { p: Json; p_limit?: number; p_offset?: number };

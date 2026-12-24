@@ -30,8 +30,11 @@ export function liveSendNotifications(admin: SupabaseClient) {
         key: Deno.env.get('RESEND_API_KEY') || null,
         from: Deno.env.get('EMAIL_FROM') || null,
       }),
-      dropToken: async (token) => {
-        const { error } = await admin.from('push_tokens').delete().eq('token', token);
+      dropToken: async (token, sentAt) => {
+        let query = admin.from('push_tokens').delete().eq('token', token);
+        // A phone that signed in again since then is not gone.
+        if (sentAt) query = query.lt('updated_at', sentAt);
+        const { error } = await query;
         must('drop token', error);
       },
       keepTickets: async (tickets) => {
@@ -39,7 +42,7 @@ export function liveSendNotifications(admin: SupabaseClient) {
         must('keep tickets', error);
       },
       oldTickets: async () => {
-        const { data, error } = await admin.from('push_tickets').select('id, token')
+        const { data, error } = await admin.from('push_tickets').select('id, token, created_at')
           .lt('created_at', new Date(Date.now() - RECEIPT_AFTER_MS).toISOString())
           .order('created_at').limit(300);
         must('read tickets', error);

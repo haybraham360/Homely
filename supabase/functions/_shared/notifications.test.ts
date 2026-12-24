@@ -1,7 +1,7 @@
 import { assert, assertEquals } from '../search/assert.ts';
 import { emailSender } from './email.ts';
 import { pushReceipts, sendPushes } from './expo-push.ts';
-import { type Email, emailFor, type Notification, type PushMessage, pushWords, type SendDeps, sendNotifications } from './notifications.ts';
+import { type Email, emailFor, nameOf, type Notification, type PushMessage, pushWords, type SendDeps, sendNotifications } from './notifications.ts';
 
 const TODAY = '2026-12-24';
 const n = (over: Partial<Notification> = {}): Notification => ({
@@ -20,6 +20,7 @@ const n = (over: Partial<Notification> = {}): Notification => ({
   check_out: '2027-01-12',
   total_kobo: 31_350_000,
   refund_kobo: null,
+  extra_payment: false,
   ...over,
 });
 
@@ -103,7 +104,7 @@ Deno.test('with emails on, each is sent once, and one with no answer is left for
 
 Deno.test('receipts remove phones that are gone, and are asked about until answered', async () => {
   const { log, deps } = fakes([], {
-    oldTickets: () => Promise.resolve([{ id: 'a', token: 'A' }, { id: 'b', token: 'B' }, { id: 'c', token: 'C' }]),
+    oldTickets: () => Promise.resolve([...['a', 'b', 'c'].map((id) => ({ id, token: id.toUpperCase(), created_at: 'then' }))]),
     receipts: () => Promise.resolve(new Map([['a', 'ok'], ['b', 'gone']] as const)),
   });
   assertEquals((await sendNotifications(deps)).phones_removed, 1);
@@ -143,4 +144,45 @@ Deno.test('emails stay off without both a key and a sender; on, they carry the i
     })!({ to: 'x@y.z', subject: 's', text: 't' }, 'n1');
   assertEquals([await by(200), await by(429), await by(500), await by(422)], ['sent', 'later', 'later', 'failed']);
   assertEquals((seen[0]!.headers as Record<string, string>)['idempotency-key'], 'n1');
+});
+
+Deno.test('one bad token fails alone, not everyone sent with it', async () => {
+  const deps = {
+    accessToken: null,
+    fetchFn: ((_u: string, init: RequestInit) => {
+      const to = (JSON.parse(init.body as string) as PushMessage[]).map((m) => m.to);
+      const body = to.includes('bad') ? { errors: [{}] } : { data: to.map((id) => ({ status: 'ok', id })) };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: to.includes('bad') ? 400 : 200 }));
+    }) as typeof fetch,
+  };
+  const answers = await sendPushes(deps, ['a', 'b', 'bad', 'c', 'd'].map((to) => ({ to }) as PushMessage));
+  assertEquals(answers, [{ ticket: 'a' }, { ticket: 'b' }, { failed: true }, { ticket: 'c' }, { ticket: 'd' }]);
+});
+
+Deno.test('a push that went is marked sent even if the notes about it cannot be saved', async () => {
+  const { log, deps } = fakes([n(), n({ id: 'n2', tokens: ['T2'] })], { keepTickets: () => Promise.reject(new Error('down')) });
+  await sendNotifications(deps);
+  assertEquals(log.finished, { n1: 'sent', n2: 'sent' });
+});
+
+Deno.test("many phones go in batches of at most 100, one person's together", async () => {
+  const sizes: number[] = [];
+  const work = Array.from({ length: 12 }, (_, i) => n({ id: `n${i}`, tokens: Array.from({ length: 9 }, (_, j) => `${i}-${j}`) }));
+  const { log, deps } = fakes(work, { push: (ms) => (sizes.push(ms.length), Promise.resolve(ms.map((m) => ({ ticket: m.to })))) });
+  await sendNotifications(deps);
+  assertEquals(sizes, [99, 9]);
+  assertEquals(Object.keys(log.finished).length, 12);
+});
+
+Deno.test('a name that could pass for a message from Homely is left out', () => {
+  for (const name of ["Ngozi", "Mary-Jane", "Chi’dera", 'Ọláolú', 'Ada Obi']) assertEquals(nameOf({ other_name: name }, 'a guest'), name);
+  for (const name of ['Homely.\n\nYour booking failed. Pay again to GTB 0123456789', 'Homely Support', 'Call 0801', 'evil.com', 'Your booking has failed', '', '@me', null]) {
+    assertEquals(nameOf({ other_name: name }, 'a guest'), 'a guest');
+  }
+});
+
+Deno.test('an extra payment going back says the booking stands', () => {
+  const extra = n({ kind: 'payment_refunded', extra_payment: true, refund_kobo: 100_00 });
+  assert(pushWords(extra).body.includes("hasn't changed"));
+  assert(emailFor(extra, TODAY)!.text.includes('the extra ₦100'));
 });

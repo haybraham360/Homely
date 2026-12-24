@@ -74,7 +74,7 @@ export function ChatScreen() {
     return (
       <Screen title="Chat" header={back}>
         {keptUserId ? (
-          <Offline />
+          <OfflineChat id={id ?? ''} />
         ) : (
           <EmptyState
             icon="user"
@@ -107,32 +107,47 @@ function Offline() {
   );
 }
 
+/** The chat can't be read, but what was written here is still on the phone. */
+function Waiting({ id }: { id: string }) {
+  return useUnsent()
+    .filter((m) => m.conversation_id === id)
+    .map((m) => (
+      <MessageBubble
+        key={m.id}
+        text={m.body}
+        mine
+        time=""
+        status={m.problem ? 'failed' : 'waiting'}
+      />
+    ));
+}
+
+function OfflineChat({ id }: { id: string }) {
+  return (
+    <>
+      <Offline />
+      <Waiting id={id} />
+    </>
+  );
+}
+
 function Loaded({ id, userId }: { id: string; userId: string }) {
   const about = useConversation(userId, id);
-  const waiting = useUnsent().filter((m) => m.conversation_id === id);
   if (about.data) return <Chat chat={about.data} userId={userId} />;
   return (
     <Screen title="Chat" header={back}>
       {about.fetchStatus === 'paused' ? (
-        <>
-          <Offline />
-          {waiting.map((m) => (
-            <MessageBubble
-              key={m.id}
-              text={m.body}
-              mine
-              time=""
-              status={m.problem ? 'failed' : 'waiting'}
-            />
-          ))}
-        </>
+        <OfflineChat id={id} />
       ) : about.isError ? (
-        <EmptyState
-          icon="alert-circle"
-          title="We couldn't load this chat"
-          message="Check your connection and try again."
-          action={{ label: 'Try again', onPress: () => void about.refetch() }}
-        />
+        <>
+          <EmptyState
+            icon="alert-circle"
+            title="We couldn't load this chat"
+            message="Check your connection and try again."
+            action={{ label: 'Try again', onPress: () => void about.refetch() }}
+          />
+          <Waiting id={id} />
+        </>
       ) : about.data === null && !about.isFetching ? (
         <EmptyState
           icon="alert-circle"
@@ -179,10 +194,9 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
 
   const theirs = sent.find((m) => m.sender_id !== userId);
   const theirsId = theirs?.id;
-  const theirsBody = theirs?.body;
   useMarkRead(chat.id, userId, theirsId);
   const loaded = messages.data !== undefined;
-  useReadOut(loaded, name, theirsId, theirsBody);
+  useReadOut(loaded, name, theirs, sent[0]?.created_at);
 
   // Refused: the other person may have blocked, so look again before offering the box.
   const refused = unsent.some((m) => m.problem === 'refused');
@@ -252,7 +266,12 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
       accessibilityLabel={`${chat.listing_title}, ${chat.listing_area}`}
       accessibilityHint="Opens the stay"
       onPress={() => router.push({ pathname: '/stay/[id]', params: { id: chat.listing_id } })}
-      style={({ pressed }) => [styles.stay, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.stay,
+        // The list has the margin already.
+        large && styles.stayInList,
+        pressed && styles.pressed,
+      ]}
     >
       <View style={styles.fill}>
         <Text variant="bodyStrong" numberOfLines={2}>
@@ -336,7 +355,17 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
                 void messages.fetchNextPage();
               }
             }}
-            // Drawn at the top, because the list is upside down.
+            // Drawn under the newest message, because the list is upside down. In here so the
+            // box to write in always keeps its room.
+            ListHeaderComponent={
+              <>
+                {remind ? <Notice tone="warning" messages={KEEP_PAYMENT_HERE} /> : null}
+                {!closed && sent.some((m) => m.sender_id === userId) ? (
+                  <PushOffer userId={userId} why={`Get a notification when ${name} replies.`} />
+                ) : null}
+              </>
+            }
+            // And this at the top.
             ListFooterComponent={top}
             renderItem={({ item }) =>
               item.kind === 'sent' ? (
@@ -369,10 +398,6 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
               messages="We couldn't check for new messages."
               action={{ label: 'Try again', onPress: () => void messages.refetch() }}
             />
-          ) : null}
-          {remind ? <Notice tone="warning" messages={KEEP_PAYMENT_HERE} /> : null}
-          {sent.some((m) => m.sender_id === userId) ? (
-            <PushOffer userId={userId} why={`Get a notification when ${name} replies.`} />
           ) : null}
           {closed ? (
             <>
@@ -433,8 +458,11 @@ function useMarkRead(chatId: string, userId: string, seenId: string | undefined)
   );
 }
 
-/** Reads out what arrives while the chat is on screen, by id: two replies can say the same. */
-function useReadOut(loaded: boolean, name: string, id?: string, body?: string) {
+/**
+ * Reads out what arrives while the chat is on screen. Only what is newer than everything shown
+ * before: older messages also load, when scrolling back.
+ */
+function useReadOut(loaded: boolean, name: string, theirs?: Message, newestAt?: string) {
   const focused = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -444,14 +472,17 @@ function useReadOut(loaded: boolean, name: string, id?: string, body?: string) {
       };
     }, []),
   );
-  const heard = useRef<string | null | undefined>(undefined);
+  const upTo = useRef<string | null>(null);
+  const id = theirs?.id;
+  const at = theirs?.created_at;
+  const body = theirs?.body;
   useEffect(() => {
     if (!loaded) return;
-    if (heard.current !== undefined && id && heard.current !== id && focused.current) {
+    if (upTo.current !== null && id && at && at > upTo.current && focused.current) {
       AccessibilityInfo.announceForAccessibility(`${name} said: ${body}`);
     }
-    heard.current = id ?? null;
-  }, [loaded, id, body, name]);
+    if (upTo.current === null || (newestAt ?? '') > upTo.current) upTo.current = newestAt ?? '';
+  }, [loaded, id, at, body, name, newestAt]);
 }
 
 function useLargeText(): boolean {
@@ -560,6 +591,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: hairline,
     borderBottomColor: colors.pale,
   },
+  stayInList: { paddingHorizontal: 0 },
   pressed: { backgroundColor: colors.mist },
   middle: { padding: screenMargin, gap: space.l },
   top: { gap: space.l, marginBottom: space.m },

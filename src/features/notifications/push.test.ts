@@ -1,6 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import { supabase } from '@/lib/supabase';
 
-import { dontAskAgain, leavePush, refreshPush, screenFor, silencePhone, turnOnPush } from './push';
+import { leavePush, refreshPush, releasePhone, screenFor, silencePhone, turnOnPush } from './push';
 
 const mockLib = {
   getPermissionsAsync: jest.fn(),
@@ -8,6 +10,7 @@ const mockLib = {
   getExpoPushTokenAsync: jest.fn(),
   unregisterForNotificationsAsync: jest.fn(),
   dismissAllNotificationsAsync: jest.fn(),
+  setAutoServerRegistrationEnabledAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
   AndroidImportance: { HIGH: 4 },
 };
@@ -22,30 +25,20 @@ jest.mock('expo-constants', () => ({
     },
   },
 }));
-jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), from: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
 
 const rpc = supabase.rpc as unknown as jest.Mock;
-const from = supabase.from as unknown as jest.Mock;
-const dropped: string[] = [];
+const called = () => rpc.mock.calls.map(([name, { p_token }]) => `${name} ${p_token}`);
+const answers = (error: unknown) => ({ abortSignal: async () => ({ error }) });
 
 beforeEach(async () => {
+  rpc.mockReturnValue(answers(null));
   await silencePhone();
   jest.clearAllMocks();
-  dropped.length = 0;
+  await AsyncStorage.clear();
   Object.assign(mockPlace, { expoGo: false, projectId: 'project-1' });
   mockLib.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
   mockLib.getExpoPushTokenAsync.mockResolvedValue({ data: 'token-1' });
-  rpc.mockResolvedValue({ error: null });
-  from.mockReturnValue({
-    delete: () => ({
-      eq: (_c: string, token: string) => ({
-        abortSignal: async () => {
-          dropped.push(token);
-          return { error: null };
-        },
-      }),
-    }),
-  });
 });
 
 it('registers this phone once, only with permission, and never shows the question itself', async () => {
@@ -76,23 +69,46 @@ it('signing out removes this phone from the server and quietens it', async () =>
   await refreshPush('u1');
   await leavePush();
   await silencePhone();
-  expect(dropped).toEqual(['token-1']);
+  expect(called()).toEqual(['register_push_token token-1', 'release_push_token token-1']);
   expect(mockLib.unregisterForNotificationsAsync).toHaveBeenCalled();
+  expect(mockLib.setAutoServerRegistrationEnabledAsync).toHaveBeenCalledWith(false);
   expect(mockLib.dismissAllNotificationsAsync).toHaveBeenCalled();
   // The next person's sign-in registers again.
   await refreshPush('u2');
-  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(called().at(-1)).toBe('register_push_token token-1');
 });
 
-it('a registration still under way at sign-out is dropped', async () => {
-  let answer!: (t: { data: string }) => void;
-  mockLib.getExpoPushTokenAsync.mockReturnValueOnce(new Promise((ok) => (answer = ok)));
-  const under = refreshPush('u1');
-  while (mockLib.getExpoPushTokenAsync.mock.calls.length === 0) await Promise.resolve();
+it('signed out with no network, it keeps trying until the server has let go', async () => {
+  await refreshPush('u1');
+  rpc.mockReturnValue(answers(new Error('offline')));
   await leavePush();
-  answer({ data: 'token-1' });
-  await under;
-  expect(rpc).not.toHaveBeenCalled();
+  await silencePhone();
+  await releasePhone();
+  rpc.mockClear();
+  rpc.mockReturnValue(answers(null));
+  await releasePhone();
+  await releasePhone();
+  expect(called()).toEqual(['release_push_token token-1']);
+});
+
+it('a registration under way at sign-out is dropped, or undone if it was already sent', async () => {
+  let token!: (t: { data: string }) => void;
+  mockLib.getExpoPushTokenAsync.mockReturnValueOnce(new Promise((ok) => (token = ok)));
+  const early = refreshPush('u1');
+  while (mockLib.getExpoPushTokenAsync.mock.calls.length === 0) await Promise.resolve();
+  const left = leavePush();
+  token({ data: 'token-1' });
+  await Promise.all([early, left]);
+  expect(called()).toEqual([]);
+
+  let saved!: (r: { error: null }) => void;
+  rpc.mockReturnValueOnce({ abortSignal: () => new Promise((ok) => (saved = ok)) });
+  const sent = refreshPush('u1');
+  while (!saved) await Promise.resolve();
+  const gone = leavePush();
+  saved({ error: null });
+  await Promise.all([sent, gone]);
+  expect(called()).toEqual(['register_push_token token-1', 'release_push_token token-1']);
 });
 
 it('no network is quiet, and it tries again next time', async () => {
@@ -100,7 +116,6 @@ it('no network is quiet, and it tries again next time', async () => {
   await expect(refreshPush('u1')).resolves.toBeUndefined();
   await refreshPush('u1');
   expect(rpc).toHaveBeenCalledTimes(1);
-  await dontAskAgain();
 });
 
 it('a tap opens only a chat or a trip', () => {

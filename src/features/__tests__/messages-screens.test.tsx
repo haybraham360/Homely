@@ -22,7 +22,7 @@ import { addToChat } from '../messages/hooks';
 import { MessageHost } from '../messages/message-host';
 import { MessagesScreen } from '../messages/messages-screen';
 import type { Conversation, Message } from '../messages/present';
-import { forgetUnsent } from '../messages/unsent';
+import { addUnsent, forgetUnsent } from '../messages/unsent';
 
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
@@ -197,6 +197,16 @@ describe('a chat', () => {
       expect(screen.getAllByText('Still here')).toHaveLength(1);
     },
   );
+
+  it('reopened offline, it still shows what is waiting, in the list and in the chat', async () => {
+    onlineManager.setOnline(false);
+    await addUnsent('me', 'chat-1', 'Is there a gym?');
+    const list = await render(wrap(<MessagesScreen />));
+    expect(await screen.findByText(/1 message is waiting/)).toBeOnTheScreen();
+    await list.unmount();
+    await render(wrap(<ChatScreen />));
+    expect(await screen.findByText('Is there a gym?')).toBeOnTheScreen();
+  });
 
   it('keeps what was typed when the person leaves and comes back', async () => {
     const view = await render(wrap(<ChatScreen />));

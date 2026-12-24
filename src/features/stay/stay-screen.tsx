@@ -299,7 +299,9 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
               <Text variant="heading">Hosted by {host}</Text>
             </View>
           ) : null}
-          {host ? <MessageHost listingId={stay.id} host={host} /> : null}
+          {host ? (
+            <MessageHost listingId={stay.id} host={host} label={`Ask ${host} a question`} />
+          ) : null}
 
           <View style={styles.gap}>
             <View>

@@ -20,7 +20,10 @@ export type Notification = {
   check_in: IsoDate | null;
   check_out: IsoDate | null;
   total_kobo: number | null;
+  /** For a refund, that refund; for a cancellation, what it gives back. */
   refund_kobo: number | null;
+  /** The refund is for paying twice: the booking itself didn't change. */
+  extra_payment: boolean;
 };
 
 export type PushMessage = {
@@ -33,7 +36,16 @@ export type PushMessage = {
 };
 export type Email = { to: string; subject: string; text: string };
 
-const nameOf = (n: Notification, otherwise: string) => n.other_name?.trim() || otherwise;
+/**
+ * People choose their own names, and here they stand inside Homely's words. Anything that could
+ * pass for a message from us (sentences, numbers, links, our name) is left out.
+ */
+export function nameOf(n: Pick<Notification, 'other_name'>, otherwise: string): string {
+  const name = (n.other_name ?? '').replace(/\s+/gu, ' ').trim();
+  const plain = /^\p{L}[\p{L}\p{M}'’ -]*$/u.test(name) && [...name].length <= 30 &&
+    name.split(' ').length <= 3 && !/homely|paystack/i.test(name);
+  return plain ? name : otherwise;
+}
 
 /** Which screen a tap opens. Hosts have no booking screen until Phase 10, so theirs opens the app. */
 function pathFor(n: Notification): string {
@@ -54,6 +66,9 @@ export function pushWords(n: Notification): { title: string; body: string } {
         ? { title: 'Booking cancelled', body: `The booking by ${nameOf(n, 'a guest')} was cancelled.` }
         : { title: 'Booking cancelled', body: 'Your booking was cancelled. Open the app for the details.' };
     case 'payment_refunded':
+      if (n.extra_payment) {
+        return { title: 'Extra payment returned', body: "You paid twice, so we returned the extra payment. Your booking hasn't changed." };
+      }
       return { title: 'Refund sent', body: 'Your refund is on its way. Open the app for the details.' };
     case 'checkin_tomorrow':
       return n.to_host
@@ -108,6 +123,13 @@ export function emailFor(n: Notification, today: IsoDate): Email | null {
           n.refund_kobo ? `We're refunding ${formatNaira(n.refund_kobo)}. ${takes}` : 'There was no refund for this cancellation.',
         );
     case 'payment_refunded':
+      if (n.refund_kobo && n.extra_payment) {
+        return write(
+          'We returned your extra payment',
+          `You paid twice, so we returned the extra ${formatNaira(n.refund_kobo)}. Your booking hasn't changed. ${takes}`,
+          about,
+        );
+      }
       return n.refund_kobo ? write('Your refund is on its way', `We refunded ${formatNaira(n.refund_kobo)}. ${takes}`, about) : null;
     default:
       return null;
@@ -127,10 +149,11 @@ export type SendDeps = {
   push: (messages: PushMessage[]) => Promise<PushResult[]>;
   /** Null while emails are turned off. The id stops one email going twice. */
   email: ((email: Email, id: string) => Promise<EmailResult>) | null;
-  dropToken: (token: string) => Promise<void>;
+  /** With a time, only if the phone hasn't registered again since. */
+  dropToken: (token: string, sentAt?: string) => Promise<void>;
   keepTickets: (tickets: { id: string; token: string }[]) => Promise<void>;
   /** Tickets old enough to ask about, and what became of them. */
-  oldTickets: () => Promise<{ id: string; token: string }[]>;
+  oldTickets: () => Promise<{ id: string; token: string; created_at: string }[]>;
   receipts: (ids: string[]) => Promise<Map<string, 'ok' | 'gone' | 'failed'>>;
   forgetTickets: (ids: string[]) => Promise<void>;
   today: () => IsoDate;
@@ -147,31 +170,49 @@ export async function sendNotifications(deps: SendDeps) {
   };
 
   const work = await deps.claim(CLAIM);
-  const pushes: { n: Notification; m: PushMessage }[] = [];
+  // One person's phones always go together, so each batch settles its own notifications.
+  const batches: { n: Notification; messages: PushMessage[] }[][] = [[]];
+  let size = 0;
   for (const n of work.filter((n) => n.channel === 'push')) {
     const messages = pushesFor(n);
-    if (messages.length === 0) await done(n, 'skipped');
-    pushes.push(...messages.map((m) => ({ n, m })));
+    if (messages.length === 0) {
+      await done(n, 'skipped');
+      continue;
+    }
+    if (size + messages.length > PUSH_BATCH) {
+      batches.push([]);
+      size = 0;
+    }
+    batches.at(-1)!.push({ n, messages });
+    size += messages.length;
   }
 
-  const results = new Map<Notification, PushResult[]>();
-  for (let i = 0; i < pushes.length; i += PUSH_BATCH) {
-    const batch = pushes.slice(i, i + PUSH_BATCH);
-    const answers = await deps.push(batch.map((p) => p.m));
-    const tickets: { id: string; token: string }[] = [];
-    for (const [at, { n, m }] of batch.entries()) {
-      const answer = answers[at] ?? { later: true };
-      results.set(n, [...(results.get(n) ?? []), answer]);
-      if ('ticket' in answer) tickets.push({ id: answer.ticket, token: m.to });
-      if ('gone' in answer) await deps.dropToken(m.to);
+  for (const batch of batches) {
+    if (batch.length === 0) continue;
+    const messages = batch.flatMap((b) => b.messages);
+    const answers = await deps.push(messages);
+    let at = 0;
+    // Marked first: whatever fails after this, nobody is told twice.
+    for (const { n, messages: own } of batch) {
+      const mine = own.map((_, i) => answers[at + i] ?? { later: true as const });
+      at += own.length;
+      // Once any phone has it, it is not sent again: the others would get it twice.
+      if (mine.some((r) => 'ticket' in r)) await done(n, 'sent');
+      else if (mine.some((r) => 'later' in r)) count.later += 1;
+      else await done(n, mine.every((r) => 'gone' in r) ? 'skipped' : 'failed');
     }
-    if (tickets.length > 0) await deps.keepTickets(tickets);
-  }
-  for (const [n, answers] of results) {
-    // Once any phone has it, it is not sent again: the others would get it twice.
-    if (answers.some((a) => 'ticket' in a)) await done(n, 'sent');
-    else if (answers.some((a) => 'later' in a)) count.later += 1;
-    else await done(n, answers.every((a) => 'gone' in a) ? 'skipped' : 'failed');
+    try {
+      const tickets: { id: string; token: string }[] = [];
+      for (const [i, m] of messages.entries()) {
+        const r = answers[i];
+        if (r && 'ticket' in r) tickets.push({ id: r.ticket, token: m.to });
+        if (r && 'gone' in r) await deps.dropToken(m.to);
+      }
+      if (tickets.length > 0) await deps.keepTickets(tickets);
+    } catch {
+      // Only means a phone that is gone is noticed later.
+      console.error(JSON.stringify({ event: 'push_tickets_not_kept' }));
+    }
   }
 
   for (const n of work.filter((n) => n.channel === 'email')) {
@@ -197,7 +238,7 @@ async function checkTickets(deps: SendDeps): Promise<number> {
   let removed = 0;
   for (const t of old) {
     if (answers.get(t.id) !== 'gone') continue;
-    await deps.dropToken(t.token);
+    await deps.dropToken(t.token, t.created_at);
     removed += 1;
   }
   // Those with no answer yet are asked about again, until clean-up removes them after a day.

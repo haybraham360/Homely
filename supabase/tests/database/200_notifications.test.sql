@@ -1,6 +1,6 @@
 -- Notifications (docs/09): who is told what, once, and never at a booking's expense.
 begin;
-select plan(28);
+select plan(43);
 create temp table t as
 select tests.create_user('host-n@test.homely', 'Ngozi') as host, tests.create_user('guest-n@test.homely', 'Ada') as guest,
        tests.create_user('other-n@test.homely', 'Bola') as other;
@@ -85,5 +85,65 @@ select tests.as_admin();
 update notifications set created_at = now() - interval '31 days';
 select clean_up();
 select is((select count(*)::int from notifications), 0, 'old ones are cleaned up');
+
+-- ───────────── From the Phase 9 reviews ─────────────
+-- Paid twice, then cancelled: two refunds, each told, each with its own amount.
+create temp table b2 as select tests.confirmed_booking(listing, guest, tests.today() + 30, tests.today() + 31) as id from t;
+insert into payments (booking_id, reference, amount_kobo) select id, 'homely_twice', 6600000 from b2;
+select is(confirm_payment('homely_twice', 6600000, 'NGN', 'tx-2', 'card'), 'needs_refund', 'a second payment goes back');
+delete from notifications;
+update refunds set status = 'processed' where payment_id = (select id from payments where reference = 'homely_twice');
+create temp table c3 as select * from claim_notifications(100);
+select is((select string_agg(distinct kind || ' ' || refund_kobo || ' ' || extra_payment, ',') from c3), 'payment_refunded 6600000 true', 'it is told as an extra payment');
+select cancel_booking((select id from b2), (select guest from t));
+select is((select refund_kobo from claim_notifications(100) where kind = 'booking_cancelled' and channel = 'push' and not to_host), 6600000::bigint,
+  'the cancellation counts only its own refund');
+update refunds set status = 'processed' where payment_id in (select id from payments where booking_id = (select id from b2));
+create temp table c4 as select * from claim_notifications(100);
+select is((select string_agg(kind || ' ' || refund_kobo || ' ' || extra_payment, ',') from c4 where channel = 'push'), 'payment_refunded 6600000 false', 'the second refund is told too');
+
+-- Only what is still true.
+delete from notifications;
+create temp table b3 as select tests.confirmed_booking(listing, guest, tests.today() + 1, tests.today() + 2) as id from t;
+select queue_checkins();
+update bookings set check_in = tests.today(), check_out = tests.today() + 1 where id = (select id from b3);
+select is((select count(*)::int from claim_notifications(100) where kind = 'checkin_tomorrow'), 0, 'a reminder a day late is dropped');
+update notifications set status = 'queued', claimed_at = null;
+update bookings set check_in = tests.today() + 1, check_out = tests.today() + 2 where id = (select id from b3);
+select cancel_booking((select id from b3), (select guest from t));
+select is((select string_agg(distinct kind::text, ',') from claim_notifications(100)), 'booking_cancelled', 'after cancelling, only the cancellation is told');
+
+-- Messages while one is being sent, and after a block.
+delete from notifications;
+update conversations set host_read_at = now() - interval '1 hour' where id = (select chat from t);
+insert into messages (conversation_id, sender_id, body) select chat, guest, 'four' from t;
+select is((select count(*)::int from claim_notifications(100)), 1, 'a message is handed out');
+insert into messages (conversation_id, sender_id, body) select chat, guest, 'five' from t;
+select is((select count(*)::int from notifications where status = 'queued' and claimed_at is null), 1, 'one written meanwhile gets its own');
+insert into user_blocks (blocker_id, blocked_id) select host, guest from t;
+select is((select count(*)::int from claim_notifications(100)), 0, 'nothing is announced after a block');
+delete from user_blocks;
+
+-- Letting go of a phone, also with nobody signed in.
+select tests.as_anon();
+select lives_ok($$ select release_push_token('ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]') $$, 'a signed-out phone can be let go');
+select tests.as_admin();
+select is((select count(*)::int from push_tokens where token like '%aaaa%'), 0, 'and is');
+
+-- Names are one line.
+select tests.as_user((select other from t));
+select throws_ok($$ update profiles set first_name = E'Homely.\n\nPay again' where id = (select other from t) $$, '23514', null, 'a name cannot have line breaks');
+select tests.as_admin();
+create temp table u as select tests.create_user('lines@test.homely', E'Ada\nPay') as id;
+select is((select first_name from profiles join u using (id)), 'Ada Pay', 'one given at sign-up is made one line');
+
+-- Deleting an account.
+insert into push_tokens (token, user_id) select 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]', other from t;
+insert into push_tickets (id, token) values ('ticket-b', 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]');
+select delete_account_data((select other from t));
+select is((select count(*)::int from push_tickets where id = 'ticket-b'), 0, 'no copy of a deleted person''s phone is kept');
+select tests.as_user((select other from t));
+select throws_ok($$ select register_push_token('ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]') $$, 'sign_in_required', 'and a deleted account adds none');
+select tests.as_admin();
 select * from finish();
 rollback;
