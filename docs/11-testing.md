@@ -58,9 +58,10 @@ One low-cost Android phone, one iPhone. Slow network, largest text, screen reade
 | `npm run test:journeys` | Journeys 1 to 3 above, against the real local database, sign-in and functions. The payment is recorded without calling Paystack | After changing booking, messages or hosting |
 | `npm run test:load` | 20 people searching without a pause, with a stand-in for Claude | After changing search |
 | `npm run test:live` | Two people chatting live, and a third who gets nothing | After changing messages |
-| `npm run check:release` | Builds the release bundles, and looks for development screens and secret keys | Before a release |
+| `npm run test:zones` | The app's tests with the phone set to Lagos, London and Los Angeles. The usual tests use a zone far from Lagos | After changing dates |
+| `npm run check:release` | Builds the release bundles, prints their size, and looks for development screens and secret keys. Takes about 4 minutes | Before a release |
 
-All four need `npm run db:start`, except the last.
+The first three need `npm run db:start`.
 
 ## Measured against the targets (24 December 2026)
 
@@ -76,3 +77,9 @@ All four need `npm run db:start`, except the last.
 With 3,000 stays, the database answered three heavy searches in 0.04, 0.05 and 0.11 seconds.
 
 **The hosted functions server must be load tested too.** The one on this computer puts everyone through a single worker and restarts it under load, which held searches up for 5 seconds and more. Ours needs about 0.3 ms of processor time a search, so the hosted server's limits should be far away, but that is not proven until it is tried.
+
+## Release checks (24 December 2026)
+
+- **Bundle:** 6.3 MB for Android and 6.2 MB for iPhone. No development screens or secret keys.
+- **Dependency audit** (`npm audit --omit=dev`): no high or critical problems, 20 moderate. They all come from two packages used by the build and test tools, `glob` and `minimatch`. npm's fix would move Expo back to version 52, so it was not taken. Check again at each Expo update.
+- **Supabase security advisor:** one finding, `public_profiles`, which docs/10 explains is deliberate. The schema check found no errors.

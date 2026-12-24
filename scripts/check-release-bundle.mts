@@ -1,7 +1,7 @@
 // Builds a release bundle for Android and iOS into a temporary folder and
 // fails if development-only code (the component gallery) or a secret key got into it.
 // Prints each bundle's size: it is most of what a phone reads before the search box shows.
-// Slow (about a minute), so it is not part of `npm run check`. Run before releases.
+// Slow (a few minutes), so it is not part of `npm run check`. Run before releases.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,29 +18,53 @@ const SECRETS: [string, RegExp][] = [
 ];
 
 const out = mkdtempSync(path.join(tmpdir(), 'homely-release-'));
-try {
+
+function build(name: string, ...options: string[]): { platform: string; bundle: Buffer }[] {
+  const dir = path.join(out, name);
   execFileSync(
     'npx',
-    ['expo', 'export', '--platform', 'android', '--platform', 'ios', '--output-dir', out],
+    [
+      'expo',
+      'export',
+      '--platform',
+      'android',
+      '--platform',
+      'ios',
+      '--output-dir',
+      dir,
+      ...options,
+    ],
     { stdio: 'ignore' },
   );
-  const jsDir = path.join(out, '_expo', 'static', 'js');
+  const jsDir = path.join(dir, '_expo', 'static', 'js');
+  return readdirSync(jsDir).flatMap((platform) =>
+    readdirSync(path.join(jsDir, platform)).map((file) => ({
+      platform,
+      bundle: readFileSync(path.join(jsDir, platform, file)),
+    })),
+  );
+}
+
+try {
   const problems: string[] = [];
-  for (const platform of readdirSync(jsDir)) {
-    for (const file of readdirSync(path.join(jsDir, platform))) {
-      const bundle = readFileSync(path.join(jsDir, platform, file));
-      console.log(`${platform}: ${(bundle.length / 1_000_000).toFixed(1)} MB`);
-      const text = bundle.toString('latin1');
-      for (const [what, shape] of SECRETS) {
-        if (shape.test(text)) problems.push(`${platform}: contains ${what}`);
-      }
-      for (const text of DEV_ONLY) {
-        if (bundle.includes(text)) problems.push(`${platform}: contains "${text}"`);
-      }
+  for (const { platform, bundle } of build('release')) {
+    console.log(`${platform}: ${(bundle.length / 1_000_000).toFixed(1)} MB`);
+    for (const words of DEV_ONLY) {
+      if (bundle.includes(words)) problems.push(`${platform}: contains "${words}"`);
+    }
+  }
+  // Keys are looked for in plain JavaScript. The release form packs all its text together with
+  // no gaps, so the bare "sb_secret_" in Supabase's own library reads as if a key followed it.
+  const plain = build('plain', '--no-bytecode', '--no-minify');
+  if (new Set(plain.map((one) => one.platform)).size !== 2) problems.push('a bundle is missing');
+  for (const { platform, bundle } of plain) {
+    const text = bundle.toString('latin1');
+    for (const [what, shape] of SECRETS) {
+      if (shape.test(text)) problems.push(`${platform}: contains ${what}`);
     }
   }
   if (problems.length > 0) {
-    console.error('These must not be in the release bundle:\n' + problems.join('\n'));
+    console.error('Problems with the release bundle:\n' + problems.join('\n'));
     process.exitCode = 1;
   } else {
     console.log(
