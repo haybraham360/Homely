@@ -769,6 +769,8 @@ export type Database = {
       refunds: {
         Row: {
           amount_kobo: number;
+          attempts: number;
+          claimed_at: string | null;
           created_at: string;
           id: string;
           payment_id: string;
@@ -779,6 +781,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           amount_kobo: number;
+          attempts?: number;
+          claimed_at?: string | null;
           created_at?: string;
           id?: string;
           payment_id: string;
@@ -788,6 +792,8 @@ export type Database = {
         };
         Update: {
           amount_kobo?: number;
+          attempts?: number;
+          claimed_at?: string | null;
           created_at?: string;
           id?: string;
           payment_id?: string;
@@ -1095,8 +1101,31 @@ export type Database = {
         Args: { p_from: string; p_listing: string; p_note?: string; p_to: string };
         Returns: string;
       };
+      call_jobs_function: { Args: { p_job: string }; Returns: undefined };
       can_message: { Args: { p_conversation: string }; Returns: boolean };
       cancel_booking: { Args: { p_actor: string; p_booking: string }; Returns: number };
+      cancel_preview: { Args: { p_actor: string; p_booking: string }; Returns: number };
+      cancel_refund: {
+        Args: {
+          b: Omit<
+            Database['public']['Tables']['bookings']['Row'],
+            Database['public']['Tables']['bookings']['ComputedFields']
+          >;
+          p_actor: string;
+        };
+        Returns: number;
+      };
+      claim_refunds: {
+        Args: { p_limit: number };
+        Returns: {
+          amount_kobo: number;
+          mode: string;
+          provider_id: string;
+          refund_id: string;
+          transaction_reference: string;
+        }[];
+      };
+      clean_up: { Args: Record<PropertyKey, never>; Returns: Json };
       complete_stays: { Args: Record<PropertyKey, never>; Returns: number };
       confirm_payment: {
         Args: {
@@ -1142,6 +1171,10 @@ export type Database = {
       };
       delete_account_data: { Args: { p_user: string }; Returns: undefined };
       expire_holds: { Args: Record<PropertyKey, never>; Returns: number };
+      find_refund: {
+        Args: { p_provider_id: string; p_transaction_reference: string };
+        Returns: string;
+      };
       hit_rate_limit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
@@ -1154,6 +1187,7 @@ export type Database = {
         Returns: number;
       };
       mark_read: { Args: { p_conversation: string }; Returns: undefined };
+      payments_to_reconcile: { Args: { p_limit: number }; Returns: string[] };
       place_and_children: { Args: { p_slugs: string[] }; Returns: string[] };
       quote_booking: {
         Args: { p_guests: number; p_in: string; p_listing: string; p_out: string };
@@ -1175,6 +1209,7 @@ export type Database = {
           partial_refund_days: number;
         }[];
       };
+      refund_sent: { Args: { p_provider_id: string; p_refund: string }; Returns: undefined };
       sample_ok: { Args: { p_is_sample: boolean }; Returns: boolean };
       search_listings: {
         Args: { p: Json; p_limit?: number; p_offset?: number };
@@ -1225,6 +1260,14 @@ export type Database = {
           total_count: number;
           total_kobo: number;
         }[];
+      };
+      set_refund_status: {
+        Args: {
+          p_provider_id?: string;
+          p_refund: string;
+          p_status: Database['public']['Enums']['refund_status'];
+        };
+        Returns: string;
       };
       start_conversation: { Args: { p_listing: string }; Returns: string };
       start_payment: {
