@@ -72,6 +72,16 @@ The same facts as [the privacy policy](privacy-policy.md). If one changes, chang
   3. Put the address and password in each store's sign-in form, and nowhere else. Add: "Type this email under Sign in, and the app asks for the password."
   4. When the review ends, run the same with `close`. Open it again for the next version. A new password replaces the old one, so update both stores.
   5. If a reviewer says the password fails, they may have changed it or deleted the account to test that. Run `open` again and update both stores.
-- **Paying:** say how to finish a booking without real money. [Still to be decided: for example a stay of our own, refunded at once.]
+- **A finished booking, without the reviewer paying.** You pay for a real one before the review, and get it back after. This needs live payments, so do it after step 5 of [the launch guide](README.md).
+  1. Pick a cheap stay whose host knows about this. The reviewer will see its address and the host's phone, and the host will see the phone number you give.
+  2. Open the reviewer's account (above), sign in to the app with it yourself, and give your own phone number when asked.
+  3. Book one night **at least 30 days ahead**, and pay with your own card. A guest gets everything back only when cancelling 5 or more days before check-in, so this leaves time for a slow review.
+  4. Check that the trip shows under Trips as confirmed, then sign out and send the app in.
+  5. When the review ends, cancel the trip if the reviewer hasn't, **at least 5 days before check-in**. Do that before closing the account. Then check that the refund arrived. Ask Paystack whether it keeps its own fee on refunds.
+  6. If the reviewer cancelled it, or deleted the account, and the store asks again, make a new booking.
+- **Words for the stores' notes,** to paste under the sign-in details:
+
+  > Homely books real places to stay, so payments are real. Please don't enter a card. This account already has a paid booking, under Trips: you can open it, see the address, and cancel it to see the refund. To see how booking works, choose any stay and dates and tap through to the payment page, then go back. Nothing is charged, and the dates are released after 15 minutes. To test deleting the account, cancel the booking under Trips first: an account with an upcoming booking can't be deleted.
+
 - **Why Paystack and not in-app purchase:** the stay is a real place used outside the app. See Apple's guideline 3.1.3(e) and Google's payments policy.
 - **Where to find things:** delete account is under Account. Report and block are in each chat, and "Report this stay" is on each stay.

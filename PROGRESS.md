@@ -36,7 +36,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 
 - **Phase 12: start with [docs/launch/README.md](docs/launch/README.md), step 1.** Those are the slow ones: business, Paystack, lawyer, accountant, name.
 - **Phase 12 phone check:** as a host with a paid booking, Hosting shows "Call" and the guest's name, and it opens the phone's dialler. On iPhone, tap Cancel when it asks: no "We couldn't start a call" should show (the same on a trip's Call button).
-- **Phase 12, for the stores:** a reviewer can sign in (docs/launch/store-listing.md, "For the reviewer"). Still for you to decide: how they see a finished booking without paying.
+- **Phase 12, for the stores:** before each review, open the reviewer's account and pay for its booking; after, cancel it and close the account (docs/launch/store-listing.md, "For the reviewer").
 
 - **Phase 2 phone checks** (Account tab, then Component gallery, on an Android phone and an iPhone):
   1. ₦ and "Ṣadé, Ọlá, Ẹ̀gbá" look right in every style, with no clipped tone marks.

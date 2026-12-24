@@ -53,7 +53,7 @@ Start small: one city, 20 to 30 good stays, and hosts who answer quickly. A sear
 ## Store review
 
 - Both stores need a privacy form. Declare email, name, phone, messages, purchases and search text.
-- Give reviewers a test account and a way to book without paying real money.
+- Give reviewers a test account with a booking we have already paid for, and refund it after (docs/launch/store-listing.md). They pay nothing.
 - Stays are used outside the app, so Paystack is allowed in place of in-app purchase. Check Apple's guideline 3.1.3(e) and Google's payments policy.
 - If you offer Google sign-in on iPhone, read Apple's guideline 4.8 on login options.
 - Account deletion, reporting and blocking must be easy to find.
