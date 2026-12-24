@@ -1,7 +1,7 @@
 -- The job functions (docs/05 jobs, docs/08 Refunds): claiming refunds to send, recording what
 -- Paystack says, finding payments to check again, cleaning up, and the schedule itself.
 begin;
-select plan(87);
+select plan(88);
 
 create temp table t as
 select tests.create_user('host-rj@test.homely', 'Host') as host,
@@ -208,7 +208,8 @@ update payments set checked_at = now() where reference = 'homely-rc-never';
 select ok((warn_operator() ->> 'payments_not_checked')::int >= 1, 'asking Paystack without an answer is not a check');
 create temp table waiting as select (warn_operator() ->> 'payments_not_checked')::int as n;
 update payments set checked_at = null where reference = 'homely-rc-never';
-select settle_payment_by_hand('homely-rc-never', 'refunded in Paystack');
+select throws_ok($$ select settle_payment_by_hand('homely-rc-never', 'x') $$, 'payment_not_reported', 'one Paystack never told us about needs to be said out loud');
+select settle_payment_by_hand('homely-rc-never', 'refunded in Paystack', true);
 select is((warn_operator() ->> 'payments_not_checked')::int, (select n - 1 from waiting), 'one settled by hand is not waited for');
 select ok(not exists (select 1 from payments_to_reconcile(100) r where r = 'homely-rc-never'), 'nor read back again');
 select is((select confirm_payment(reference, amount_kobo, 'NGN', '1', 'card') from payments where reference = 'homely-rc-never'),

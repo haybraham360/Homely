@@ -21,6 +21,7 @@ const n = (over: Partial<Notification> = {}): Notification => ({
   total_kobo: 31_350_000,
   refund_kobo: null,
   extra_payment: false,
+  alert: null,
   ...over,
 });
 
@@ -51,6 +52,16 @@ Deno.test('push words carry no amount, stay name, code or message, to either per
   }
   assertEquals(pushWords(n({ kind: 'new_message', other_name: 'Tobi' })).body, 'New message from Tobi');
   assertEquals(pushWords(n({ kind: 'new_message', other_name: null })).body, 'New message from your host');
+});
+
+Deno.test('an operator is told what is wrong, with no amount, person or number', () => {
+  const alert = n({ kind: 'operator_alert', booking_id: null, stay: null, code: null, check_in: null, check_out: null, total_kobo: null, other_name: null, alert: 'payments_stuck,refunds_failed' });
+  assertEquals(pushWords(alert), { title: 'Homely needs you', body: 'Someone may have paid and have no booking, and more. Open the runbook.' });
+  const email = emailFor(alert, TODAY)!;
+  assertEquals(email.subject, 'Homely needs you');
+  assert(email.text.includes('- Someone may have paid and have no booking (payments_stuck)\n- A refund failed (refunds_failed)'));
+  assert(!/₦|\d/.test(email.text));
+  assertEquals(pushWords({ ...alert, alert: 'something_new' }).body, 'Something needs checking. Open the runbook.');
 });
 
 Deno.test('the guest email has dates, code and total; the host one has no amounts; neither has an address', () => {

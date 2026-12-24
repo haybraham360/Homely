@@ -1,6 +1,6 @@
 -- Notifications (docs/09): who is told what, once, and never at a booking's expense.
 begin;
-select plan(43);
+select plan(56);
 create temp table t as
 select tests.create_user('host-n@test.homely', 'Ngozi') as host, tests.create_user('guest-n@test.homely', 'Ada') as guest,
        tests.create_user('other-n@test.homely', 'Bola') as other;
@@ -129,6 +129,48 @@ select tests.as_anon();
 select lives_ok($$ select release_push_token('ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]') $$, 'a signed-out phone can be let go');
 select tests.as_admin();
 select is((select count(*)::int from push_tokens where token like '%aaaa%'), 0, 'and is');
+
+-- ───────────── Operators are told when something is wrong ─────────────
+delete from notifications;
+create temp table ops as select tests.create_user('op-n@test.homely', 'Ope') as op;
+select tests.add_role(op, 'operator') from ops;
+create function pg_temp.alerts() returns text language sql as $$
+  select string_agg(alert || ':' || channel, ' ' order by alert, channel) from public.notifications n join ops on ops.op = n.user_id $$;
+select tell_operators('{"payments_stuck": 0, "refunds_failed": 0}');
+select is(pg_temp.alerts(), null, 'nothing wrong, nobody told');
+select tell_operators('{"payments_stuck": 1, "refunds_failed": 2}');
+select is(pg_temp.alerts(), 'payments_stuck,refunds_failed:push payments_stuck,refunds_failed:email', 'one push and one email, with every name');
+select is((select count(*)::int from notifications where user_id in (select host from t union select guest from t)), 0, 'hosts and guests hear nothing');
+delete from notifications;
+select tell_operators('{"payments_stuck": 1, "refunds_failed": 2}');
+select is(pg_temp.alerts(), null, 'the same again a quarter of an hour later is not repeated');
+select tell_operators('{"payments_stuck": 2, "refunds_failed": 1}');
+select is(pg_temp.alerts(), 'payments_stuck:push payments_stuck:email', 'more of it is told, less of it is not');
+delete from notifications;
+select tell_operators('{"payments_stuck": 2, "refunds_failed": 2}');
+select is(pg_temp.alerts(), 'refunds_failed:push refunds_failed:email', 'and it counts from the lower number');
+delete from notifications;
+update operator_alerts set told_at = now() - interval '7 hours' where name = 'payments_stuck';
+select tell_operators('{"payments_stuck": 2, "refunds_failed": 2}');
+select is(pg_temp.alerts(), 'payments_stuck:push payments_stuck:email', 'told again after 6 hours if nobody put it right');
+delete from notifications;
+select tell_operators('{"payments_stuck": 0, "refunds_failed": 2}');
+select tell_operators('{"payments_stuck": 1, "refunds_failed": 2}');
+select is(pg_temp.alerts(), 'payments_stuck:push payments_stuck:email', 'put right, then wrong again, is told');
+select is((select string_agg(channel || ':' || alert || ':' || coalesce(email, '-') || ':' || coalesce(stay, '-'), ' ' order by channel) from claim_notifications(10)),
+  'push:payments_stuck:-:- email:payments_stuck:op-n@test.homely:-', 'the sender gets the names, and an address only for the email');
+delete from notifications;
+select queue_operator_alert('app_crashes');
+delete from user_roles where user_id = (select op from ops);
+select is((select count(*)::int from claim_notifications(10)), 0, 'someone who stopped being an operator is not told');
+select ok(not has_function_privilege('authenticated', 'tell_operators(jsonb)', 'execute')
+      and not has_function_privilege('anon', 'queue_operator_alert(text)', 'execute')
+      and not has_function_privilege('authenticated', 'queue_operator_alert(text)', 'execute'), 'the app cannot send alerts');
+select tests.as_user((select guest from t));
+select throws_ok('select * from operator_alerts', '42501', null, 'nor read what is wrong');
+select tests.as_anon();
+select throws_ok('select * from operator_alerts', '42501', null, 'signed in or not');
+select tests.as_admin();
 
 -- Names are one line.
 select tests.as_user((select other from t));

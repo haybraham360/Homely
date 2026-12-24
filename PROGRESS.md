@@ -2,7 +2,7 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 11, hardening: built, reviewed and fixed; what is left needs a phone, a budget or the hosted project. Phase 10, hosting and stay import, is built and reviewed, waiting for phone checks. Phase 9, messages and notifications, is built and reviewed (emails are off until there is a domain; push needs a development build). Phase 8, trips, cancellations and jobs, is built and reviewed. Phase 7, booking and payment, is built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
+**Current phase:** 12, launch: what can be built without the owner's accounts is under way. Phase 11, hardening, is built and all five reviewers report nothing serious; what is left there needs a phone, a budget or the hosted project. Phase 10, hosting and stay import, is built and reviewed, waiting for phone checks. Phase 9, messages and notifications, is built and reviewed (emails are off until there is a domain; push needs a development build). Phase 8, trips, cancellations and jobs, is built and reviewed. Phase 7, booking and payment, is built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 9 Messages and notifications | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Messages list, chat with live updates, unread count, report and block, "Message host" on stay and trip pages, messages kept while offline. Push and booking emails are queued by the database and sent by the `send-notifications` job. Emails stay off until the owner has a domain. `npm run test:live` passes: a third person receives nothing. 488 unit, 570 database, 252 function tests |
 | 10 Hosting and stay import | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Hosting screen for hosts only (bookings, calendar, money, messages), blocking and opening nights, real photos on every stay card and page. `npm run import:stays` with a dry run, tried end to end on the local database: bad rows refused, the second run says unchanged. `docs/runbook.md` for operators. db-reviewer, payments-reviewer, ui-reviewer and security-reviewer findings fixed: payouts in two steps, a pin that stays put, old photos removed. 521 unit, 640 database, 252 function tests |
 | 11 Hardening | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Crash reports with nothing personal, a screen for when one breaks, a time limit on every request, whole journeys (`npm run test:journeys`), a load test with a stand-in for Claude (`npm run test:load`), and a release check for secrets. Targets in docs/11, with what is still open. All five reviewers' findings fixed, except those listed in docs/13 and below. 538 unit (also in three time zones), 695 database, 257 function tests |
-| 12 Launch | Not started | | |
+| 12 Launch | Started; most of it waits on the owner | 24 Dec 2026 | Alerts reach operators by push and email, `npm run setup:project`, `npm run check:launch`, support, terms and privacy links (hidden until set). Drafts for the lawyer, the store listing and a step-by-step guide in docs/launch. 564 unit, 709 database, 258 function tests |
 
 ## Carry forward
 
@@ -33,6 +33,10 @@ Claude Code updates this at the end of every working session. Keep it short.
 - `npm audit` (24 Dec): nothing high or critical, 20 moderate, all in build and test tools, none in the app on the phone (docs/11). Look again when Expo updates; never `npm audit fix --force`, which would move Expo off SDK 58.
 
 ## Waiting on the owner
+
+- **Phase 12: start with [docs/launch/README.md](docs/launch/README.md), step 1.** Those are the slow ones: business, Paystack, lawyer, accountant, name.
+- **Phase 12 question for you:** should a host see the guest's phone number after a paid booking? The app says so today, but they can't (docs/13).
+- **Phase 12, still to build for the stores:** a safe way for a store reviewer to sign in and finish a booking.
 
 - **Phase 2 phone checks** (Account tab, then Component gallery, on an Android phone and an iPhone):
   1. ₦ and "Ṣadé, Ọlá, Ẹ̀gbá" look right in every style, with no clipped tone marks.

@@ -589,6 +589,7 @@ export type Database = {
       };
       notifications: {
         Row: {
+          alert: string | null;
           attempts: number;
           booking_id: string | null;
           channel: Database['public']['Enums']['notification_channel'];
@@ -603,6 +604,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          alert?: string | null;
           attempts?: number;
           booking_id?: string | null;
           channel: Database['public']['Enums']['notification_channel'];
@@ -616,6 +618,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          alert?: string | null;
           attempts?: number;
           booking_id?: string | null;
           channel?: Database['public']['Enums']['notification_channel'];
@@ -651,6 +654,25 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      operator_alerts: {
+        Row: {
+          name: string;
+          times: number;
+          told_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          name: string;
+          times: number;
+          told_at: string;
+        };
+        Update: {
+          name?: string;
+          times?: number;
+          told_at?: string;
+        };
+        Relationships: [];
       };
       payment_events: {
         Row: {
@@ -1295,6 +1317,7 @@ export type Database = {
       claim_notifications: {
         Args: { p_limit: number };
         Returns: {
+          alert: string;
           booking_id: string;
           channel: Database['public']['Enums']['notification_channel'];
           check_in: string;
@@ -1485,6 +1508,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      queue_operator_alert: { Args: { p_alert: string }; Returns: undefined };
       quote_booking: {
         Args: { p_guests: number; p_in: string; p_listing: string; p_out: string };
         Returns: {
@@ -1586,7 +1610,10 @@ export type Database = {
         };
         Returns: string;
       };
-      settle_payment_by_hand: { Args: { p_note: string; p_reference: string }; Returns: undefined };
+      settle_payment_by_hand: {
+        Args: { p_never_reported?: boolean; p_note: string; p_reference: string };
+        Returns: undefined;
+      };
       settle_refund_by_hand: { Args: { p_refund: string; p_transfer: string }; Returns: undefined };
       start_conversation: { Args: { p_listing: string }; Returns: string };
       start_payment: {
@@ -1603,6 +1630,7 @@ export type Database = {
         }[];
       };
       tax_rate_bps: { Args: { p_area: string }; Returns: number };
+      tell_operators: { Args: { p_counts: Json }; Returns: undefined };
       unavailable_nights: {
         Args: { p_from: string; p_listing: string; p_to: string };
         Returns: {
@@ -1625,7 +1653,8 @@ export type Database = {
         | 'booking_cancelled'
         | 'payment_refunded'
         | 'checkin_tomorrow'
-        | 'new_message';
+        | 'new_message'
+        | 'operator_alert';
       notification_status: 'queued' | 'sent' | 'skipped' | 'failed';
       payment_status: 'initialized' | 'succeeded' | 'failed';
       payout_status: 'due' | 'paid' | 'withheld';
@@ -1762,6 +1791,7 @@ export const Constants = {
         'payment_refunded',
         'checkin_tomorrow',
         'new_message',
+        'operator_alert',
       ],
       notification_status: ['queued', 'sent', 'skipped', 'failed'],
       payment_status: ['initialized', 'succeeded', 'failed'],

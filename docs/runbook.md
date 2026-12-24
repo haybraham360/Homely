@@ -142,7 +142,9 @@ This works once for each booking. If you held the payout, then release what the 
 
 ## When a warning says `operator_needed`
 
-The database log gets this every 15 minutes while something is wrong. It holds counts only.
+Every operator is told by push and by email (once emails are on): when something starts, when there is more of it, and every 6 hours until it is put right. To get the push, sign in on a phone as an operator and turn notifications on. The alert names the problem and nothing else.
+
+To see everything at once, run `select warn_operator();`. **Do this every day, even with no alert:** if our server is down or the jobs aren't set up, no alert can be sent. The database log also gets it every 15 minutes, with counts only.
 
 | Name | What it means | What to do |
 |---|---|---|
@@ -157,7 +159,7 @@ The database log gets this every 15 minutes while something is wrong. It holds c
 | `payments_not_checked` | The job that reads payments back from Paystack isn't running | Check that the scheduled jobs run and Paystack works. In the Edge Function logs, look for the `paystack_...` names under "A stuck payment" |
 | `jobs_not_set_up` | The database doesn't know our server's address or key, so no refund is sent and no payment is checked | Add `jobs_url` and `jobs_secret` to Supabase Vault |
 
-New kinds of crash are reported on their own, once a day at 08:00, as `app_crashes`: run `select * from app_crashes order by last_seen desc;` and pass it to whoever looks after the code.
+New kinds of crash are reported on their own, once a day at 08:00, as `app_crashes`. If the log says `app_crashes_dropped`, more came in than we keep. To look, run `select * from app_crashes order by last_seen desc;` and pass it to whoever looks after the code.
 
 To find the bookings behind a refund warning:
 
@@ -192,7 +194,7 @@ If a payment is still listed an hour after the fix, or is over 3 days old, our s
 
 To give a payment back by hand, **in this order**:
 
-1. `select settle_payment_by_hand('homely-...', 'refunded from the dashboard');` From then on we never turn this payment into a booking or refund it ourselves. If it answers `payment_already_recorded`, stop: it is already a booking or a refund of ours.
+1. `select settle_payment_by_hand('homely-...', 'refunded from the dashboard');` From then on we never turn this payment into a booking or refund it ourselves. If it answers `payment_already_recorded`, stop: it is already a booking or a refund of ours. If it answers `payment_not_reported`, check the reference: Paystack never told us about that one. Only if you can see it as paid in Paystack, add `, true` before the last bracket.
 2. Refund it from the Paystack dashboard, and tell the guest.
 
 ## When a host leaves

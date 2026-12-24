@@ -23,6 +23,7 @@ import { Notice } from '@/ui/notice';
 import { PriceBreakdown } from '@/ui/price-breakdown';
 import { Screen } from '@/ui/screen';
 import { Skeleton } from '@/ui/skeleton';
+import { SupportButton } from '@/ui/link-buttons';
 import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
@@ -258,6 +259,7 @@ function Details({
           {TOO_LATE}
         </Text>
       ) : null}
+      <SupportButton bookingCode={trip.code} />
     </Screen>
   );
 }

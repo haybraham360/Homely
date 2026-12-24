@@ -60,7 +60,7 @@ Deno.test('each database result is passed back, and the ones an operator must se
   const cases: [string, string | null][] = [
     ['confirmed', null],
     ['already_confirmed', null],
-    ['settled_by_hand', null],
+    ['settled_by_hand', 'payment_settled_by_hand:homely-1'],
     ['needs_refund', 'payment_needs_refund:homely-1'],
     ['amount_mismatch', 'payment_amount_mismatch:homely-1'],
     ['unknown_reference', 'payment_unknown_reference:homely-1'],

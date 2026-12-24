@@ -1,6 +1,6 @@
 // Account (docs/07): name, email, phone, sign out, delete account.
-// Signed out: an invitation to sign in. Photo, notifications, help, terms and privacy come
-// later (PROGRESS.md). The gallery link shows only in development builds.
+// Signed out: an invitation to sign in. Help, terms and privacy show for everyone, once set. The
+// photo comes later (PROGRESS.md). The gallery link shows only in development builds.
 import type { Session } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -10,6 +10,7 @@ import { Alert, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { PushSetting } from '@/features/notifications/push-offer';
 import { HostingLink } from '@/features/hosting/hosting-link';
 import { useUnsent } from '@/features/messages/unsent';
+import { getLinks } from '@/lib/links';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
@@ -18,6 +19,7 @@ import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
 import { Skeleton } from '@/ui/skeleton';
 import { Text } from '@/ui/text';
+import { LegalLinks, SupportButton } from '@/ui/link-buttons';
 import { useAnnounce } from '@/ui/use-announce';
 
 import {
@@ -60,6 +62,7 @@ export function AccountScreen() {
             action={{ label: 'Sign in', onPress: () => askToSignIn() }}
           />
         )}
+        <Help />
         {__DEV__ ? (
           <Button
             label="Component gallery"
@@ -71,6 +74,20 @@ export function AccountScreen() {
         ) : null}
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+function Help() {
+  const links = getLinks();
+  if (!links.terms && !links.privacy && !links.whatsApp) return null;
+  return (
+    <View style={styles.section}>
+      <Text variant="heading" accessibilityRole="header">
+        Help
+      </Text>
+      <SupportButton />
+      <LegalLinks />
+    </View>
   );
 }
 

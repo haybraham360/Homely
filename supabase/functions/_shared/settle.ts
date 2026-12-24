@@ -34,6 +34,8 @@ const ALERTS: Partial<Record<SettleResult, string>> = {
   needs_refund: 'payment_needs_refund',
   amount_mismatch: 'payment_amount_mismatch',
   unknown_reference: 'payment_unknown_reference',
+  // The guest's money is with Paystack and we won't book or refund it: check that someone did.
+  settled_by_hand: 'payment_settled_by_hand',
 };
 
 export async function settlePayment(deps: SettleDeps, reference: string): Promise<SettleResult> {

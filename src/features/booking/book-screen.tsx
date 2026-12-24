@@ -21,6 +21,7 @@ import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Field, type FieldHandle } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
+import { LegalLinks } from '@/ui/link-buttons';
 import { NoConnection } from '@/ui/no-connection';
 import { Notice } from '@/ui/notice';
 import { PriceBreakdown } from '@/ui/price-breakdown';
@@ -267,6 +268,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
           <Text color="soft">
             By paying you agree to Homely&apos;s terms. You can read them in Account.
           </Text>
+          <LegalLinks only="terms" />
         </View>
 
         {needsPhone ? (

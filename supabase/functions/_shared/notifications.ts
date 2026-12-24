@@ -3,7 +3,7 @@
 import { formatDateRange, type IsoDate } from './dates.ts';
 import { formatNaira } from './money.ts';
 
-export type Kind = 'booking_confirmed' | 'booking_cancelled' | 'payment_refunded' | 'checkin_tomorrow' | 'new_message';
+export type Kind = 'booking_confirmed' | 'booking_cancelled' | 'payment_refunded' | 'checkin_tomorrow' | 'new_message' | 'operator_alert';
 export type Notification = {
   id: string;
   channel: 'push' | 'email';
@@ -15,7 +15,7 @@ export type Notification = {
   tokens: string[] | null;
   /** The other person's first name. Null when they deleted their account. */
   other_name: string | null;
-  stay: string;
+  stay: string | null;
   code: string | null;
   check_in: IsoDate | null;
   check_out: IsoDate | null;
@@ -24,6 +24,8 @@ export type Notification = {
   refund_kobo: number | null;
   /** The refund is for paying twice: the booking itself didn't change. */
   extra_payment: boolean;
+  /** For an operator: the names of what is wrong, with commas between. */
+  alert: string | null;
 };
 
 export type PushMessage = {
@@ -45,6 +47,25 @@ export function nameOf(n: Pick<Notification, 'other_name'>, otherwise: string): 
   const plain = /^\p{L}[\p{L}\p{M}'’ -]*$/u.test(name) && [...name].length <= 30 &&
     name.split(' ').length <= 3 && !/homely|paystack|support|admin|team|official/i.test(name);
   return plain ? name : otherwise;
+}
+
+/** What each warning means, in the words of docs/runbook.md, "When a warning says operator_needed". */
+const ALERTS: Record<string, string> = {
+  refunds_not_sent: 'Refunds are waiting to be sent',
+  refunds_needing_attention: 'A refund needs you',
+  refunds_unfinished: 'A refund is taking too long',
+  refunds_failed: 'A refund failed',
+  payments_stuck: 'Someone may have paid and have no booking',
+  payments_not_checked: "Payments aren't being checked",
+  jobs_not_set_up: "The scheduled jobs aren't set up",
+  paid_out_then_cancelled: 'A booking was cancelled after its host was paid',
+  payouts_not_recorded: 'A payout was started and never recorded',
+  payouts_to_decide: "A host's share needs deciding",
+  app_crashes: 'The app has a new kind of crash',
+};
+
+export function alertLines(n: Pick<Notification, 'alert'>): string[] {
+  return (n.alert ?? '').split(',').filter(Boolean).map((name) => ALERTS[name] ?? 'Something needs checking');
 }
 
 /** Which screen a tap opens. Hosts have no booking screen until Phase 10, so theirs opens the app. */
@@ -71,6 +92,10 @@ export function pushWords(n: Notification): { title: string; body: string } {
         return { title: 'Extra payment returned', body: "You paid twice, so we returned the extra payment. Your booking hasn't changed." };
       }
       return { title: 'Refund sent', body: 'Your refund is on its way. Open the app for the details.' };
+    case 'operator_alert': {
+      const [first = 'Something needs checking', ...more] = alertLines(n);
+      return { title: 'Homely needs you', body: more.length > 0 ? `${first}, and more. Open the runbook.` : `${first}. Open the runbook.` };
+    }
     case 'checkin_tomorrow':
       return n.to_host
         ? { title: 'Check-in tomorrow', body: `${nameOf(n, 'A guest')} arrives tomorrow.` }
@@ -92,7 +117,17 @@ export function pushesFor(n: Notification): PushMessage[] {
 
 /** Plain text. Null for what is never emailed. The address stays in the app. */
 export function emailFor(n: Notification, today: IsoDate): Email | null {
-  if (!n.email || !n.check_in || !n.check_out || !n.code || n.total_kobo === null) return null;
+  if (n.kind === 'operator_alert') {
+    const lines = alertLines(n).map((line, i) => `- ${line} (${(n.alert ?? '').split(',').filter(Boolean)[i]})`);
+    return n.email && lines.length > 0
+      ? {
+        to: n.email,
+        subject: 'Homely needs you',
+        text: `${lines.join('\n')}\n\nThe runbook, "When a warning says operator_needed", says what to do for each name.\n\nHomely\n`,
+      }
+      : null;
+  }
+  if (!n.email || !n.stay || !n.check_in || !n.check_out || !n.code || n.total_kobo === null) return null;
   const dates = formatDateRange(n.check_in, n.check_out, today);
   // One line each: a stay's name is written by its host.
   const stay = n.stay.replace(/\s+/g, ' ').trim();

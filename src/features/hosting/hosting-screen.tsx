@@ -13,6 +13,7 @@ import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';
 import { Segmented } from '@/ui/segmented';
+import { SupportButton } from '@/ui/link-buttons';
 import { Text } from '@/ui/text';
 
 import { fetchHosting, type HostingHome } from './api';
@@ -107,6 +108,7 @@ function Home({ userId }: { userId: string }) {
           <Text variant="small" color="soft">
             Need a change? Contact us.
           </Text>
+          <SupportButton />
         </View>
       }
     />

@@ -26,6 +26,8 @@
 | Booking cancelled | Push and email | Push and email |
 | Check-in tomorrow | Push | Push |
 
+Operators get their own push and email when something needs them (docs/runbook.md, "When a warning says operator_needed").
+
 - Ask for permission only after the first booking or first message, with a sentence on why.
 - Push text must not include the message, address or amount: "New message from Tobi".
 - Use Expo's push service. Delete a token when Expo says the device is not registered.

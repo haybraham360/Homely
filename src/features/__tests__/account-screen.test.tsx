@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import * as Linking from 'expo-linking';
 import { Alert, type AlertButton } from 'react-native';
 
 import { AccountScreen } from '../account/account-screen';
@@ -208,4 +209,42 @@ it('a sign-in that cannot be renewed offline does not look signed out, and can s
   await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
   await waitFor(() => expect(clearRecent).toHaveBeenCalled());
   expect(signOut).toHaveBeenCalled();
+});
+
+describe('help, terms and privacy', () => {
+  const NAMES = [
+    'EXPO_PUBLIC_SUPPORT_WHATSAPP',
+    'EXPO_PUBLIC_TERMS_URL',
+    'EXPO_PUBLIC_PRIVACY_URL',
+  ] as const;
+  afterEach(() => NAMES.forEach((name) => delete process.env[name]));
+
+  it('shows nothing until they are set', async () => {
+    await render(wrap(<AccountScreen />));
+    await screen.findByDisplayValue('Ada');
+    expect(screen.queryByText('Help')).toBeNull();
+    expect(screen.queryByText('Privacy policy')).toBeNull();
+  });
+
+  it('opens each one, also signed out, and gives the number when WhatsApp is missing', async () => {
+    process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP = '+234 801 234 5678';
+    process.env.EXPO_PUBLIC_TERMS_URL = 'https://example.com/terms';
+    process.env.EXPO_PUBLIC_PRIVACY_URL = 'https://example.com/privacy';
+    jest.mocked(useSession).mockReturnValue({
+      ready: true,
+      session: null,
+      keptUserId: null,
+    } as unknown as ReturnType<typeof useSession>);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await render(wrap(<AccountScreen />));
+    await fireEvent.press(screen.getByRole('button', { name: 'Terms' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Privacy policy' }));
+    expect(open.mock.calls.flat()).toEqual([
+      'https://example.com/terms',
+      'https://example.com/privacy',
+    ]);
+    open.mockRejectedValue(new Error('no app'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Contact support' }));
+    expect(await screen.findByText(/Our number is \+2348012345678\./)).toBeOnTheScreen();
+  });
 });

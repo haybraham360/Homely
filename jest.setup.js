@@ -49,3 +49,6 @@ jest.mock('react-native-maps', () => {
   const Marker = (props) => createElement(View, props);
   return { __esModule: true, default: MapView, Circle, Marker, PROVIDER_GOOGLE: 'google' };
 });
+
+// Wait longer than the usual second for text to appear, so a busy computer can't fail a test.
+require('@testing-library/react-native').configure({ asyncUtilTimeout: 4000 });

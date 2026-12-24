@@ -8,7 +8,6 @@
 // - Writes to the local database unless HOMELY_SUPABASE_URL and HOMELY_SUPABASE_SECRET_KEY are
 //   set, and then only with --project <its name>.
 // - Never prints an address, phone, location or key.
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,6 +17,7 @@ import sharp from 'sharp';
 
 import { Constants, type Database, type Json } from '../src/lib/database.types.ts';
 import { todayInLagos } from '../supabase/functions/_shared/dates.ts';
+import { target } from './target.mts';
 import { checkTarget, readStays, TEMPLATE, type StayRow } from './stays-file.ts';
 
 const BUCKET = 'stay-photos';
@@ -34,25 +34,6 @@ const { values: args } = parseArgs({
     template: { type: 'boolean', default: false },
   },
 });
-
-function target(): { url: string; key: string } {
-  const url = process.env.HOMELY_SUPABASE_URL;
-  const key = process.env.HOMELY_SUPABASE_SECRET_KEY;
-  if (url && key) return { url, key };
-  if (url || key) {
-    throw new Error('Set both HOMELY_SUPABASE_URL and HOMELY_SUPABASE_SECRET_KEY, or neither.');
-  }
-  try {
-    const raw = execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const status = JSON.parse(raw.slice(raw.indexOf('{'))) as Record<string, string>;
-    return { url: status.API_URL!, key: status.SECRET_KEY! };
-  } catch {
-    throw new Error('The local database is not running. Start it with `npm run db:start`.');
-  }
-}
 
 /** The path is made from the photo itself, so the same photo is never uploaded twice. */
 async function checkPhoto(folder: string, ref: string, file: string) {

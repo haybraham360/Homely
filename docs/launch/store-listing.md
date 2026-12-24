@@ -1,0 +1,68 @@
+# Store listing
+
+Words and answers for Google Play and the App Store. The limits are from memory of the store forms, so check them when you fill them in. Don't name another booking company anywhere, including in keywords and pictures (docs/12).
+
+## Words
+
+**Name** (30 characters at most): `Homely: stays in Nigeria`
+
+**Short line** (Play, 80 at most; for Apple's subtitle, 30 at most, use the second)
+- `Say what you want. Find a short stay in Nigeria, with the full price up front.`
+- `Say it. Find it. Book it.`
+
+**Description**
+
+> Find a short stay in Nigeria by saying what you want.
+>
+> Type it the way you'd text a friend: "quiet 2-bedroom in Lekki this weekend, constant light, no pass 150k". English, Pidgin or a mix all work. Homely shows what it understood, and you can tap any part to change it.
+>
+> • See the full price from the start
+> • Look for what matters here: power, security, parking and more
+> • Browse as a list or on a map
+> • Message the host before you book
+> • Pay safely through Paystack
+> • See exactly what you get back before you cancel
+> • Open your trip's address without internet
+>
+> Homely is starting in [city]. More places are coming.
+
+**Apple keywords** (100 at most, commas between): `shortlet,apartment,lekki,lagos,abuja,ikoyi,booking,holiday,weekend,rent,house,travel`
+Leave out any city where we have no stays.
+
+**Category:** Travel. **Age:** 18 and over to book; answer the content questions truthfully, including that people can message each other.
+
+## Pictures
+
+Real screens from the release build, with real stays whose hosts agreed. Never the sample stays.
+
+1. A typed search and its results: "Say what you want"
+2. The yellow parts being changed: "Fix any part with a tap"
+3. A stay with its total: "The full price, from the start"
+4. The map: "See what's nearby"
+5. A trip with its address hidden or made up: "Everything for your trip"
+
+## Privacy answers
+
+The same facts as [the privacy policy](privacy-policy.md). If one changes, change both.
+
+| Data | Collected | Linked to the person | Used for |
+|---|---|---|---|
+| Name, email, phone | Yes | Yes | Running the app, contacting them |
+| Messages | Yes | Yes | Running the app, safety |
+| Purchases (bookings) | Yes | Yes | Running the app |
+| Card details | By Paystack, never by us | | |
+| Search text | Yes | No | Running the app, improving search |
+| Crash reports | Yes | No | Fixing the app |
+| Notification address | Yes | Yes | Notifications |
+| Location | No | | |
+| Adverts or tracking | None | | |
+
+- **Encrypted on the way:** yes.
+- **People can ask for deletion:** yes, in the app under Account. Google also wants a web page that explains it: [address].
+
+## For the reviewer
+
+- **Signing in** uses a code sent by email, which a reviewer can't receive. Before sending the app in, agree a way in for them. [Still to be built and reviewed for safety.]
+- **Paying:** say how to finish a booking without real money. [Still to be decided: for example a stay of our own, refunded at once.]
+- **Why Paystack and not in-app purchase:** the stay is a real place used outside the app. See Apple's guideline 3.1.3(e) and Google's payments policy.
+- **Where to find things:** delete account is under Account. Report and block are in each chat, and "Report this stay" is on each stay.
