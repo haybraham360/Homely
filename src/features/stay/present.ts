@@ -177,7 +177,7 @@ export function orderFeatures(
 }
 
 /** "14:00:00" → "2 pm", "11:30:00" → "11:30 am". */
-function clock(time: string): string {
+export function clock(time: string): string {
   const [h = 0, m = 0] = time.split(':').map(Number);
   const hour = h % 12 === 0 ? 12 : h % 12;
   const half = h < 12 ? 'am' : 'pm';

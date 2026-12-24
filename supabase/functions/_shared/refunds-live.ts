@@ -22,20 +22,21 @@ function setStatus(admin: SupabaseClient) {
 }
 
 export function liveRefundEvent(admin: SupabaseClient) {
-  return (event: string, data: Record<string, unknown>) =>
+  return (data: Record<string, unknown>) =>
     refundEvent({
-      findRefund: async (providerId, transactionReference, amountKobo) => {
-        const { data: id, error } = await admin.rpc('find_refund', {
+      openRefund: async (providerId, transactionReference) => {
+        const { data: rows, error } = await admin.rpc('open_refund', {
           p_provider_id: providerId,
           p_transaction_reference: transactionReference,
-          p_amount_kobo: amountKobo,
         });
-        if (error) throw new Error('find_refund failed');
-        return typeof id === 'string' ? id : null;
+        if (error || !Array.isArray(rows)) throw new Error('open_refund failed');
+        const row = rows[0] as { refund_id: string; provider_id: string | null } | undefined;
+        return row ? { refundId: row.refund_id, providerId: row.provider_id } : null;
       },
+      fetch: (providerId) => fetchRefund(paystackDeps(), providerId),
       setStatus: setStatus(admin),
       alert,
-    }, event, data);
+    }, data);
 }
 
 type ClaimRow = {

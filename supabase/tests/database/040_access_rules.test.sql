@@ -46,7 +46,7 @@ select ok(not has_function_privilege(r, f, 'execute'), format('%s cannot run %s'
   from unnest(array['anon', 'authenticated']) r,
        unnest(array['public.create_booking(uuid,uuid,date,date,integer)',
                     'public.confirm_payment(text,bigint,text,text,text)',
-                    'public.cancel_booking(uuid,uuid)',
+                    'public.cancel_booking(uuid,uuid,bigint)',
                     'public.expire_holds()', 'public.complete_stays()',
                     'public.hit_rate_limit(text,integer,integer)',
                     'public.tax_rate_bps(text)', 'public.place_and_children(text[])',
@@ -287,7 +287,7 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   'signed out can run exactly the expected functions');
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
             where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['block_dates', 'can_message', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'quote_booking', 'refund_rules', 'sample_ok',
+  array['block_dates', 'can_message', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'quote_booking', 'refund_rules', 'sample_ok',
         'search_listings', 'start_conversation', 'unavailable_nights'],
   'signed in can run exactly the expected functions');
 

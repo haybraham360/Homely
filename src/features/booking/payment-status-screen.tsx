@@ -2,7 +2,7 @@
 // Reads the booking every 2 seconds for a minute, and every 6 seconds asks the server to read the
 // payment back from Paystack (check-payment), so it ends right even if the webhook never comes.
 // Then it says it's safe to leave. The app itself never decides that a payment happened.
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -11,6 +11,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
+import { tripKeys } from '@/features/trips/keys';
 import { formatDateRange, todayInLagos } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
 import { colors, space } from '@/theme';
@@ -111,6 +112,12 @@ function Status({ id }: { id: string }) {
     const ask = setInterval(() => void checkPayment(id), ASK_PAYSTACK_EVERY_MS);
     return () => clearInterval(ask);
   }, [id, checking, asking, round]);
+
+  // Trips must show the new state (booked, refunded) when the person goes there next.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (state) void queryClient.invalidateQueries({ queryKey: tripKeys.all });
+  }, [state, queryClient]);
 
   const [problem, setProblem] = useState<BookErrorCode | null>(null);
   const retry = useMutation({

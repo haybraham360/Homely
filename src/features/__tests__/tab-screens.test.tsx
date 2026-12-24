@@ -48,12 +48,10 @@ describe('tab placeholder screens', () => {
     expect(askToSignIn).toHaveBeenCalledTimes(1);
   });
 
-  it('Trips and Messages stop asking once signed in', async () => {
+  it('Messages stops asking once signed in', async () => {
     session.mockReturnValue(signedIn);
-    await render(<TripsScreen />);
-    expect(screen.getByRole('header', { name: 'No trips yet' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     await render(<MessagesScreen />);
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     expect(screen.getByRole('header', { name: 'No messages yet' })).toBeOnTheScreen();
   });
 

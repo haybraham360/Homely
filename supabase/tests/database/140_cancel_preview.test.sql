@@ -30,9 +30,9 @@ select throws_ok($$ select cancel_preview((select id from b where days = 6), (se
 select tests.as_admin();
 select ok(has_function_privilege('service_role', 'cancel_preview(uuid, uuid)', 'execute'),
   'the cancel-booking function (secret key) can call cancel_preview');
-select ok(has_function_privilege('service_role', 'cancel_booking(uuid, uuid)', 'execute'),
+select ok(has_function_privilege('service_role', 'cancel_booking(uuid, uuid, bigint)', 'execute'),
   'the cancel-booking function can call cancel_booking');
-select ok(not has_function_privilege('authenticated', 'cancel_booking(uuid, uuid)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'cancel_booking(uuid, uuid, bigint)', 'execute'),
   'a signed-in person still cannot call cancel_booking directly');
 
 select ok(not has_function_privilege(r, 'cancel_refund(bookings, uuid)', 'execute'), r || ' cannot call cancel_refund')

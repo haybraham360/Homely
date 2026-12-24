@@ -102,7 +102,7 @@ Deno.test('findRefund looks through recent refunds for our refund id in the merc
 
 Deno.test('findRefund reads further pages, and says null when our refund is not there', async () => {
   const seen: Seen[] = [];
-  const page = (n: number) => ({ status: true, data: [{ id: n, status: 'processed', merchant_note: '', domain: 'test' }], meta: { page: n, pageCount: 2 } });
+  const page = (n: number) => ({ status: true, data: [{ id: n, status: 'processed', merchant_note: '', transaction_reference: 'homely-other', domain: 'test' }], meta: { page: n, pageCount: 2 } });
   const out = await findRefund(deps(fakeFetch([[200, page(1)], [200, page(2)]], seen)), LOOK, '2026-12-20T00:00:00.000Z');
   assertEquals(out, null);
   assertEquals(seen.length, 2);
@@ -154,4 +154,9 @@ Deno.test('a list without a page count, or with an unexplained refund of the sam
     meta: { page: 1, pageCount: 1 },
   };
   assertEquals(await rejects(findRefund(deps(fakeFetch([[200, samePayment]])), LOOK, '2026-12-20T00:00:00.000Z')), 'bad_reply');
+});
+
+Deno.test('an entry that does not say which payment it is for could be ours, so nothing is resent', async () => {
+  const page = { status: true, data: [{ id: 5, status: 'processed', domain: 'test' }], meta: { page: 1, pageCount: 1 } };
+  assertEquals(await rejects(findRefund(deps(fakeFetch([[200, page]])), LOOK, '2026-12-20T00:00:00.000Z')), 'bad_reply');
 });

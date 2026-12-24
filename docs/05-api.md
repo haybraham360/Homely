@@ -44,9 +44,9 @@ See docs/08. Returns 200 once the event is handled or was already handled, 401 f
 Sends the browser to `homely://trip/{booking_id}?from=payment` with a redirect and a one-line text fallback (no HTML page on Supabase's default domain, docs/13). It changes nothing. `verify_jwt` off.
 
 ## cancel-booking
-**In:** `{ booking_id, preview: boolean }`. With `preview`, return the refund without cancelling. Put that calculation in one SQL function that `cancel_booking()` also uses, so the two can't disagree.
+**In:** `{ booking_id, preview: true }`, or `{ booking_id, preview: false, expected_refund_kobo }` to cancel. If the refund is no longer the one shown, `refund_changed` and nothing is cancelled. With `preview`, return the refund without cancelling. Put that calculation in one SQL function that `cancel_booking()` also uses, so the two can't disagree.
 Only the guest or an operator. Rate limit: 30 per hour per person.
-**Out:** `{ refund_kobo, status }`. **Errors:** `cannot_cancel`, `booking_not_found` (also someone else's), `rate_limited`, `not_signed_in`, `invalid_request`, `unavailable`
+**Out:** `{ refund_kobo, status }`. **Errors:** `cannot_cancel`, `refund_changed`, `booking_not_found` (also someone else's), `rate_limited`, `not_signed_in`, `invalid_request`, `unavailable`
 
 ## delete-account
 See docs/10. **Errors:** `has_upcoming_booking`, `host_contact_support`

@@ -1,18 +1,31 @@
-// Bookings arrive in Phase 7. Signed out, the tab invites sign in (docs/07).
+// Trips (docs/07): upcoming, past and cancelled. Confirmed trips also open with no network.
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
+import { formatDateRange, todayInLagos, type IsoDate } from '@/lib/dates';
+import { colors, hairline, radius, space } from '@/theme';
 import { EmptyState } from '@/ui/empty-state';
+import { Icon } from '@/ui/icon';
+import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
+import { Segmented } from '@/ui/segmented';
 import { Skeleton } from '@/ui/skeleton';
+import { Text } from '@/ui/text';
+
+import { useTrips } from './hooks';
+import { guestsWords, tripsIn, type Trip, type TripTab } from './present';
 
 export function TripsScreen() {
   const { ready, session } = useSession();
   return (
-    <Screen title="Trips">
+    <Screen title="Trips" scroll={false}>
       {!ready ? (
         <Skeleton height={96} />
       ) : session ? (
-        <EmptyState icon="briefcase" title="No trips yet" message="Stays you book show here." />
+        <TripList userId={session.user.id} />
       ) : (
         <EmptyState
           icon="briefcase"
@@ -24,3 +37,114 @@ export function TripsScreen() {
     </Screen>
   );
 }
+
+const TABS: { value: TripTab; label: string }[] = [
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'past', label: 'Past' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+const EMPTY: Record<TripTab, { title: string; message: string }> = {
+  upcoming: { title: 'No trips yet', message: 'Stays you book show here.' },
+  past: { title: 'No past trips', message: 'Stays show here after you check out.' },
+  cancelled: {
+    title: 'No cancelled trips',
+    message: 'Cancelled stays and their refunds show here.',
+  },
+};
+
+function TripList({ userId }: { userId: string }) {
+  const [tab, setTab] = useState<TripTab>('upcoming');
+  const [openedAt] = useState(() => Date.now());
+  const { trips, fromPhone, looking, offline, failed, refreshing, refetch } = useTrips(userId);
+
+  if (!trips) {
+    if (looking || !(offline || failed)) {
+      return (
+        <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your trips">
+          <Skeleton height={96} />
+        </View>
+      );
+    }
+    return offline ? (
+      <EmptyState
+        icon="wifi-off"
+        title="No connection"
+        message="You're offline. We'll load this when you're back."
+      />
+    ) : (
+      <EmptyState
+        icon="alert-circle"
+        title="We couldn't load your trips"
+        message="Check your connection and try again."
+        action={{ label: 'Try again', onPress: () => void refetch() }}
+      />
+    );
+  }
+
+  const today = todayInLagos();
+  return (
+    <FlatList
+      data={tripsIn(trips, tab, today, openedAt)}
+      keyExtractor={(t) => t.id}
+      contentContainerStyle={styles.list}
+      onRefresh={() => void refetch()}
+      refreshing={refreshing}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <Segmented label="Which trips" options={TABS} value={tab} onChange={setTab} />
+          {offline || failed ? (
+            <Notice
+              tone="warning"
+              messages={
+                fromPhone
+                  ? 'Showing the upcoming trips saved on this phone.'
+                  : "We couldn't refresh your trips. This is what we last loaded."
+              }
+              action={offline ? undefined : { label: 'Try again', onPress: () => void refetch() }}
+            />
+          ) : null}
+        </View>
+      }
+      ListEmptyComponent={<EmptyState icon="briefcase" {...EMPTY[tab]} />}
+      renderItem={({ item }) => <TripRow trip={item} today={today} />}
+    />
+  );
+}
+
+function TripRow({ trip, today }: { trip: Trip; today: IsoDate }) {
+  const title = trip.stay?.title ?? 'Your stay';
+  const dates = `${formatDateRange(trip.check_in, trip.check_out, today)} · ${guestsWords(trip.guests)}`;
+  const note = trip.status === 'held' ? 'Not paid yet' : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[title, trip.stay?.area, dates, note].filter(Boolean).join(', ')}
+      onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.id } })}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <View style={styles.words}>
+        <Text variant="heading">{title}</Text>
+        {trip.stay ? <Text color="soft">{trip.stay.area}</Text> : null}
+        <Text>{dates}</Text>
+        {note ? <Text variant="bodyStrong">{note}</Text> : null}
+      </View>
+      <Icon name="chevron-right" color="soft" />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: space.m, paddingBottom: space.xl },
+  header: { gap: space.m, marginBottom: space.s },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    padding: space.l,
+    borderWidth: hairline,
+    borderColor: colors.line,
+    borderRadius: radius.button,
+  },
+  pressed: { backgroundColor: colors.mist },
+  words: { flex: 1, gap: space.xs },
+});

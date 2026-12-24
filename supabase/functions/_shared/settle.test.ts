@@ -36,8 +36,14 @@ Deno.test('a payment that is not a success is never confirmed', async () => {
   }
 });
 
-Deno.test('a failed or reversed payment is final: reported as failed, never confirmed', async () => {
-  for (const status of ['failed', 'reversed']) {
+Deno.test('a failed try is not final: the guest can pay with another card on the same page', async () => {
+  const { deps, confirms } = fake({ ...PAID, status: 'failed' });
+  assertEquals(await settlePayment(deps, 'homely-1'), 'not_paid');
+  assertEquals(confirms, []);
+});
+
+Deno.test('a reversed payment is final: reported as failed, never confirmed', async () => {
+  for (const status of ['reversed']) {
     const { deps, confirms } = fake({ ...PAID, status });
     assertEquals(await settlePayment(deps, 'homely-1'), 'failed');
     assertEquals(confirms.length, 0);

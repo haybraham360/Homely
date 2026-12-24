@@ -114,16 +114,18 @@ Deno.test('one payment Paystack cannot answer for does not stop the rest', async
 
 // ───────────── refund messages that came before we could match them ─────────────
 
-Deno.test('saved, unfinished refund messages are tried again and marked done once they match', async () => {
+Deno.test('saved, unfinished refund messages are tried again, and one failing does not stop the rest', async () => {
   const seen: string[] = [];
   const out = await replayRefundEvents({
     pending: () => Promise.resolve([
       { sha256: 'a', event: 'refund.processed', payload: { event: 'refund.processed', data: { id: 1 } } },
       { sha256: 'b', event: 'refund.processed', payload: { event: 'refund.processed', data: { id: 2 } } },
+      { sha256: 'd', event: 'refund.processed', payload: { data: { id: 4 } } },
       { sha256: 'c', event: 'refund.failed', payload: { event: 'refund.failed' } },
     ]),
-    refundEvent: (event, data) => {
-      seen.push(`apply:${event}:${data.id}`);
+    refundEvent: (data) => {
+      seen.push(`apply:${data.id}`);
+      if (data.id === 4) return Promise.reject(new Error('down'));
       return Promise.resolve(data.id === 2 ? 'unknown' : 'updated');
     },
     markProcessed: (sha) => {
@@ -131,6 +133,6 @@ Deno.test('saved, unfinished refund messages are tried again and marked done onc
       return Promise.resolve();
     },
   });
-  assertEquals(seen, ['apply:refund.processed:1', 'done:a', 'apply:refund.processed:2', 'apply:refund.failed:undefined', 'done:c']);
-  assertEquals(out, { replayed: 3, matched: 2 });
+  assertEquals(seen, ['apply:1', 'done:a', 'apply:2', 'apply:4', 'apply:undefined', 'done:c']);
+  assertEquals(out, { replayed: 4, matched: 2, errors: 1 });
 });

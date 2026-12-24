@@ -15,13 +15,13 @@ function fake(over: Partial<CancelDeps> = {}) {
       calls.push(`limit:${bucket}:${windowSeconds}:${max}`);
       return Promise.resolve(true);
     },
-    mayCancel: () => Promise.resolve(true),
+    bookingStatus: () => Promise.resolve('confirmed'),
     preview: (bookingId, userId) => {
       calls.push(`preview:${bookingId}:${userId}`);
       return Promise.resolve({ refundKobo: 3_300_000, status: 'confirmed' });
     },
-    cancel: (bookingId, userId) => {
-      calls.push(`cancel:${bookingId}:${userId}`);
+    cancel: (bookingId, userId, expected) => {
+      calls.push(`cancel:${bookingId}:${userId}:${expected}`);
       return Promise.resolve({ refundKobo: 3_300_000, status: 'cancelled' });
     },
     ...over,
@@ -49,17 +49,21 @@ Deno.test('a preview shows the refund and cancels nothing', async () => {
   assertEquals(calls, ['limit:cancel-booking:user-1:3600:30', `preview:${BOOKING}:user-1`]);
 });
 
-Deno.test('a preview of an unpaid hold says it is held, not confirmed', async () => {
-  const { deps } = fake({ preview: () => Promise.resolve({ refundKobo: 0, status: 'held' }) });
-  assertEquals(await (await createHandler(deps)(post())).json(), { refund_kobo: 0, status: 'held' });
+Deno.test('an unpaid hold cannot be previewed or cancelled: it may be paid for before the second tap', async () => {
+  for (const preview of [true, false]) {
+    const { deps, calls } = fake({ bookingStatus: () => Promise.resolve('held') });
+    const res = await createHandler(deps)(post({ booking_id: BOOKING, preview, expected_refund_kobo: 0 }));
+    assertEquals([res.status, await code(res)], [409, 'cannot_cancel']);
+    assertEquals(calls.length, 1);
+  }
 });
 
 Deno.test('cancelling returns the refund and the cancelled status', async () => {
   const { deps, calls } = fake();
-  const res = await createHandler(deps)(post({ booking_id: BOOKING, preview: false }));
+  const res = await createHandler(deps)(post({ booking_id: BOOKING, preview: false, expected_refund_kobo: 3_300_000 }));
   assertEquals(res.status, 200);
   assertEquals(await res.json(), { refund_kobo: 3_300_000, status: 'cancelled' });
-  assertEquals(calls[1], `cancel:${BOOKING}:user-1`);
+  assertEquals(calls[1], `cancel:${BOOKING}:user-1:3300000`);
 });
 
 Deno.test('preview must be said explicitly, so a cancel never happens by accident', async () => {
@@ -78,6 +82,7 @@ Deno.test('the person comes from the session, never the body', async () => {
 Deno.test('database refusals become clear error codes', async () => {
   const cases: Array<[string, number, string]> = [
     ['cannot_cancel', 409, 'cannot_cancel'],
+    ['refund_changed', 409, 'refund_changed'],
     ['booking_not_found', 404, 'booking_not_found'],
     ['account_not_found', 401, 'not_signed_in'],
     ['payment_not_found', 503, 'unavailable'],
@@ -89,7 +94,7 @@ Deno.test('database refusals become clear error codes', async () => {
         preview: () => Promise.resolve({ refusal: reason }),
         cancel: () => Promise.resolve({ refusal: reason }),
       });
-      const res = await createHandler(deps)(post({ booking_id: BOOKING, preview }));
+      const res = await createHandler(deps)(post({ booking_id: BOOKING, preview, expected_refund_kobo: 3_300_000 }));
       assertEquals([res.status, await code(res)], [status, expected]);
     }
   }
@@ -123,7 +128,7 @@ Deno.test('a database failure answers 503 and logs only its name', async () => {
   const original = console.error;
   console.error = (line: string) => logged.push(line);
   try {
-    const res = await createHandler(deps)(post({ booking_id: BOOKING, preview: false }));
+    const res = await createHandler(deps)(post({ booking_id: BOOKING, preview: false, expected_refund_kobo: 3_300_000 }));
     assertEquals([res.status, await code(res)], [503, 'unavailable']);
   } finally {
     console.error = original;
@@ -133,9 +138,17 @@ Deno.test('a database failure answers 503 and logs only its name', async () => {
 
 Deno.test('a host cannot cancel from the app: only the guest or an operator can (docs/08)', async () => {
   for (const preview of [true, false]) {
-    const { deps, calls } = fake({ mayCancel: () => Promise.resolve(false) });
-    const res = await createHandler(deps)(post({ booking_id: BOOKING, preview }));
+    const { deps, calls } = fake({ bookingStatus: () => Promise.resolve(null) });
+    const res = await createHandler(deps)(post({ booking_id: BOOKING, preview, expected_refund_kobo: 3_300_000 }));
     assertEquals([res.status, await code(res)], [404, 'booking_not_found']);
     assertEquals(calls, ['limit:cancel-booking:user-1:3600:30']);
   }
+});
+
+Deno.test('a real cancel must say the refund the person was shown, as whole kobo', async () => {
+  const { deps, calls } = fake();
+  for (const expected_refund_kobo of [undefined, -1, 1.5, '3300000']) {
+    assertEquals((await createHandler(deps)(post({ booking_id: BOOKING, preview: false, expected_refund_kobo }))).status, 400);
+  }
+  assertEquals(calls, []);
 });

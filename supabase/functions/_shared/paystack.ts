@@ -207,7 +207,9 @@ export async function findRefund(deps: PaystackDeps, look: RefundLookup, since: 
     for (const item of body.data) {
       const d = record(item);
       if (d?.merchant_note === note) return refundState(deps, d);
-      if (d?.transaction_reference === look.transactionReference) samePayment = true;
+      // An entry that doesn't say which payment it is for could be ours.
+      if (typeof d?.transaction_reference !== 'string') throw new PaystackError('bad_reply');
+      if (d.transaction_reference === look.transactionReference) samePayment = true;
     }
     if (page >= pageCount) {
       // A refund of this payment without our note: made by hand, or the note was lost.

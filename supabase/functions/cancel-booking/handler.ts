@@ -13,15 +13,24 @@ export type CancelDeps = {
   publishableKeys: string[];
   readUser: (token: string) => Promise<string | null>;
   hitRateLimit: (bucket: string, windowSeconds: number, max: number) => Promise<boolean>;
-  /** The guest who booked, or an operator. Hosts ask an operator (docs/08), so they get false. */
-  mayCancel: (bookingId: string, userId: string) => Promise<boolean>;
+  /** The booking's status, for the guest who booked or an operator. Hosts ask an operator (docs/08): null. */
+  bookingStatus: (bookingId: string, userId: string) => Promise<string | null>;
   preview: (bookingId: string, userId: string) => Promise<CancelAnswer>;
-  cancel: (bookingId: string, userId: string) => Promise<CancelAnswer>;
+  /** Refuses with refund_changed if the refund is no longer the one the person was shown. */
+  cancel: (bookingId: string, userId: string, expectedRefundKobo: number) => Promise<CancelAnswer>;
 };
 
-const Input = z.object({ booking_id: z.uuid(), preview: z.boolean() });
+const Input = z.discriminatedUnion('preview', [
+  z.object({ booking_id: z.uuid(), preview: z.literal(true) }),
+  z.object({
+    booking_id: z.uuid(),
+    preview: z.literal(false),
+    expected_refund_kobo: z.number().int().nonnegative(),
+  }),
+]);
 
 const REFUSALS: Record<string, [number, string]> = {
+  refund_changed: [409, 'refund_changed'],
   cannot_cancel: [409, 'cannot_cancel'],
   booking_not_found: [404, 'booking_not_found'],
   account_not_found: [401, 'not_signed_in'],
@@ -49,7 +58,8 @@ export function createHandler(deps: CancelDeps) {
     }
     const parsed = Input.safeParse(raw);
     if (!parsed.success) return error(400, 'invalid_request');
-    const { booking_id: bookingId, preview } = parsed.data;
+    const input = parsed.data;
+    const bookingId = input.booking_id;
 
     try {
       const userId = await deps.readUser(token);
@@ -57,8 +67,13 @@ export function createHandler(deps: CancelDeps) {
       if (!(await deps.hitRateLimit(`cancel-booking:${userId}`, HOUR, TRIES_PER_HOUR))) {
         return error(429, 'rate_limited');
       }
-      if (!(await deps.mayCancel(bookingId, userId))) return error(404, 'booking_not_found');
-      const answer = await (preview ? deps.preview(bookingId, userId) : deps.cancel(bookingId, userId));
+      const status = await deps.bookingStatus(bookingId, userId);
+      if (status === null) return error(404, 'booking_not_found');
+      // An unpaid hold just runs out. Previewing one could end in cancelling a stay paid for since.
+      if (status === 'held') return error(409, 'cannot_cancel');
+      const answer = await (input.preview
+        ? deps.preview(bookingId, userId)
+        : deps.cancel(bookingId, userId, input.expected_refund_kobo));
       if ('refusal' in answer) {
         const known = REFUSALS[answer.refusal];
         if (known) return error(...known);

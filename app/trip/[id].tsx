@@ -1,3 +1,3 @@
-import { PaymentStatusScreen } from '@/features/booking/payment-status-screen';
+import { TripScreen } from '@/features/trips/trip-screen';
 
-export default PaymentStatusScreen;
+export default TripScreen;

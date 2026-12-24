@@ -152,64 +152,62 @@ Deno.test('one refund going wrong does not stop the others', async () => {
 function eventFake(over: Partial<RefundEventDeps> = {}) {
   const calls: string[] = [];
   const deps: RefundEventDeps = {
-    findRefund: (providerId, reference, amountKobo) => {
-      calls.push(`find:${providerId}:${reference}:${amountKobo}`);
-      return Promise.resolve(R1);
+    openRefund: (providerId, reference) => {
+      calls.push(`open:${providerId}:${reference}`);
+      return Promise.resolve({ refundId: R1, providerId: '900' });
     },
-    setStatus: (id, status, providerId) => {
-      calls.push(`status:${id === R1 ? 'R1' : id}:${status}:${providerId}`);
+    fetch: (providerId) => {
+      calls.push(`fetch:${providerId}`);
+      return Promise.resolve({ providerId, status: 'processed' });
+    },
+    setStatus: (_id, status, providerId) => {
+      calls.push(`status:${status}:${providerId}`);
       return Promise.resolve('updated');
     },
-    alert: (event, id) => calls.push(`alert:${event}:${id === R1 ? 'R1' : id}`),
+    alert: (event) => calls.push(`alert:${event}`),
     ...over,
   };
   return { deps, calls };
 }
 
-Deno.test('a refund message with our note is matched by our refund id, without a lookup', async () => {
+Deno.test('a refund message without an id makes us read our refund back from Paystack', async () => {
   const { deps, calls } = eventFake();
-  const out = await refundEvent(deps, 'refund.processed', { id: 900, merchant_note: `homely-refund:${R1}`, transaction_reference: 'homely-1' });
-  assertEquals(out, 'updated');
-  assertEquals(calls, ['status:R1:processed:900']);
+  assertEquals(await refundEvent(deps, { transaction_reference: 'homely-1', amount: '6600000' }), 'updated');
+  assertEquals(calls, ['open:null:homely-1', 'fetch:900', 'status:processed:900']);
 });
 
-Deno.test('without our note, it is matched by Paystack\'s id or the payment reference', async () => {
-  const { deps, calls } = eventFake();
-  await refundEvent(deps, 'refund.pending', { transaction_reference: 'homely-1', status: 'pending', amount: 6_600_000 });
-  assertEquals(calls, ['find:null:homely-1:6600000', 'status:R1:processing:null']);
+Deno.test('what the message claims is never recorded: only what Paystack answers', async () => {
+  const { deps, calls } = eventFake({ fetch: (providerId) => Promise.resolve({ providerId, status: 'needs_attention' }) });
+  await refundEvent(deps, { id: 955, status: 'processed', transaction_reference: 'homely-1' });
+  assertEquals(calls, ['open:955:homely-1', 'status:needs_attention:900', 'alert:refund_needs_attention']);
 });
 
-Deno.test('the event name decides the state: failed and needs-attention alert an operator', async () => {
-  const failed = eventFake();
-  await refundEvent(failed.deps, 'refund.failed', { id: 900, merchant_note: `homely-refund:${R1}` });
-  assertEquals(failed.calls, ['status:R1:failed:900', 'alert:refund_failed:R1']);
-  const attention = eventFake();
-  await refundEvent(attention.deps, 'refund.needs-attention', { id: 900, merchant_note: `homely-refund:${R1}` });
-  assertEquals(attention.calls, ['status:R1:needs_attention:900', 'alert:refund_needs_attention:R1']);
-});
-
-Deno.test('a refund message we cannot match yet is reported unknown, to be tried again later', async () => {
-  const { deps, calls } = eventFake({ findRefund: () => Promise.resolve(null) });
-  assertEquals(await refundEvent(deps, 'refund.processed', { transaction_reference: 'homely-9' }), 'unknown');
+Deno.test('a message about no open refund of ours (made by hand, or finished) is done with', async () => {
+  const { deps, calls } = eventFake({ openRefund: () => Promise.resolve(null) });
+  assertEquals(await refundEvent(deps, { transaction_reference: 'homely-9' }), 'unchanged');
   assertEquals(calls, []);
 });
 
-Deno.test('a note that is not exactly ours is not trusted', async () => {
-  const { deps, calls } = eventFake();
-  await refundEvent(deps, 'refund.processed', { id: 900, merchant_note: `homely-refund:${R1}; drop`, transaction_reference: 'homely-1' });
-  assertEquals(calls, ['find:900:homely-1:null', 'status:R1:processed:900']);
+Deno.test('while the id of our own refund is not known yet, the message waits', async () => {
+  const { deps, calls } = eventFake({ openRefund: () => Promise.resolve({ refundId: R1, providerId: null }) });
+  assertEquals(await refundEvent(deps, { transaction_reference: 'homely-1' }), 'unknown');
+  assertEquals(calls, []);
 });
 
-Deno.test('Paystack may send the amount as text', async () => {
-  const { deps, calls } = eventFake();
-  await refundEvent(deps, 'refund.processed', { transaction_reference: 'homely-1', amount: '6600000' });
-  assertEquals(calls[0], 'find:null:homely-1:6600000');
+Deno.test('if Paystack cannot be read, the error is passed on so the message is tried again', async () => {
+  const { deps } = eventFake({ fetch: fail('unavailable') });
+  let failed = false;
+  await refundEvent(deps, { transaction_reference: 'homely-1' }).catch(() => (failed = true));
+  assertEquals(failed, true);
 });
 
-Deno.test('a message about a second, different Paystack refund alerts an operator and is then done with', async () => {
-  const { deps, calls } = eventFake({ setStatus: () => Promise.resolve('mismatch') });
-  assertEquals(await refundEvent(deps, 'refund.failed', { id: 955, merchant_note: `homely-refund:${R1}` }), 'unchanged');
-  assertEquals(calls, ['alert:refund_mismatch:R1']);
+Deno.test('a refund that needs attention is looked for, never sent', async () => {
+  const absent = fake([claim('look')]);
+  await sendRefunds(absent.deps);
+  assertEquals(absent.calls.slice(1), ['find:R1:homely-1:2026-12-10T08:00:00.000Z']);
+  const there = fake([claim('look')], { find: () => Promise.resolve({ providerId: '901', status: 'processed' }) });
+  await sendRefunds(there.deps);
+  assertEquals(there.calls.slice(1), ['sent:R1:901', 'status:R1:processed:901']);
 });
 
 Deno.test('a refund whose answer was lost too often alerts an operator and is not sent', async () => {

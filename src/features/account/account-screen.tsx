@@ -28,6 +28,8 @@ import {
   NO_PHONE,
 } from './account';
 import { askToSignIn } from './after-sign-in';
+import { forgetTrips } from '@/features/trips/stored';
+
 import { AccountError, deleteAccount, fetchProfile, saveName, signOut, type Profile } from './api';
 import { accountKeys } from './keys';
 import { useSession } from './session';
@@ -85,6 +87,7 @@ function SignedIn({ session }: { session: Session }) {
   async function forgetThisPhone() {
     queryClient.clear();
     await clearRecent().catch(() => {});
+    await forgetTrips();
   }
   const leave = useMutation({
     mutationFn: signOut,

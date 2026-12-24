@@ -9,8 +9,8 @@ export type Claim = {
   /** Our payment reference, which Paystack knows the transaction by. */
   transactionReference: string;
   amountKobo: number;
-  /** 'stuck': the database has already set it to needs_attention. */
-  mode: 'send' | 'find' | 'check' | 'stuck';
+  /** 'look': find it, but never send it. 'stuck': the database has already set it to needs_attention. */
+  mode: 'send' | 'find' | 'look' | 'check' | 'stuck';
   providerId: string | null;
   createdAt: string;
 };
@@ -92,7 +92,7 @@ export async function sendRefunds(deps: RefundJobDeps, limit = 10): Promise<Refu
         out.stuck++;
       } else if (c.mode === 'send') {
         await send(deps, c, out);
-      } else if (c.mode === 'find') {
+      } else if (c.mode === 'find' || c.mode === 'look') {
         let found: RefundState | null;
         try {
           found = await deps.find(
@@ -106,7 +106,7 @@ export async function sendRefunds(deps: RefundJobDeps, limit = 10): Promise<Refu
         if (found) {
           await keep(deps, c.refundId, found);
           out.found++;
-        } else {
+        } else if (c.mode === 'find') {
           await send(deps, c, out);
         }
       } else if (c.providerId) {
@@ -130,35 +130,30 @@ export async function sendRefunds(deps: RefundJobDeps, limit = 10): Promise<Refu
 // ───────────── Paystack's refund messages ─────────────
 
 export type RefundEventDeps = {
-  findRefund: (providerId: string | null, transactionReference: string | null, amountKobo: number | null) => Promise<string | null>;
+  /** Our sent, unfinished refund for this message. providerId is null while its sending is unknown. */
+  openRefund: (
+    providerId: string | null,
+    transactionReference: string | null,
+  ) => Promise<{ refundId: string; providerId: string | null } | null>;
+  fetch: (providerId: string) => Promise<RefundState>;
   setStatus: SetStatus;
   alert: (event: string, refundId: string) => void;
 };
 
-const OUR_NOTE = /^homely-refund:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-const BY_EVENT: Record<string, OurRefundStatus> = {
-  'refund.pending': 'processing',
-  'refund.processing': 'processing',
-  'refund.processed': 'processed',
-  'refund.failed': 'failed',
-  'refund.needs-attention': 'needs_attention',
-};
-
-/** Applies a refund message. 'unknown' when it matches no refund of ours yet: try again later. */
+/**
+ * A refund message is only a prompt: our refund is read back from Paystack by the id we stored,
+ * as verify does for payments. So a message about a refund made by hand can't change ours.
+ * 'unknown': our refund was sent but its id isn't known yet, so try the message again later.
+ */
 export async function refundEvent(
   deps: RefundEventDeps,
-  event: string,
   data: Record<string, unknown>,
 ): Promise<'updated' | 'unchanged' | 'unknown'> {
-  const status = BY_EVENT[event];
-  if (!status) return 'unchanged';
   const providerId = typeof data.id === 'number' || typeof data.id === 'string' ? String(data.id) : null;
-  const note = typeof data.merchant_note === 'string' ? OUR_NOTE.exec(data.merchant_note) : null;
   const reference = typeof data.transaction_reference === 'string' ? data.transaction_reference : null;
-  const amount = Number(data.amount ?? NaN);
-  const amountKobo = Number.isSafeInteger(amount) ? amount : null;
-  const refundId = note ? note[1] : await deps.findRefund(providerId, reference, amountKobo);
-  if (!refundId) return 'unknown';
-  const result = await record(deps, refundId, status, providerId);
-  return result === 'unknown' ? 'unknown' : result === 'updated' ? 'updated' : 'unchanged';
+  const ours = await deps.openRefund(providerId, reference);
+  if (!ours) return 'unchanged';
+  if (!ours.providerId) return 'unknown';
+  const state = await deps.fetch(ours.providerId);
+  return (await record(deps, ours.refundId, state.status, state.providerId)) === 'updated' ? 'updated' : 'unchanged';
 }

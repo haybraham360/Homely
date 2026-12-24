@@ -1,7 +1,7 @@
 -- The job functions (docs/05 jobs, docs/08 Refunds): claiming refunds to send, recording what
 -- Paystack says, finding payments to check again, cleaning up, and the schedule itself.
 begin;
-select plan(64);
+select plan(71);
 
 create temp table t as
 select tests.create_user('host-rj@test.homely', 'Host') as host,
@@ -30,17 +30,17 @@ select throws_ok($$ select * from payments_to_reconcile(10) $$, '42501', null,
 select throws_ok($$ select clean_up() $$, '42501', null, 'a signed-in person cannot run the clean-up');
 select tests.as_anon();
 select throws_ok($$ select * from claim_refunds(10) $$, '42501', null, 'signed out cannot claim refunds');
-select throws_ok($$ select find_refund('1', 'x', 1) $$, '42501', null, 'signed out cannot look up refunds');
+select throws_ok($$ select * from open_refund('1', 'x') $$, '42501', null, 'signed out cannot look up refunds');
 select tests.as_admin();
 select ok(has_function_privilege('service_role', 'claim_refunds(integer)', 'execute')
       and has_function_privilege('service_role', 'refund_sent(uuid, text)', 'execute')
       and has_function_privilege('service_role', 'set_refund_status(uuid, refund_status, text)', 'execute')
-      and has_function_privilege('service_role', 'find_refund(text, text, bigint)', 'execute')
+      and has_function_privilege('service_role', 'open_refund(text, text)', 'execute')
       and has_function_privilege('service_role', 'payments_to_reconcile(integer)', 'execute')
       and has_function_privilege('service_role', 'clean_up()', 'execute'),
   'the jobs function (secret key) can call every job function');
 select ok(not has_function_privilege('authenticated', 'refund_sent(uuid, text)', 'execute')
-      and not has_function_privilege('authenticated', 'find_refund(text, text, bigint)', 'execute')
+      and not has_function_privilege('authenticated', 'open_refund(text, text)', 'execute')
       and not has_function_privilege('anon', 'set_refund_status(uuid, refund_status, text)', 'execute'),
   'nobody in the app can call the others either');
 
@@ -91,19 +91,18 @@ select is(set_refund_status((select refund from b where n = 3), 'failed'), 'upda
 select is(set_refund_status(gen_random_uuid(), 'processed'), 'unknown', 'an unknown refund is reported as unknown');
 
 -- ───────────── Finding a refund from Paystack's message ─────────────
-select is(find_refund('9002', null, null), (select refund from b where n = 2), 'found by Paystack''s refund id');
-update refunds set status = 'processing', provider_id = null where id = (select refund from b where n = 3);
-select is(find_refund(null, (select ref from b where n = 3), 6600000), (select refund from b where n = 3),
-  'found by the payment reference when it is the only refund still open for that payment');
-select is(find_refund('777', 'homely-nothing', 6600000), null, 'nothing found for a refund we never made');
-select is(find_refund(null, (select ref from b where n = 1), 6600000), null,
-  'a finished refund is not matched by payment reference again');
-
-select is(find_refund(null, (select ref from b where n = 3), 3300000), null,
-  'a refund of a different amount, made by hand, is not matched to ours');
+update refunds set status = 'needs_attention' where id = (select refund from b where n = 2);
+select is((select refund_id from open_refund('9002', null)), (select refund from b where n = 2), 'found by Paystack''s refund id');
+select is((select provider_id from open_refund(null, (select ref from b where n = 2))), '9002',
+  'found by the payment reference alone, with the id to read it back by');
+update refunds set status = 'processing', provider_id = null, attempts = 1 where id = (select refund from b where n = 3);
+select is((select refund_id || ' ' || coalesce(provider_id, 'no id yet') from open_refund(null, (select ref from b where n = 3))),
+  (select refund from b where n = 3) || ' no id yet', 'one whose sending is still unknown is found, with no id yet');
+select is((select count(*)::int from open_refund('777', 'homely-nothing')), 0, 'nothing found for a refund we never made');
+select is((select count(*)::int from open_refund(null, (select ref from b where n = 1))), 0, 'a finished refund is not found');
 update refunds set status = 'requested', attempts = 0 where id = (select refund from b where n = 3);
-select is(find_refund(null, (select ref from b where n = 3), 6600000), null,
-  'a refund not yet sent is never matched, so a refund made by hand cannot tick it off');
+select is((select count(*)::int from open_refund(null, (select ref from b where n = 3))), 0,
+  'nor one not yet sent: a refund made by hand cannot touch it');
 update refunds set status = 'processing', provider_id = '9003' where id = (select refund from b where n = 3);
 select is(set_refund_status((select refund from b where n = 3), 'failed', '9555'), 'mismatch',
   'a message about a different Paystack refund is reported');
@@ -175,6 +174,26 @@ select call_jobs_function('send-refunds');
 select is((select count(*) from net.http_request_queue where url = 'http://jobs.invalid/jobs'
              and headers ->> 'x-jobs-key' = 'test-key' and convert_from(body, 'utf8')::jsonb = '{"job": "send-refunds"}'), 1::bigint,
   'with both stored, the job is called once with its key');
+
+-- ───────────── Warnings for an operator ─────────────
+update refunds set status = 'requested', attempts = 0, provider_id = null, created_at = now() - interval '31 minutes'
+ where id = (select refund from b where n = 1);
+update refunds set status = 'needs_attention', provider_id = '9002', claimed_at = now() - interval '2 hours'
+ where id = (select refund from b where n = 2);
+select ok((warn_operator() ->> 'refunds_not_sent')::int >= 1 and (warn_operator() ->> 'refunds_needing_attention')::int >= 1,
+  'refunds not sent for 30 minutes, or needing attention, are warned about');
+select ok(not has_function_privilege('authenticated', 'warn_operator()', 'execute')
+      and not has_function_privilege('anon', 'warn_operator()', 'execute'), 'the app cannot call it');
+select is((select schedule from cron.job where jobname = 'warn-operator'), '7 * * * *', 'it runs every hour, inside the database');
+
+-- ───────────── Refunds that need attention are looked at daily ─────────────
+update refunds set status = 'processed' where id <> (select refund from b where n = 2) and status = 'requested';
+select is((select count(*)::int from claim_refunds(10)), 0, 'not again within a day');
+update refunds set claimed_at = now() - interval '25 hours' where id = (select refund from b where n = 2);
+select is((select mode from claim_refunds(10)), 'check', 'after a day it is read back from Paystack');
+update refunds set claimed_at = now() - interval '25 hours', provider_id = null where id = (select refund from b where n = 2);
+select is((select mode from claim_refunds(10)), 'look', 'with no Paystack id it is only looked for, never sent');
+select is((select status::text from refunds where id = (select refund from b where n = 2)), 'needs_attention', 'and still needs attention');
 
 -- ───────────── The schedule ─────────────
 select is((select schedule from cron.job where jobname = 'expire-holds'), '* * * * *',

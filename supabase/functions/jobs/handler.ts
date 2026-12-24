@@ -36,6 +36,8 @@ export function createHandler(deps: JobsDeps) {
     const secret = deps.secret();
     const given = req.headers.get('x-jobs-key') ?? '';
     if (!secret || secret.length < MIN_SECRET_LENGTH || !same(given, secret)) {
+      // A key that doesn't match JOBS_SECRET would stop refunds silently.
+      if (given) console.error(JSON.stringify({ event: 'jobs_key_refused', alert: true }));
       return reply(401, { error: { code: 'invalid_request' } });
     }
     let raw: unknown;
@@ -85,21 +87,26 @@ export async function reconcilePayments(deps: ReconcileDeps) {
 export type PendingEvent = { sha256: string; event: string; payload: unknown };
 export type ReplayDeps = {
   pending: () => Promise<PendingEvent[]>;
-  refundEvent: (event: string, data: Record<string, unknown>) => Promise<'updated' | 'unchanged' | 'unknown'>;
+  refundEvent: (data: Record<string, unknown>) => Promise<'updated' | 'unchanged' | 'unknown'>;
   markProcessed: (sha256: string) => Promise<void>;
 };
 
 export async function replayRefundEvents(deps: ReplayDeps) {
   const events = await deps.pending();
   let matched = 0;
+  let errors = 0;
   for (const e of events) {
     const payload = e.payload !== null && typeof e.payload === 'object' ? (e.payload as Record<string, unknown>) : {};
     const data = payload.data !== null && typeof payload.data === 'object' && !Array.isArray(payload.data)
       ? (payload.data as Record<string, unknown>)
       : {};
-    if ((await deps.refundEvent(e.event, data)) === 'unknown') continue;
-    await deps.markProcessed(e.sha256);
-    matched++;
+    try {
+      if ((await deps.refundEvent(data)) === 'unknown') continue;
+      await deps.markProcessed(e.sha256);
+      matched++;
+    } catch {
+      errors++; // the others, and sending refunds, still go ahead
+    }
   }
-  return { replayed: events.length, matched };
+  return { replayed: events.length, matched, errors };
 }

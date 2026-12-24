@@ -1106,7 +1106,10 @@ export type Database = {
       };
       call_jobs_function: { Args: { p_job: string }; Returns: undefined };
       can_message: { Args: { p_conversation: string }; Returns: boolean };
-      cancel_booking: { Args: { p_actor: string; p_booking: string }; Returns: number };
+      cancel_booking: {
+        Args: { p_actor: string; p_booking: string; p_expected_refund_kobo?: number };
+        Returns: number;
+      };
       cancel_preview: { Args: { p_actor: string; p_booking: string }; Returns: number };
       cancel_refund: {
         Args: {
@@ -1175,10 +1178,6 @@ export type Database = {
       };
       delete_account_data: { Args: { p_user: string }; Returns: undefined };
       expire_holds: { Args: Record<PropertyKey, never>; Returns: number };
-      find_refund: {
-        Args: { p_amount_kobo: number; p_provider_id: string; p_transaction_reference: string };
-        Returns: string;
-      };
       hit_rate_limit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
@@ -1191,6 +1190,24 @@ export type Database = {
         Returns: number;
       };
       mark_read: { Args: { p_conversation: string }; Returns: undefined };
+      my_booked_stays: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          area: string;
+          check_in_time: string;
+          check_out_time: string;
+          host_first_name: string;
+          listing_id: string;
+          title: string;
+        }[];
+      };
+      open_refund: {
+        Args: { p_provider_id: string; p_transaction_reference: string };
+        Returns: {
+          provider_id: string;
+          refund_id: string;
+        }[];
+      };
       payments_to_reconcile: { Args: { p_limit: number }; Returns: string[] };
       place_and_children: { Args: { p_slugs: string[] }; Returns: string[] };
       quote_booking: {
@@ -1285,6 +1302,7 @@ export type Database = {
           night: string;
         }[];
       };
+      warn_operator: { Args: Record<PropertyKey, never>; Returns: Json };
     };
     Enums: {
       booking_status: 'held' | 'confirmed' | 'completed' | 'expired' | 'cancelled';
