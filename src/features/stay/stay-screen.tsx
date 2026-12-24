@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { todayInLagos } from '@/lib/dates';
+import { compareDates, todayInLagos } from '@/lib/dates';
 import { toPhoto } from '@/lib/photos';
 import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
 import { Avatar } from '@/ui/avatar';
@@ -465,9 +465,16 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
         <DateRangePicker
           value={draft}
           onChange={(next) => {
-            // A check-out that isn't possible starts again from that day.
+            // A check-out that isn't possible starts again from that day. An earlier day is
+            // just a new check-in, so nothing went wrong.
             setRestarted(
-              Boolean(draft.checkIn && !draft.checkOut && next.checkIn && !next.checkOut),
+              Boolean(
+                draft.checkIn &&
+                !draft.checkOut &&
+                next.checkIn &&
+                !next.checkOut &&
+                compareDates(next.checkIn, draft.checkIn) > 0,
+              ),
             );
             setDraft(next);
           }}

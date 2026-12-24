@@ -10,6 +10,8 @@ export type SettleResult =
   | 'needs_refund'
   | 'amount_mismatch'
   | 'unknown_reference'
+  /** An operator is giving this payment back by hand, so it is never confirmed. */
+  | 'settled_by_hand'
   /** Paystack's answer may still change (pending, abandoned, or failed: the guest can try another
    * card on the same Paystack page) or it has no such reference yet. */
   | 'not_paid'
@@ -26,7 +28,7 @@ export type SettleDeps = {
 };
 
 const FINAL_NOT_PAID = new Set(['reversed']);
-const DB_RESULTS = new Set(['confirmed', 'already_confirmed', 'needs_refund', 'amount_mismatch', 'unknown_reference']);
+const DB_RESULTS = new Set(['confirmed', 'already_confirmed', 'needs_refund', 'amount_mismatch', 'unknown_reference', 'settled_by_hand']);
 const ALERTS: Partial<Record<SettleResult, string>> = {
   // Refunds are sent by the send-refunds job (Phase 8); the database has already recorded one.
   needs_refund: 'payment_needs_refund',

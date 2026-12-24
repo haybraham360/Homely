@@ -59,6 +59,9 @@ import { requestFromParams, type ResultsParams } from './results-params';
 import { ResultsMap } from './results-map';
 
 const NOT_A_SEARCH = 'Tell us about the stay you want, like "studio in Yaba for two nights".';
+const MORE_FAILED = "We couldn't load more stays.";
+const MORE_WAITING = "You're offline. More stays load when you're back.";
+const noop = () => undefined;
 const NOTHING_FOUND = 'No stay matches all of this. Change one of the yellow parts.';
 
 function openStay(id: string, filters: ResolvedFilters) {
@@ -200,6 +203,8 @@ function Results({
 
   // Only the next page failed: the stays already here are fine, and it is said under them.
   const moreFailed = query.isFetchNextPageError;
+  // The next page was asked for with no connection. It loads by itself once back online.
+  const moreWaiting = paused && !waiting;
   const error = waiting
     ? 'offline'
     : moreFailed
@@ -253,7 +258,10 @@ function Results({
           }
         />
       ) : null}
-      {first && noticeLines(first).length > 0 && first.outcome !== 'place_not_covered' ? (
+      {first &&
+      !waiting &&
+      noticeLines(first).length > 0 &&
+      first.outcome !== 'place_not_covered' ? (
         <Notice messages={noticeLines(first)} />
       ) : null}
       {first?.outcome === 'results' ? (
@@ -265,7 +273,7 @@ function Results({
   );
 
   function loadMore() {
-    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+    if (query.hasNextPage && !query.isFetchingNextPage && !paused) void query.fetchNextPage();
   }
   // At large text sizes the sentence would push the stays off the screen, so it scrolls by itself.
   const { height, fontScale } = useWindowDimensions();
@@ -278,13 +286,16 @@ function Results({
   // The map stays up while a search runs and when an area has nothing, so it doesn't jump away.
   const mapActive =
     mode === 'map' &&
-    !error &&
+    (!error || (waiting && first !== undefined)) &&
     (searching || first?.outcome === 'results' || first?.outcome === 'nothing_found');
   const showMapButton =
     mapActive || (!searching && first?.outcome === 'results' && listings.length > 0);
 
   let body: ReactNode = null;
-  if (searching) {
+  if (waiting) {
+    // The list, with the offline notice on top: never the last search's "Nothing found".
+    body = null;
+  } else if (searching) {
     body = (
       <View style={styles.header} importantForAccessibility="no-hide-descendants">
         <StayCardSkeleton />
@@ -412,7 +423,9 @@ function Results({
             run({ text: null, filters: searchThisArea(filters, bounds) }, 'place', true)
           }
           onOpenStay={onOpenStayFromMap}
-          onEndReached={loadMore}
+          moreLine={moreFailed ? MORE_FAILED : moreWaiting ? MORE_WAITING : null}
+          onRetryMore={moreFailed ? loadMore : undefined}
+          onEndReached={moreFailed ? noop : loadMore}
         />
       ) : (
         (body ?? (
@@ -437,9 +450,13 @@ function Results({
                 <View style={styles.header}>
                   <Notice
                     tone="error"
-                    messages="We couldn't load more stays."
+                    messages={MORE_FAILED}
                     action={{ label: 'Try again', onPress: loadMore }}
                   />
+                </View>
+              ) : moreWaiting ? (
+                <View style={styles.header}>
+                  <Notice messages={MORE_WAITING} />
                 </View>
               ) : undefined
             }

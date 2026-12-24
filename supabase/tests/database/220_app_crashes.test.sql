@@ -30,5 +30,6 @@ delete from rate_limits;
 insert into app_crashes (fingerprint, kind, screen, app_version, platform, stack) select n::text, 'X', '/', '1', 'ios', '' from generate_series(1, 499) n;
 select report_crash('Later', '/', '1.0.0', 'ios', '');
 select is((select count(*)::int from app_crashes), 500, 'and the table stays small');
+select ok(exists (select 1 from app_crashes where kind = 'Later') and exists (select 1 from app_crashes where kind = 'Known'), 'a new crash still gets in, in place of an old one seen once');
 select * from finish();
 rollback;

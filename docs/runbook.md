@@ -170,23 +170,28 @@ select r.id, b.code, r.status, round(r.amount_kobo / 100.0, 2) as naira, r.creat
 ### A stuck payment
 
 ```sql
-select distinct e.payload #>> '{data,reference}' as reference, e.created_at
+select coalesce(e.payload #>> '{data,reference}', e.body_sha256) as reference, min(e.created_at) as since
   from payment_events e
  where e.event = 'charge.success' and e.handled_note is null
-   and not exists (select 1 from payments p where p.reference = e.payload #>> '{data,reference}' and p.status = 'succeeded')
- order by e.created_at;
+   and not exists (select 1 from payments p where p.reference = e.payload #>> '{data,reference}'
+                      and (p.status = 'succeeded' or p.settled_by_hand_at is not null))
+ group by 1 order by 2;
 ```
 
-1. Find the payment in Paystack by its reference. The Edge Function logs say why it is stuck (the table below).
-2. Refund it from the Paystack dashboard if the guest has no booking for it.
-3. Record what you did, which stops the warning: `select settle_payment_by_hand('homely-...', 'refunded from the dashboard');` This only writes a note. It doesn't move money or confirm a booking.
+Look in the Edge Function logs. The first two names below come with the reference. The others don't, so look for them at about the time the query shows. **If you can't tell which it is, don't refund.**
 
-The Edge Function logs use these names:
+| Name in the logs | What it means | What to do |
+|---|---|---|
+| `payment_amount_mismatch` | The amount paid isn't the amount we asked for | Give it back by hand (below), and tell whoever looks after the code |
+| `payment_unknown_reference` | We have no record of this payment | Find who paid in Paystack, and give it back by hand (below) |
+| `webhook_charge_without_reference` | Paystack's message didn't name the payment | Look in Paystack for a payment at that time. If it isn't ours, only do step 1 below |
+| `webhook_charge_not_yet_verified`, `webhook_failed`, `webhook_bad_signature` | We couldn't check or record the payment | **Don't refund.** Fix the cause. Our server then books the stay or sends the refund by itself |
+| `paystack_not_set_up`, `paystack_test_key_refused`, `paystack_live_key_refused` | The Paystack key is missing or is the wrong kind | **Don't refund.** Correct the key, and the same happens |
 
-| Name | What to do |
-|---|---|
-| `payment_amount_mismatch` | Find the payment in Paystack by its reference and compare the amount with ours. Refund it from the dashboard, and tell whoever looks after the code |
-| `payment_unknown_reference` | A payment we have no record of. Find who paid in Paystack, and refund it from the dashboard |
+To give a payment back by hand, **in this order**:
+
+1. `select settle_payment_by_hand('homely-...', 'refunded from the dashboard');` From then on we never turn this payment into a booking or refund it ourselves. If it answers `payment_already_recorded`, stop: it is already a booking or a refund of ours.
+2. Refund it from the Paystack dashboard, and tell the guest.
 
 ## When a host leaves
 

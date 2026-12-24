@@ -92,6 +92,9 @@ select import_listing(p || '{"external_ref": "lekki-test-3", "exact_lat": 6.48}'
 select is((select count(distinct (public_lat, public_lng))::int from listings where external_ref in ('lekki-test-1', 'lekki-test-2')), 1,
   'stays in one building share a pin, so several cannot give it away');
 select is((select count(distinct (public_lat, public_lng))::int from listings where external_ref in ('lekki-test-1', 'lekki-test-3')), 2, 'one further off has its own');
+select ok((select (n.lat, n.lng) <> (l.public_lat, l.public_lng) from listings l join listing_private p on p.listing_id = l.id,
+  lateral public.blurred_point(gen_random_uuid(), p.exact_lat, p.exact_lng) n where l.external_ref = 'lekki-test-1'),
+  'another host''s stay in the same building never gets the same pin');
 delete from user_roles where user_id = (select host from t) and role = 'host';
 select throws_ok($$ select publish_listing('lekki-test-1') $$, 'host_missing', 'not published for someone who is no longer a host');
 select tests.add_role(host, 'host') from t;
@@ -164,6 +167,14 @@ update refunds set status = 'failed' where id = (select id from back);
 select settle_refund_by_hand(id, 'TRF 5') from back;
 select is((select status::text from refunds where id = (select id from back)), 'processed', 'a failed one is, so nobody sends it again');
 select is(warn_operator() ->> 'refunds_failed', '0', 'and the warning stops');
+
+-- An agreed amount was paid, then an operator cancelled and the guest got everything back.
+create temp table undone as select tests.confirmed_booking(listing, guest, tests.today() + 40, tests.today() + 41) as id from t;
+update payouts set status = 'paid', started_at = now() - interval '1 hour', paid_at = now(), decided_at = now() - interval '2 hours'
+ where booking_id = (select id from undone);
+select cancel_booking(undone.id, t.op) from undone, t;
+select is(reopen_payout((select code from bookings where id = (select id from undone)), 'transfer failed'), 'withheld',
+  'a decision made before a cancellation no longer counts, even for a paid one');
 
 -- The host was paid, the guest got everything back, and the host returned the money.
 create temp table twice as select tests.confirmed_booking(listing, guest, tests.today() + 6, tests.today() + 7) as id from t;

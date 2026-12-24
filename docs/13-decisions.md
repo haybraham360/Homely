@@ -42,9 +42,10 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **24 December 2026 (Phase 11 reviews): a payment settled by hand is final.** `settle_payment_by_hand()` now marks the payment itself, before the refund in Paystack's dashboard. Before, it only wrote a note, and a payment message arriving later could still have booked the stay for a guest who had their money back.
 - **24 December 2026 (Phase 11 reviews): a late payment is refunded once check-in day has passed.** Before, it could confirm a stay whose first night was gone. A guest who pays while the hold still runs is confirmed as before.
 - **24 December 2026 (Phase 11 reviews): the decision about a host's money has its own column, `decided_at`.** It used to be read from a note, so a changed note could hide an unpaid host. "The host gets nothing" is now `close_payout()`; a held payout keeps warning us until it is released or closed. No payout can be more than the guest paid less what they got back.
-- **24 December 2026 (Phase 11 reviews): stays in one building share one pin.** Several random pins around one address would show where it is. A new pin reuses one within 50 metres.
+- **24 December 2026 (Phase 11 reviews): one host's stays in one building share one pin.** Several random pins around one address would show where it is. A new pin reuses the same host's within 50 metres. Not another host's: the same pin would tell anyone who knows one address where the other is.
 - **24 December 2026 (Phase 11 reviews): the app can't call `search_listings()` itself.** Our server limits how often someone can search; straight to the database there was no limit.
 - **24 December 2026 (Phase 11 reviews): crash reports are capped** at 20 new kinds an hour and 500 in all, because anyone can send one. Warnings about crashes come once a day on their own, so they never hide one about money. A limit per caller waits for the hosted project, where we can learn which address header to trust.
 - **24 December 2026 (Phase 11 reviews): the 20 seconds cover the whole answer, and failed reads aren't repeated by the Supabase library.** The app's `fetch` answers as soon as the headers arrive, so a stalled answer could still wait for ever. The library repeated each failed read three times, which kept people waiting without a word.

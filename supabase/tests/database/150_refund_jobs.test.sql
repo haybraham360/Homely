@@ -1,7 +1,7 @@
 -- The job functions (docs/05 jobs, docs/08 Refunds): claiming refunds to send, recording what
 -- Paystack says, finding payments to check again, cleaning up, and the schedule itself.
 begin;
-select plan(79);
+select plan(87);
 
 create temp table t as
 select tests.create_user('host-rj@test.homely', 'Host') as host,
@@ -198,8 +198,24 @@ select is(warn_operator() ->> 'payments_stuck', '1', 'money Paystack has and we 
 select throws_ok($$ select settle_payment_by_hand('nobody-knows', ' ') $$, 'note_missing', 'sorting it out needs a note');
 select settle_payment_by_hand('nobody-knows', 'refunded in Paystack');
 select is(warn_operator() ->> 'payments_stuck', '0', 'and then the warning stops');
+insert into payment_events (body_sha256, event, payload, created_at) values ('stuck-3', 'charge.success', '{"data": {}}', now() - interval '31 minutes');
+select settle_payment_by_hand('stuck-3', 'not ours');
+select is(warn_operator() ->> 'payments_stuck', '0', 'a message with no reference can be settled too');
+select throws_ok($$ select settle_payment_by_hand('no-such-payment', 'x') $$, 'payment_not_found', 'an unknown one is refused');
 update payments set checked_at = now() - interval '3 hours', created_at = now() - interval '4 hours' where reference = 'homely-rc-never';
 select ok((warn_operator() ->> 'payments_not_checked')::int >= 1, 'payments nobody has checked are warned about');
+update payments set checked_at = now() where reference = 'homely-rc-never';
+select ok((warn_operator() ->> 'payments_not_checked')::int >= 1, 'asking Paystack without an answer is not a check');
+create temp table waiting as select (warn_operator() ->> 'payments_not_checked')::int as n;
+update payments set checked_at = null where reference = 'homely-rc-never';
+select settle_payment_by_hand('homely-rc-never', 'refunded in Paystack');
+select is((warn_operator() ->> 'payments_not_checked')::int, (select n - 1 from waiting), 'one settled by hand is not waited for');
+select ok(not exists (select 1 from payments_to_reconcile(100) r where r = 'homely-rc-never'), 'nor read back again');
+select is((select confirm_payment(reference, amount_kobo, 'NGN', '1', 'card') from payments where reference = 'homely-rc-never'),
+  'settled_by_hand', 'and can never become a booking as well');
+select is((select count(*)::int from refunds r join payments p on p.id = r.payment_id where p.reference = 'homely-rc-never'), 0, 'nor be refunded twice');
+select throws_ok(format('select settle_payment_by_hand(%L, %L)', (select reference from payments where status = 'succeeded' limit 1), 'x'),
+  'payment_already_recorded', 'one that is already a booking or refund of ours is refused');
 select is(warn_operator() ->> 'jobs_not_set_up', '0', 'the jobs'' address and key are stored');
 delete from vault.secrets where name = 'jobs_secret';
 select is(warn_operator() ->> 'jobs_not_set_up', '1', 'and one missing is warned about');

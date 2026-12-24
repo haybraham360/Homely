@@ -683,6 +683,7 @@ export type Database = {
       payments: {
         Row: {
           amount_kobo: number;
+          answered_at: string | null;
           booking_id: string;
           channel: string | null;
           checked_at: string | null;
@@ -691,11 +692,13 @@ export type Database = {
           paid_at: string | null;
           provider_transaction_id: string | null;
           reference: string;
+          settled_by_hand_at: string | null;
           status: Database['public']['Enums']['payment_status'];
         };
         ComputedFields: never;
         Insert: {
           amount_kobo: number;
+          answered_at?: string | null;
           booking_id: string;
           channel?: string | null;
           checked_at?: string | null;
@@ -704,10 +707,12 @@ export type Database = {
           paid_at?: string | null;
           provider_transaction_id?: string | null;
           reference: string;
+          settled_by_hand_at?: string | null;
           status?: Database['public']['Enums']['payment_status'];
         };
         Update: {
           amount_kobo?: number;
+          answered_at?: string | null;
           booking_id?: string;
           channel?: string | null;
           checked_at?: string | null;
@@ -716,6 +721,7 @@ export type Database = {
           paid_at?: string | null;
           provider_transaction_id?: string | null;
           reference?: string;
+          settled_by_hand_at?: string | null;
           status?: Database['public']['Enums']['payment_status'];
         };
         Relationships: [
@@ -1264,7 +1270,10 @@ export type Database = {
         Args: { p_from: string; p_listing: string; p_note?: string; p_to: string };
         Returns: string;
       };
-      blurred_point: { Args: { p_lat: number; p_lng: number }; Returns: Record<string, unknown> };
+      blurred_point: {
+        Args: { p_host: string; p_lat: number; p_lng: number };
+        Returns: Record<string, unknown>;
+      };
       call_jobs_function: { Args: { p_job: string }; Returns: undefined };
       can_message: { Args: { p_conversation: string }; Returns: boolean };
       cancel_booking: {

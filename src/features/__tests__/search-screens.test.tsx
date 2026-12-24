@@ -376,6 +376,48 @@ describe('Results', () => {
     expect(screen.getByText('gym', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
+  it('a change made offline after "Nothing found" shows the offline notice instead', async () => {
+    withText('lekki under 150k');
+    answer = () => response({ outcome: 'nothing_found', filters: lekki, sentence });
+    await render(wrap(<ResultsScreen />));
+    await screen.findByText('Nothing found');
+    await act(async () => onlineManager.setOnline(false));
+    await fireEvent.press(screen.getByRole('button', { name: 'Search again by typing' }));
+    await fireEvent.changeText(screen.getByLabelText('Change something in your search'), 'yaba');
+    await fireEvent.press(screen.getByRole('button', { name: 'Update search' }));
+    expect(
+      await screen.findByText("You're offline. We'll load this when you're back."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Nothing found')).toBeNull();
+  });
+
+  it('a search changed offline keeps the map open', async () => {
+    withText('lekki under 150k');
+    answer = () => response({ filters: lekki, sentence, total: 3, listings: three });
+    await render(wrap(<ResultsScreen />));
+    await screen.findByText('3 stays, best match first');
+    await fireEvent.press(screen.getByRole('button', { name: 'Map' }));
+    await act(async () => onlineManager.setOnline(false));
+    await fireEvent.press(screen.getByRole('button', { name: 'Search again by typing' }));
+    await fireEvent.changeText(screen.getByLabelText('Change something in your search'), 'yaba');
+    await fireEvent.press(screen.getByRole('button', { name: 'Update search' }));
+    expect(screen.getByTestId('results-map', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByText(/You're offline\. The map/)).toBeOnTheScreen();
+  });
+
+  it('reaching the end of the list offline says so', async () => {
+    withText('lekki under 150k');
+    const page = Array.from({ length: 20 }, (_, i) => listing({ id: `p${i}` }));
+    answer = () => response({ filters: lekki, sentence, total: 40, listings: page });
+    await render(wrap(<ResultsScreen />));
+    await screen.findByText('40 stays, best match first');
+    await act(async () => onlineManager.setOnline(false));
+    await fireEvent(screen.getByTestId('results-list'), 'endReached');
+    expect(
+      await screen.findByText("You're offline. More stays load when you're back."),
+    ).toBeOnTheScreen();
+  });
+
   it('a next page that fails is said under the stays, and trying again never sends text', async () => {
     withText('lekki under 150k');
     // A full page, so there is another to ask for.

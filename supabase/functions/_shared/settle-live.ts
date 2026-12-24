@@ -23,12 +23,12 @@ export function liveSettle(admin: SupabaseClient): (reference: string) => Promis
       // The reference is our own random id: it lets an operator find the payment, and is not personal.
       alert: (event, ref) => console.error(JSON.stringify({ event, alert: true, reference: ref })),
     }, reference);
-    // Paystack's answer is final: close the payment so it isn't checked again. Never confirms anything.
-    if (result === 'failed') {
-      const { error } = await admin.from('payments').update({ status: 'failed' })
-        .eq('reference', reference).eq('status', 'initialized');
-      if (error) throw new Error('mark payment failed');
-    }
+    // Paystack answered, so an operator isn't warned that nobody checked. A final "no" also closes
+    // the payment, so it isn't checked again. Never confirms anything.
+    const answered = { answered_at: new Date().toISOString() };
+    const { error } = await admin.from('payments').update(result === 'failed' ? { ...answered, status: 'failed' } : answered)
+      .eq('reference', reference).eq('status', 'initialized');
+    if (error && result === 'failed') throw new Error('mark payment failed');
     return result;
   };
 }

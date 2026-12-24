@@ -60,6 +60,9 @@ type Props = {
   onSearchArea: (bounds: Bounds) => void;
   onOpenStay: (id: string) => void;
   onEndReached: () => void;
+  /** Why the next stays aren't here, if they were asked for. */
+  moreLine: string | null;
+  onRetryMore?: () => void;
 };
 
 const SheetCard = memo(function SheetCard({
@@ -139,6 +142,8 @@ export function ResultsMap({
   onSearchArea,
   onOpenStay,
   onEndReached,
+  moreLine: moreProblem,
+  onRetryMore,
 }: Props) {
   const { width } = useWindowDimensions();
   const moveMs = useReducedMotion() ? 0 : 500;
@@ -165,12 +170,13 @@ export function ResultsMap({
 
   // A new search (not "Search this area") moves the map to its stays once they arrive.
   useEffect(() => {
-    if (searching || fittedKey.current === fitKey) return;
+    // Offline, the stays here are still the old search's.
+    if (searching || offline || fittedKey.current === fitKey) return;
     fittedKey.current = fitKey;
     if (listings.length === 0) return;
     fitting.current = true;
     mapRef.current?.animateToRegion(regionFor(listings), moveMs);
-  }, [fitKey, searching, listings, moveMs]);
+  }, [fitKey, searching, offline, listings, moveMs]);
 
   // Keep the chosen stay's card in view when a pin is tapped.
   useEffect(() => {
@@ -364,6 +370,13 @@ export function ResultsMap({
                   color={colors.indigo}
                   style={styles.more}
                 />
+              ) : moreProblem ? (
+                <View style={styles.notes}>
+                  <Notice
+                    messages={moreProblem}
+                    action={onRetryMore ? { label: 'Try again', onPress: onRetryMore } : undefined}
+                  />
+                </View>
               ) : undefined
             }
             onEndReached={onEndReached}
