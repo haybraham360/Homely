@@ -50,6 +50,7 @@ More than 1,500 automatic tests check all this on every change. The reasons behi
 | Part                   | Tools                                                                                        |
 | ---------------------- | -------------------------------------------------------------------------------------------- |
 | App                    | [Expo](https://docs.expo.dev), React Native, TypeScript                                      |
+| Maps                   | Google Maps on phones, [Leaflet](https://leafletjs.com) with OpenStreetMap in a browser      |
 | Database and server    | [Supabase](https://supabase.com/docs): Postgres, sign-in, live messages and server functions |
 | Understanding searches | Claude, through Anthropic's API                                                              |
 | Payments               | [Paystack](https://paystack.com/docs), or the built-in pretend one                           |
@@ -91,6 +92,8 @@ npm run demo
 ```
 
 Put your phone on the same Wi-Fi as your computer, then scan the QR code: with the Camera app on iPhone, or Expo Go on Android. Use your home Wi-Fi, never a public one.
+
+No phone nearby? Open the same address in Chrome on your computer: `http://` followed by your computer's Wi-Fi address and `:8081`. The demo prints that Wi-Fi address with its test inbox. Use that and not `localhost`, or booking won't work.
 
 ### 5. Have a look around
 

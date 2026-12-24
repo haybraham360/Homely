@@ -42,6 +42,14 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **24 December 2026 (owner): there is a web version, which Android can install to the home screen.** It is the same app, so a visitor can try it from a link with no store account. Choices made for it:
+  - `output: "single"`: one page that draws itself in the browser. Hosting must send unknown addresses such as `/trip/ID` to `index.html`.
+  - Maps use `leaflet` with OpenStreetMap pictures, because `react-native-maps` can't draw in a browser and Google's web map needs a billing account. Its credit line must stay visible, and its free pictures are for light use only.
+  - Paying opens in the same tab, as browsers block a new one opened after a wait.
+  - Only one web address, `WEB_APP_URL`, may call the functions or be returned to after paying. It comes from the settings, never from a link. Without it, browsers are refused.
+  - On a wide window the app stays a phone-wide column.
+  - Message boxes, screen reader announcements and going back after signing in have browser versions (`*.web.ts`), because the phone's do nothing or finish later there.
+- **24 December 2026: on the stay page, Save sits beside Share in the top bar.** On phones with a short status bar the two were drawn over each other.
 - **24 December 2026 (owner's phone check): the demo says where its codes are, and shows a logo page.** `npm run demo` sends no real email, and nothing on the phone said so. The code step now says it and opens the test inbox, only in development with a local server. Expo Go replaces an app's opening screen with its own, so there we show a copy for just over a second. An installed app has the real one.
 - **24 December 2026 (owner): sample stays have photos.** docs/04 said not to download photos of real properties. The owner asked for suitable photos, because this is a portfolio project and grey boxes look unfinished. Only CC0 photos are used, so they can be shared in a public repo; each one's source is in `data/sample-photos.json`. They keep the `samples/` path, so the "Sample stay" label and the rule that a real import can't use them both still work.
 - **24 December 2026 (Phase 11 reviews): a payment settled by hand is final.** `settle_payment_by_hand()` now marks the payment itself, before the refund in Paystack's dashboard. Before, it only wrote a note, and a payment message arriving later could still have booked the stay for a guest who had their money back.
