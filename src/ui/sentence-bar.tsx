@@ -267,7 +267,8 @@ const styles = StyleSheet.create({
     height: '38%',
     backgroundColor: colors.danfo,
   },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.l },
+  // Each action is already 48 tall, so a second row needs no gap above it.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.l },
   action: {
     minHeight: 48,
     flexDirection: 'row',

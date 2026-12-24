@@ -352,5 +352,5 @@ export function SignInScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -space.m },
+  header: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -space.m },
 });

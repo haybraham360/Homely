@@ -21,7 +21,7 @@ type Props = {
 export function Screen({ title, children, scroll = true, header, scrollRef }: Props) {
   const body = (
     <>
-      {header}
+      {header ? <View style={styles.header}>{header}</View> : null}
       {title ? (
         <Text variant="title" accessibilityRole="header">
           {title}
@@ -51,4 +51,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.white },
   content: { paddingHorizontal: screenMargin, paddingVertical: space.l, gap: space.l },
   fill: { flex: 1 },
+  // A lone Back button keeps to the left instead of stretching across the page.
+  header: { flexDirection: 'row' },
 });
