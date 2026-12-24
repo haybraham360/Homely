@@ -37,7 +37,15 @@ const CardSchema = z.object({
   id: z.string(),
   title: z.string(),
   details: z.string(),
-  photos: z.array(z.object({ uri: z.string().nullable() })),
+  photos: z.array(
+    z.object({
+      uri: z.string().nullable(),
+      sizes: z
+        .array(z.object({ uri: z.string(), width: z.number(), height: z.number() }))
+        .optional(),
+      alt: z.string().optional(),
+    }),
+  ),
   price: z.string(),
   priceCaption: z.string(),
   sample: z.boolean().optional(),

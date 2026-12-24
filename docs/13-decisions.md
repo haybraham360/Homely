@@ -42,6 +42,13 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **24 December 2026 (Phase 10): the import saves all of a file or none of it.** Every row and photo is checked first, then the database checks each stay itself (`import_listing()`), and only then is anything written. Only the service role can run it. If the network drops halfway, running it again finishes the job.
+- **24 December 2026 (Phase 10): `sharp` added for the import script only**, never in the app. It turns photos the right way up, makes two widths (640 and 1600) and leaves out hidden details, because phone photos often carry the exact location.
+- **24 December 2026 (Phase 10): stay photos are in a public bucket, `stay-photos`**, that only the service role can write to. File names come from the photo's own content, so they can't be guessed and never need refreshing. A draft's photos can be opened by anyone who has the exact link.
+- **24 December 2026 (Phase 10): publishing and marking a host paid are database functions** (`publish_listing()`, `mark_payout_paid()`), run by an operator from the SQL editor. They refuse a stay that isn't ready, a payout before check-in and paying twice. docs/runbook.md has the steps.
+- **24 December 2026 (Phase 10): check-out is 12:00 at the latest**, a database rule, because the address is hidden again when trips complete at 12:00.
+- **24 December 2026 (Phase 10): a host's calendar shows booked nights only as taken**, including those a guest is paying for now. The booking itself is under Bookings.
+
 - **23 December 2026 (Phase 3): one copy of the search contract, dates and money.** They live in `supabase/functions/_shared/`; `src/lib/search-contract.ts`, `dates.ts` and `money.ts` re-export them, so the app and the server can't drift apart.
 - **23 December 2026 (Phase 3): the search function has its own `deno.json`**, as Supabase recommends, with exact versions. The Claude SDK is 1.24.0, not the newest 1.25.0, because Deno refuses packages less than a day old (a supply-chain safety rule worth keeping). `npm run test:functions` uses this file; later functions get their own.
 - **23 December 2026 (Phase 3): Claude reads with thinking off and effort low**, the fastest setting on Haiku 5.5. Raise them only if the evals miss a pass mark. The answer's schema comes from Zod; our own reader lower-cases enum values before checking.

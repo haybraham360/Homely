@@ -16,8 +16,27 @@ type Props = {
   unavailable?: ReadonlySet<IsoDate>;
   maxNights?: number;
   minNights?: number;
+  /** Nights shown apart from the rest that can still be chosen: a host's blocked ones. */
+  marked?: ReadonlySet<IsoDate>;
+  /** What screen readers call each kind of day. Guest words when left out. */
+  words?: DayWords;
   /** How many months to show from today's month. */
   months?: number;
+};
+
+type DayWords = {
+  start: string;
+  end: string;
+  inRange: string;
+  unavailable: string;
+  marked: string;
+};
+const GUEST_WORDS: DayWords = {
+  start: 'check-in',
+  end: 'check-out',
+  inRange: 'in your stay',
+  unavailable: 'taken',
+  marked: 'blocked',
 };
 
 const NO_NIGHTS: ReadonlySet<IsoDate> = new Set();
@@ -37,22 +56,27 @@ const Day = memo(function Day({
   date,
   range,
   ctx,
+  marked,
+  words: say,
   onPick,
 }: {
   date: IsoDate;
   range: DateRange;
   ctx: PickContext;
+  marked: boolean;
+  words: DayWords;
   onPick: (date: IsoDate) => void;
 }) {
   const state = dayState(date, range, ctx);
   const chosen = state.start || state.end;
   const words = [
     formatDayLong(date),
-    state.start ? 'check-in' : null,
-    state.end ? 'check-out' : null,
-    state.inRange ? 'in your stay' : null,
+    state.start ? say.start : null,
+    state.end ? say.end : null,
+    state.inRange ? say.inRange : null,
     state.today ? 'today' : null,
-    state.unavailable && !state.end ? 'taken' : null,
+    state.unavailable && !state.end ? say.unavailable : null,
+    marked ? say.marked : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -71,7 +95,7 @@ const Day = memo(function Day({
         state.end && styles.bandEnd,
       ]}
     >
-      <View style={[styles.circle, chosen && styles.chosen]}>
+      <View style={[styles.circle, marked && styles.marked, chosen && styles.chosen]}>
         <Text
           variant={state.today ? 'smallStrong' : 'small'}
           tabular
@@ -97,6 +121,8 @@ export function DateRangePicker({
   maxNights = 90,
   minNights = 1,
   months = 12,
+  marked = NO_NIGHTS,
+  words = GUEST_WORDS,
 }: Props) {
   const ctx = useMemo<PickContext>(
     () => ({ today, unavailable, maxNights, minNights }),
@@ -127,7 +153,7 @@ export function DateRangePicker({
       <FlatList
         data={list}
         keyExtractor={(m) => `${m.year}-${m.month}`}
-        extraData={value}
+        extraData={[value, ctx, marked]}
         initialNumToRender={2}
         windowSize={3}
         renderItem={({ item }) => (
@@ -139,7 +165,15 @@ export function DateRangePicker({
               <View key={w} style={styles.week}>
                 {week.map((date, d) =>
                   date ? (
-                    <Day key={date} date={date} range={value} ctx={ctx} onPick={onPick} />
+                    <Day
+                      key={date}
+                      date={date}
+                      range={value}
+                      ctx={ctx}
+                      marked={marked.has(date)}
+                      words={words}
+                      onPick={onPick}
+                    />
                   ) : (
                     <View key={`blank-${d}`} style={styles.cell} />
                   ),
@@ -170,7 +204,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chosen: { backgroundColor: colors.indigo },
+  marked: { borderWidth: 2, borderStyle: 'dashed', borderColor: colors.mid },
+  chosen: { backgroundColor: colors.indigo, borderWidth: 0 },
   struck: { textDecorationLine: 'line-through' },
   today: { textDecorationLine: 'underline' },
 });

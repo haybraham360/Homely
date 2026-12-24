@@ -8,6 +8,7 @@ import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { todayInLagos } from '@/lib/dates';
+import { toPhoto } from '@/lib/photos';
 import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
 import { Avatar } from '@/ui/avatar';
 import { BookingBar } from '@/ui/booking-bar';
@@ -199,7 +200,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   useAnnounce(barNote);
 
   const photos: Photo[] =
-    stay.photos.length > 0 ? stay.photos.map(() => ({ uri: null })) : [{ uri: null }];
+    stay.photos.length > 0 ? stay.photos.map((p) => toPhoto(p.path, p.alt)) : [{ uri: null }];
   const host = stay.host?.first_name ?? null;
   const [reporting, setReporting] = useState(false);
   const longDescription = descriptionLines > DESCRIPTION_LINES;
@@ -250,6 +251,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
           </SafeAreaView>
           <PhotoSwiper
             photos={photos}
+            all
             title={stay.title}
             aspectRatio={4 / 3}
             onPress={() => setPhotosOpen(true)}
@@ -469,7 +471,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             />
           </View>
           <View style={styles.fullPhotos}>
-            <PhotoSwiper photos={photos} title={stay.title} aspectRatio={3 / 4} />
+            <PhotoSwiper photos={photos} all title={stay.title} aspectRatio={3 / 4} />
           </View>
         </SafeAreaView>
       </Modal>

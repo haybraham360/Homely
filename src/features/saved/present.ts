@@ -1,5 +1,6 @@
 // How a saved stay is shown in the Saved tab.
 import { formatNaira } from '@/lib/money';
+import { toPhoto } from '@/lib/photos';
 import type { StayCardData } from '@/ui/stay-card';
 
 export type SavedRow = {
@@ -13,6 +14,8 @@ export type SavedRow = {
     nightly_price_kobo: number;
     is_sample: boolean;
     area: { name: string } | null;
+    /** The first one only. */
+    photos?: { path: string; alt: string }[];
   } | null;
 };
 
@@ -29,8 +32,7 @@ export function toSavedCard(row: SavedRow): StayCardData | null {
     id: l.id,
     title: l.title,
     details: l.area ? `${l.area.name}. ${features}` : features,
-    // Real photos arrive with hosting (Phase 10).
-    photos: [{ uri: null }],
+    photos: [toPhoto(l.photos?.[0]?.path, l.photos?.[0]?.alt)],
     price: formatNaira(l.nightly_price_kobo),
     priceCaption: 'a night',
     saved: true,

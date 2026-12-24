@@ -357,6 +357,36 @@ export type Database = {
           },
         ];
       };
+      listing_vetting: {
+        Row: {
+          checked_by: string;
+          consent_date: string;
+          listing_id: string;
+          proof_of_permission: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checked_by: string;
+          consent_date: string;
+          listing_id: string;
+          proof_of_permission: string;
+        };
+        Update: {
+          checked_by?: string;
+          consent_date?: string;
+          listing_id?: string;
+          proof_of_permission?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'listing_vetting_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: true;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       listings: {
         Row: {
           area_slug: string;
@@ -1188,6 +1218,7 @@ export type Database = {
         Args: { p_from: string; p_listing: string; p_note?: string; p_to: string };
         Returns: string;
       };
+      blurred_point: { Args: { p_lat: number; p_lng: number }; Returns: Record<string, unknown> };
       call_jobs_function: { Args: { p_job: string }; Returns: undefined };
       can_message: { Args: { p_conversation: string }; Returns: boolean };
       cancel_booking: {
@@ -1292,6 +1323,31 @@ export type Database = {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
       };
+      host_bookings: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          check_in: string;
+          check_out: string;
+          code: string;
+          guest_first_name: string;
+          guests: number;
+          id: string;
+          listing_id: string;
+          listing_title: string;
+          payout_kobo: number;
+          payout_paid_at: string;
+          payout_status: Database['public']['Enums']['payout_status'];
+          status: Database['public']['Enums']['booking_status'];
+        }[];
+      };
+      host_money: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          due_kobo: number;
+          paid_kobo: number;
+        }[];
+      };
+      import_listing: { Args: { p: Json; p_dry_run?: boolean }; Returns: string };
       is_available: { Args: { p_in: string; p_listing: string; p_out: string }; Returns: boolean };
       is_live_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_operator: { Args: Record<PropertyKey, never>; Returns: boolean };
@@ -1299,6 +1355,7 @@ export type Database = {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number };
         Returns: number;
       };
+      mark_payout_paid: { Args: { p_code: string; p_note: string }; Returns: number };
       mark_read: { Args: { p_conversation: string; p_seen: string }; Returns: undefined };
       my_booked_stays: {
         Args: Record<PropertyKey, never>;
@@ -1339,6 +1396,7 @@ export type Database = {
       };
       payments_to_reconcile: { Args: { p_limit: number }; Returns: string[] };
       place_and_children: { Args: { p_slugs: string[] }; Returns: string[] };
+      publish_listing: { Args: { p_ref: string }; Returns: string };
       queue_checkins: { Args: Record<PropertyKey, never>; Returns: number };
       queue_notification: {
         Args: {
@@ -1443,6 +1501,10 @@ export type Database = {
         Returns: {
           night: string;
         }[];
+      };
+      unblock_dates: {
+        Args: { p_from: string; p_listing: string; p_to: string };
+        Returns: undefined;
       };
       warn_operator: { Args: Record<PropertyKey, never>; Returns: Json };
     };

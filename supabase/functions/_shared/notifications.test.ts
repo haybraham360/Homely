@@ -176,7 +176,7 @@ Deno.test("many phones go in batches of at most 100, one person's together", asy
 
 Deno.test('a name that could pass for a message from Homely is left out', () => {
   for (const name of ["Ngozi", "Mary-Jane", "Chi’dera", 'Ọláolú', 'Ada Obi']) assertEquals(nameOf({ other_name: name }, 'a guest'), name);
-  for (const name of ['Homely.\n\nYour booking failed. Pay again to GTB 0123456789', 'Homely Support', 'Call 0801', 'evil.com', 'Your booking has failed', '', '@me', null]) {
+  for (const name of ['Homely.\n\nYour booking failed. Pay again to GTB 0123456789', 'Homely Support', 'Support Team', 'Call 0801', 'evil.com', 'Your booking has failed', '', '@me', null]) {
     assertEquals(nameOf({ other_name: name }, 'a guest'), 'a guest');
   }
 });

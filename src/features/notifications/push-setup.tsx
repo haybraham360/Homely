@@ -7,6 +7,7 @@ import { AppState } from 'react-native';
 
 import { useSession } from '@/features/account/session';
 import { bookingKeys } from '@/features/booking/keys';
+import { hostingKeys } from '@/features/hosting/keys';
 import { messageKeys } from '@/features/messages/keys';
 import { tripKeys } from '@/features/trips/keys';
 
@@ -53,6 +54,9 @@ export function PushSetup() {
     // What the news is about may be on screen, or read from before it happened.
     const readAgain = (to: ReturnType<typeof screenFor>) => {
       if (to?.screen === 'chat') void client.invalidateQueries({ queryKey: messageKeys.all });
+      if (to?.screen === 'hosting') {
+        void client.invalidateQueries({ queryKey: hostingKeys.all });
+      }
       if (to?.screen === 'trip') {
         void client.invalidateQueries({ queryKey: bookingKeys.booking(to.id) });
         void client.invalidateQueries({ queryKey: tripKeys.all });
@@ -77,8 +81,11 @@ export function PushSetup() {
       lib.clearLastNotificationResponse();
       const to = screenFor(data);
       readAgain(to);
-      if (!to || showing.current === `/${to.screen}/${to.id}`) return;
-      if (to.screen === 'chat') router.push({ pathname: '/chat/[id]', params: { id: to.id } });
+      if (!to) return;
+      const path = to.screen === 'hosting' ? '/hosting' : `/${to.screen}/${to.id}`;
+      if (showing.current === path) return;
+      if (to.screen === 'hosting') router.push('/hosting');
+      else if (to.screen === 'chat') router.push({ pathname: '/chat/[id]', params: { id: to.id } });
       else router.push({ pathname: '/trip/[id]', params: { id: to.id } });
     };
     // The tap that started the app came before anyone was listening.

@@ -21,6 +21,8 @@ type Now = { state: PushState; asked: boolean; failed: boolean };
 
 const ASKED_KEY = 'push.asked';
 const PHONE_KEY = 'push.phone';
+/** The phone the server may know, and whose it is there. */
+const Phone = z.object({ token: z.string(), userId: z.string() });
 const LET_GO_MS = 5_000;
 const ANSWER_MS = 10_000;
 
@@ -38,6 +40,7 @@ function projectId(): string | undefined {
 /** Loaded only where it works: in Expo Go on Android even loading it is an error. */
 export function pushLibrary(): Library | null {
   if (Platform.OS === 'web' || isRunningInExpoGo() || !projectId()) return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- only here, never at the start
   return require('expo-notifications') as Library;
 }
 
@@ -88,6 +91,13 @@ async function ask(name: 'register_push_token' | 'release_push_token', token: st
   }
 }
 
+/** Written down until the server says it has forgotten it. */
+async function letGo(token: string): Promise<boolean> {
+  const done = await ask('release_push_token', token);
+  if (done) await removeStored(PHONE_KEY);
+  return done;
+}
+
 /** Reads the permission again and, if given, tells the server about this phone. */
 export function refreshPush(userId: string, changed = false): Promise<void> {
   const mine = turn;
@@ -96,6 +106,9 @@ export function refreshPush(userId: string, changed = false): Promise<void> {
     if (!lib) return show({ state: 'unavailable' });
     if (turn !== mine) return;
     try {
+      // Someone else's first. Until the server has let go of it, theirs could still arrive here.
+      const kept = await readStored(PHONE_KEY, Phone);
+      if (kept && kept.userId !== userId && !(await letGo(kept.token))) return;
       const asked = (await readStored(ASKED_KEY, z.boolean())) ?? false;
       const state = await readState(lib);
       show({ state, asked });
@@ -106,10 +119,10 @@ export function refreshPush(userId: string, changed = false): Promise<void> {
         lib.getExpoPushTokenAsync({ projectId: projectId() }),
       );
       if (turn !== mine) return;
-      const before = await readStored(PHONE_KEY, z.string());
-      if (before && before !== token) await ask('release_push_token', before);
+      // The phone's token changed: the old one goes first.
+      if (kept?.userId === userId && kept.token !== token && !(await letGo(kept.token))) return;
       // Written down first: from here the server may know this phone.
-      await writeStored(PHONE_KEY, token);
+      await writeStored(PHONE_KEY, { token, userId });
       const done = await ask('register_push_token', token);
       if (turn !== mine) return;
       if (done) registered = { userId, token };
@@ -128,8 +141,8 @@ export function refreshPush(userId: string, changed = false): Promise<void> {
  */
 export function releasePhone(): Promise<void> {
   return inLane(async () => {
-    const token = await readStored(PHONE_KEY, z.string());
-    if (token && (await ask('release_push_token', token))) await removeStored(PHONE_KEY);
+    const kept = await readStored(PHONE_KEY, Phone);
+    if (kept) await letGo(kept.token);
   });
 }
 
@@ -182,10 +195,12 @@ export function silencePhone(): Promise<void> {
   return releasePhone();
 }
 
-const OPENS = /^\/(?:(chat|trip)\/([0-9a-f-]{36}))?$/i;
+const OPENS = /^\/(chat|trip)\/([0-9a-f-]{36})$/i;
+export type PushTarget = { screen: 'chat' | 'trip'; id: string } | { screen: 'hosting' };
 /** Which screen a tap opens. Only ones this app sends: anything else opens nothing. */
-export function screenFor(data: unknown): { screen: 'chat' | 'trip'; id: string } | null {
+export function screenFor(data: unknown): PushTarget | null {
   const path = (data as { path?: unknown } | null | undefined)?.path;
+  if (path === '/hosting') return { screen: 'hosting' };
   const found = typeof path === 'string' ? OPENS.exec(path) : null;
   if (!found?.[1] || !found[2]) return null;
   return { screen: found[1].toLowerCase() as 'chat' | 'trip', id: found[2] };

@@ -2,6 +2,7 @@
 // Money comes from the database already worked out; this file only formats it.
 import { nightsBetween } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
+import { toPhoto } from '@/lib/photos';
 import type { ResolvedFilters } from '@/lib/search-contract';
 import { AMENITY_WORDS } from '@/lib/search-words';
 import type { SentencePiece } from '@/ui/sentence-bar';
@@ -117,8 +118,7 @@ export function toStayCard(
     id: row.id,
     title: row.title,
     details,
-    // Real photos arrive with hosting (Phase 10). Sample stays use the plain placeholder (docs/04).
-    photos: [{ uri: null }],
+    photos: [toPhoto(row.photo_path, row.photo_alt)],
     price: formatNaira(dated ? row.total_kobo! : row.nightly_price_kobo),
     priceCaption: !dated
       ? 'a night'

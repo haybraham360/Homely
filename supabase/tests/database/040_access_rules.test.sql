@@ -288,8 +288,8 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   'signed out can run exactly the expected functions');
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
             where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['block_dates', 'can_message', 'chat_started', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'my_conversations', 'quote_booking', 'refund_rules', 'register_push_token', 'release_push_token', 'sample_ok',
-        'search_listings', 'start_conversation', 'unavailable_nights'],
+  array['block_dates', 'can_message', 'chat_started', 'host_bookings', 'host_money', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'my_conversations', 'quote_booking', 'refund_rules', 'register_push_token', 'release_push_token', 'sample_ok',
+        'search_listings', 'start_conversation', 'unavailable_nights', 'unblock_dates'],
   'signed in can run exactly the expected functions');
 
 select is((select array_agg(table_name || ':' || privilege_type order by table_name, privilege_type)
@@ -300,7 +300,7 @@ select is((select array_agg(table_name || ':' || privilege_type order by table_n
 select is((select array_agg(table_name || ':' || privilege_type order by table_name, privilege_type)
              from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
   array['bookings:SELECT', 'calendar_events:SELECT', 'listing_blocks:DELETE',
-        'listing_blocks:SELECT', 'listing_photos:SELECT', 'listing_private:SELECT', 'listings:SELECT',
+        'listing_blocks:SELECT', 'listing_photos:SELECT', 'listing_private:SELECT', 'listing_vetting:SELECT', 'listings:SELECT',
         'messages:SELECT', 'payments:SELECT', 'payouts:SELECT', 'places:SELECT', 'profiles:SELECT',
         'public_profiles:SELECT', 'push_tokens:DELETE', 'push_tokens:SELECT',
         'refunds:SELECT', 'saved_listings:DELETE', 'saved_listings:INSERT',

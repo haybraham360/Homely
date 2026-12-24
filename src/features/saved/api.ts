@@ -59,8 +59,10 @@ export async function fetchSavedStays(): Promise<SavedRow[]> {
   const { data, error } = await supabase
     .from('saved_listings')
     .select(
-      'created_at, listing:listings(id, title, bedrooms, max_guests, nightly_price_kobo, is_sample, area:places(name))',
+      'created_at, listing:listings(id, title, bedrooms, max_guests, nightly_price_kobo, is_sample, area:places(name), photos:listing_photos(path, alt))',
     )
+    .order('position', { referencedTable: 'listing.photos' })
+    .limit(1, { referencedTable: 'listing.photos' })
     .order('created_at', { ascending: false });
   if (error) throw toError(error);
   return data as SavedRow[];

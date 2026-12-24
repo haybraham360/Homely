@@ -2,7 +2,7 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 9, messages and notifications: chat, push and emails are built (emails are off until there is a domain; push needs a development build). Phase 8, trips, cancellations and jobs, is built and reviewed. Phase 7, booking and payment, is built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
+**Current phase:** 10, hosting and stay import: built, reviews under way. Phase 9, messages and notifications, is built and reviewed (emails are off until there is a domain; push needs a development build). Phase 8, trips, cancellations and jobs, is built and reviewed. Phase 7, booking and payment, is built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
@@ -16,17 +16,15 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 7 Booking and payment | Built; waiting for Paystack test keys and a phone test | 23 Dec 2026 | Check-and-pay screen (phone at first booking, `quote_booking()` breakdown, refund dates, one pay button) and payment status screen. `create-booking`, `paystack-webhook` (older signature, owner's choice), `payment-return` (a redirect: no HTML on Supabase's default domain) and a new `check-payment`, so a payment is confirmed even if the webhook never comes. `start_payment()` records a payment only for a live hold of a live account. Test and live Paystack keys never mix. 389 unit, 355 database, 180 function tests. db-reviewer, payments-reviewer (two rounds), ui-reviewer and security-reviewer findings fixed (saved webhook events keep only listed fields; big bodies are refused while reading). Phase 8 owns two docs/11 cases: webhook never arrives (reconcile job) and a refund event before the charge |
 | 8 Trips, cancellations and jobs | Built and reviewed; waiting for Paystack test keys and phone checks | 24 Dec 2026 | Trips list (upcoming, past, cancelled), trip page with address, Maps, call host, price paid and offline copy, and cancelling that shows the exact refund first. `cancel-booking` and `jobs` functions, refunds sent once and read back from Paystack, and the schedule. 445 unit, 481 database, 238 function tests. db-reviewer, payments-reviewer, ui-reviewer and security-reviewer findings fixed |
 | 9 Messages and notifications | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Messages list, chat with live updates, unread count, report and block, "Message host" on stay and trip pages, messages kept while offline. Push and booking emails are queued by the database and sent by the `send-notifications` job. Emails stay off until the owner has a domain. `npm run test:live` passes: a third person receives nothing. 488 unit, 570 database, 252 function tests |
-| 10 Hosting and stay import | Not started | | |
+| 10 Hosting and stay import | Built; reviews under way | 24 Dec 2026 | Hosting screen for hosts only (bookings, calendar, money, messages), blocking and opening nights, real photos on every stay card and page. `npm run import:stays` with a dry run, tried end to end on the local database: bad rows refused, the second run says unchanged. `docs/runbook.md` for operators. 518 unit, 612 database, 252 function tests |
 | 11 Hardening | Not started | | |
 | 12 Launch | Not started | | |
 
 ## Carry forward
 
-- Account tab parts that come later: photo (needs Storage), Hosting (Phase 10), and help, terms and privacy (waiting on the owner, below).
+- Account tab parts that come later: photo (needs its own private Storage rules), and help, terms and privacy (waiting on the owner, below).
 - Any new write policy also checks `is_live_user()`. When photo uploads arrive, make sure `avatar_path` can only point inside the person's own folder.
-- Phase 10: a host's booking notification only opens the app; point it at the booking once hosts have that screen (`pathFor` in `_shared/notifications.ts`).
 - Before release: the Android icons in `assets/images` are still Expo's placeholder art. Homely needs its own, and a white-only one for notifications.
-- Phase 12 runbook: refunds that need attention or failed, cancelling after a host was paid, and what each `operator_needed` warning means.
 - Phase 12, hosted project: store `jobs_url` and `jobs_secret` in Supabase Vault, and the same secret as `JOBS_SECRET` for the functions. Until then no refunds are sent there.
 - Phase 12, hosted project: never add `net`, `cron` or `vault` to the exposed schemas. The jobs key passes through a `pg_net` table.
 - Later: a small photo on each trip row (docs/13, 24 Dec).
@@ -73,7 +71,8 @@ Claude Code updates this at the end of every working session. Keep it short.
 - **Phase 9 phone checks:** two phones chat live (one signed in as a host); write a message in airplane mode, close the app, reopen it with a connection and see it arrive once; on Android, the keyboard doesn't cover the message box; report and block; VoiceOver or TalkBack reads new messages.
 - **Phase 9 push:** can't work in Expo Go. When you are ready: a free Expo account (for a project id), then a development build. Android also needs a free Firebase project; iPhone needs a paid Apple Developer account. Then check: the question comes only after a first message or booking, a tap opens the right chat (also with the app fully closed), and nothing arrives after signing out. Also sign out in airplane mode, reopen the app with a connection, and check nothing more arrives. Turn on Expo's "enhanced push security" (`EXPO_ACCESS_TOKEN`) before launch.
 - **Phase 9 emails:** built and turned off (owner, 24 Dec: no domain yet). To turn on: a web domain and a free Resend account, then `RESEND_API_KEY` and `EMAIL_FROM` in the Edge Function secrets, never in the chat.
-- **Support contact:** the app says "Contact support" from check-in day. It needs a real phone, WhatsApp or email to show.
+- **Phase 10 phone checks:** sign in with an account that has the host role (docs/runbook.md, "Add a host"): Hosting shows on Account; block two nights, see them crossed out on the stay page, and open them again; VoiceOver or TalkBack says booked and blocked; the largest text size on the calendar.
+- **Support contact:** the app says "Contact support" from check-in day, and "Contact us" on Hosting. It needs a real phone, WhatsApp or email to show.
 - **Phase 7 phone checks** (after the test keys): pay with a test card and see "Payment received"; close the Paystack page without paying and see "Not paid yet" after a minute; turn on airplane mode on the status screen; on Android, check the return from Paystack opens the status screen once, not twice; with VoiceOver or TalkBack, hear a price change and a phone number error; the largest text size on check-and-pay.
 - **Before launch (security review):** consider a CAPTCHA on sign-in, so nobody can make the app email codes to many addresses.
 - **Phase 6 hosted settings (when the hosted project exists):** set the email code to last 10 minutes (`otp_expiry` 600; the hosted default is an hour, and the app and email say 10 minutes), and set up an email sender of your own, since Supabase's built-in one sends only a few emails an hour.
@@ -92,7 +91,6 @@ Claude Code updates this at the end of every working session. Keep it short.
 ## Known problems
 
 - **Before any hosted database (Phase 5):** check the hosted project's "expose new tables" setting matches `supabase/config.jsonc`.
-- Phase 10: a stay whose check-out time is after 12:00 would lose its address at 12:00, when `complete_stays()` runs (every stay now uses 11:00). Limit `check_out_time` when importing, or compare it there.
 - Database tests: run `npm run db:start` and `npm run seed` first. Use `supabase db diff --schema public` only after `npm run db:reset`.
 - Phase 4: set `sample` on `StayCardData` in the one function that turns a listing into a card, with a test, so a sample stay always shows its label. Short sentence parts such as "pool" are under 48 wide, so "Change search" is always shown.
 - Phase 5: price pins draw only. Taps and the screen reader label go on the map Marker. Check that the iOS sheet doesn't double the bottom space below the home bar.

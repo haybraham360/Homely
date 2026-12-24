@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
 import { PushSetting } from '@/features/notifications/push-offer';
+import { HostingLink } from '@/features/hosting/hosting-link';
 import { useUnsent } from '@/features/messages/unsent';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
@@ -203,6 +204,7 @@ function SignedIn({ session }: { session: Session }) {
         </View>
       ) : null}
 
+      <HostingLink userId={userId} />
       <PushSetting userId={userId} />
 
       {leave.error ? <Notice tone="error" messages={signOutWords(leave.error)} /> : null}

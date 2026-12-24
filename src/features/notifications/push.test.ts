@@ -91,6 +91,19 @@ it('signed out with no network, it keeps trying until the server has let go', as
   expect(called()).toEqual(['release_push_token token-1']);
 });
 
+it('the next person is not registered until the server has let go of the last', async () => {
+  await refreshPush('u1');
+  rpc.mockReturnValue(answers(new Error('offline')));
+  await leavePush();
+  await silencePhone();
+  rpc.mockClear();
+  await refreshPush('u2');
+  expect(called()).toEqual(['release_push_token token-1']);
+  rpc.mockReturnValue(answers(null));
+  await refreshPush('u2');
+  expect(called().slice(1)).toEqual(['release_push_token token-1', 'register_push_token token-1']);
+});
+
 it('a registration under way at sign-out is dropped, or undone if it was already sent', async () => {
   let token!: (t: { data: string }) => void;
   mockLib.getExpoPushTokenAsync.mockReturnValueOnce(new Promise((ok) => (token = ok)));
@@ -118,11 +131,20 @@ it('no network is quiet, and it tries again next time', async () => {
   expect(rpc).toHaveBeenCalledTimes(1);
 });
 
-it('a tap opens only a chat or a trip', () => {
+it('a tap opens only a chat, a trip or hosting', () => {
   const id = '11111111-1111-4111-8111-111111111111';
   expect(screenFor({ path: `/chat/${id}` })).toEqual({ screen: 'chat', id });
   expect(screenFor({ path: `/trip/${id}` })).toEqual({ screen: 'trip', id });
-  for (const path of ['/', '/account', `/chat/${id}/x`, 'https://example.com', 7, undefined]) {
+  expect(screenFor({ path: '/hosting' })).toEqual({ screen: 'hosting' });
+  for (const path of [
+    '/',
+    '/hosting/x',
+    '/account',
+    `/chat/${id}/x`,
+    'https://example.com',
+    7,
+    undefined,
+  ]) {
     expect(screenFor({ path })).toBeNull();
   }
   expect(screenFor(null)).toBeNull();

@@ -14,12 +14,15 @@ import { colors, radius, space } from '@/theme';
 
 import { Icon } from './icon';
 import { IconButton } from './icon-button';
+import { Text } from './text';
 
 export type Photo = {
   /** null shows a plain placeholder. */
   uri: string | null;
   /** Several widths of the same photo. The phone loads the one that fits. */
-  sizes?: { uri: string; width: number }[];
+  sizes?: { uri: string; width: number; height: number }[];
+  /** What it shows, in words for screen readers. */
+  alt?: string;
   /** Tiny blurred preview shown while the photo loads. */
   blurhash?: string;
 };
@@ -37,9 +40,13 @@ type Props = {
   onToggleSave?: () => void;
   /** False in home rows: one still photo, so a sideways swipe moves the row instead. */
   swipe?: boolean;
+  /** Every photo, not only the first few: the stay page. */
+  all?: boolean;
 };
 
 const MAX_PHOTOS = 5;
+/** More dots than this say nothing: a count is shown instead. */
+const MAX_DOTS = 8;
 
 /** Swipeable photos with dots and a heart. Swiping never opens the stay. */
 export function PhotoSwiper({
@@ -51,11 +58,12 @@ export function PhotoSwiper({
   saved,
   onToggleSave,
   swipe = true,
+  all = false,
 }: Props) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const list = useRef<FlatList<Photo>>(null);
-  const shown = photos.slice(0, MAX_PHOTOS);
+  const shown = all ? photos : photos.slice(0, MAX_PHOTOS);
   const data = active && swipe ? shown : shown.slice(0, 1);
   const count = swipe ? shown.length : Math.min(1, shown.length);
   // If the list shrinks (card scrolled away), never point past its end.
@@ -79,7 +87,14 @@ export function PhotoSwiper({
         accessibilityLabel={swipe ? `Photos of ${title}` : `Photo of ${title}`}
         accessibilityValue={
           swipe
-            ? { text: count > 0 ? `Photo ${current + 1} of ${count}` : 'No photos yet' }
+            ? {
+                text:
+                  count > 0
+                    ? [`Photo ${current + 1} of ${count}`, shown[current]?.alt]
+                        .filter(Boolean)
+                        .join('. ')
+                    : 'No photos yet',
+              }
             : undefined
         }
         accessibilityActions={
@@ -135,7 +150,18 @@ export function PhotoSwiper({
         ) : null}
       </View>
 
-      {swipe && count > 1 ? (
+      {swipe && count > MAX_DOTS ? (
+        <View
+          style={styles.count}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text variant="small" color="white" tabular>
+            {current + 1} of {count}
+          </Text>
+        </View>
+      ) : swipe && count > 1 ? (
         <View style={styles.dots} pointerEvents="none">
           {shown.map((_, i) => (
             <View key={i} style={[styles.dot, i === current && styles.dotActive]} />
@@ -172,6 +198,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     gap: 6,
+  },
+  count: {
+    position: 'absolute',
+    bottom: space.m,
+    alignSelf: 'center',
+    paddingHorizontal: space.m,
+    paddingVertical: space.xs,
+    borderRadius: radius.round,
+    backgroundColor: colors.ink,
   },
   // A thin dark edge keeps white dots visible on pale photos.
   dot: {

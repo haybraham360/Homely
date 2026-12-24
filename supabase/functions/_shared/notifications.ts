@@ -43,14 +43,15 @@ export type Email = { to: string; subject: string; text: string };
 export function nameOf(n: Pick<Notification, 'other_name'>, otherwise: string): string {
   const name = (n.other_name ?? '').replace(/\s+/gu, ' ').trim();
   const plain = /^\p{L}[\p{L}\p{M}'’ -]*$/u.test(name) && [...name].length <= 30 &&
-    name.split(' ').length <= 3 && !/homely|paystack/i.test(name);
+    name.split(' ').length <= 3 && !/homely|paystack|support|admin|team|official/i.test(name);
   return plain ? name : otherwise;
 }
 
 /** Which screen a tap opens. Hosts have no booking screen until Phase 10, so theirs opens the app. */
 function pathFor(n: Notification): string {
   if (n.conversation_id) return `/chat/${n.conversation_id}`;
-  return n.to_host || !n.booking_id ? '/' : `/trip/${n.booking_id}`;
+  if (n.to_host) return '/hosting';
+  return n.booking_id ? `/trip/${n.booking_id}` : '/';
 }
 
 export function pushWords(n: Notification): { title: string; body: string } {
