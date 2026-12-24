@@ -4,10 +4,13 @@
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function handler(req: Request): Response {
+/** `web` is our web version's address from the settings, never from the link. */
+export function handler(req: Request, web: string | null): Response {
   if (req.method !== 'GET') return new Response(null, { status: 405 });
-  const id = new URL(req.url).searchParams.get('booking_id') ?? '';
-  const location = UUID.test(id) ? `homely://trip/${id.toLowerCase()}?from=payment` : 'homely://trips';
+  const asked = new URL(req.url).searchParams;
+  const id = asked.get('booking_id') ?? '';
+  const home = web && asked.get('from') === 'web' ? `${web}/` : 'homely://';
+  const location = home + (UUID.test(id) ? `trip/${id.toLowerCase()}?from=payment` : 'trips');
   return new Response('Payment finished. Go back to the Homely app to see your booking.', {
     status: 302,
     headers: { location, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },

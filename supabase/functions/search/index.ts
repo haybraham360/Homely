@@ -3,6 +3,7 @@
 // function (supabase/config.jsonc); handler.ts checks the publishable key itself.
 import { createClient } from '@supabase/supabase-js';
 import { keys } from '../_shared/supabase-keys.ts';
+import { forWebApp } from '../_shared/web-app.ts';
 import type { ResolvedFilters } from '../_shared/search-contract.ts';
 import { InvalidSearchError, createHandler, type ListingRow } from './handler.ts';
 import { clientParse } from './parser.ts';
@@ -51,7 +52,7 @@ async function sha256(text: string): Promise<string> {
 }
 
 Deno.serve(
-  createHandler({
+  forWebApp(createHandler({
     publishableKeys,
     claude: anthropicKey ? clientParse(anthropicKey) : null,
     // Unset or unreadable means no Claude calls at all: fail closed on cost.
@@ -99,5 +100,5 @@ Deno.serve(
       const { error } = await admin.from('search_logs').insert(row);
       if (error) throw new Error('search: log insert failed');
     },
-  }),
+  })),
 );

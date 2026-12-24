@@ -33,7 +33,7 @@ export type CreateBookingDeps = {
   /** Paystack initialize. */
   initialize: (input: StartInput) => Promise<{ authorizationUrl: string }>;
   newReference: () => string;
-  callbackUrl: (bookingId: string) => string;
+  callbackUrl: (bookingId: string, web: boolean) => string;
 };
 
 const isoDate = z.string().refine(isIsoDate);
@@ -43,6 +43,8 @@ const Input = z.object({
   check_out: isoDate,
   guests: z.number().int().min(1).max(50),
   expected_total_kobo: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  /** Paying in the web version: go back there afterwards, not to the phone app. */
+  web: z.boolean().optional(),
 });
 
 /** Refusals from holding the dates, passed on as they are (docs/05). */
@@ -107,7 +109,7 @@ export function createHandler(deps: CreateBookingDeps) {
         email: user.email,
         amountKobo,
         reference,
-        callbackUrl: deps.callbackUrl(hold.id),
+        callbackUrl: deps.callbackUrl(hold.id, input.web === true),
         bookingId: hold.id,
       });
       return reply(200, {

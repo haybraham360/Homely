@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { liveSettle } from '../_shared/settle-live.ts';
 import { keys } from '../_shared/supabase-keys.ts';
+import { forWebApp } from '../_shared/web-app.ts';
 import { createHandler } from './handler.ts';
 
 const url = Deno.env.get('SUPABASE_URL');
@@ -26,7 +27,7 @@ const LOOK_BACK_MS = 2 * 24 * 60 * 60_000;
 const MOST = 3;
 
 Deno.serve(
-  createHandler({
+  forWebApp(createHandler({
     publishableKeys,
     readUser: async (token) => {
       const { data, error } = await admin.auth.getUser(token);
@@ -57,5 +58,5 @@ Deno.serve(
       return (data ?? []).map((p: { reference: string }) => p.reference);
     },
     settle: liveSettle(admin),
-  }),
+  })),
 );

@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { paystackDeps, paystackSecret } from '../_shared/paystack-env.ts';
 import { initialize } from '../_shared/paystack.ts';
 import { keys } from '../_shared/supabase-keys.ts';
+import { forWebApp } from '../_shared/web-app.ts';
 import { BookingRefusal, createHandler, type Hold } from './handler.ts';
 
 const url = Deno.env.get('SUPABASE_URL');
@@ -38,7 +39,7 @@ function refusalOr(error: { message: string }, what: string): Error {
 }
 
 Deno.serve(
-  createHandler({
+  forWebApp(createHandler({
     publishableKeys,
     readUser: async (token) => {
       const { data, error } = await admin.auth.getUser(token);
@@ -85,6 +86,7 @@ Deno.serve(
     },
     initialize: (input) => initialize(paystackDeps(), input),
     newReference: () => `homely-${crypto.randomUUID()}`,
-    callbackUrl: (bookingId) => `${functionsUrl}/payment-return?booking_id=${encodeURIComponent(bookingId)}`,
-  }),
+    callbackUrl: (bookingId, web) =>
+      `${functionsUrl}/payment-return?booking_id=${encodeURIComponent(bookingId)}${web ? '&from=web' : ''}`,
+  })),
 );

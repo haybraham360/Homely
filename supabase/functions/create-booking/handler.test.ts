@@ -31,7 +31,8 @@ function fake(over: Partial<CreateBookingDeps> = {}) {
       return Promise.resolve({ authorizationUrl: 'https://checkout.paystack.com/abc' });
     },
     newReference: () => 'homely-r1',
-    callbackUrl: (bookingId) => `https://fn.test/payment-return?booking_id=${bookingId}`,
+    callbackUrl: (bookingId, web) =>
+      `https://fn.test/payment-return?booking_id=${bookingId}${web ? '&from=web' : ''}`,
     ...over,
   };
   return { deps, calls };
@@ -195,4 +196,10 @@ Deno.test('an unexpected database error is not shown to the guest', async () => 
   const body = await read(res);
   assertEquals([res.status, body.error?.code], [503, 'payment_unavailable']);
   assertEquals(JSON.stringify(body).includes('10.0.0.1'), false);
+});
+
+Deno.test('someone paying in the web version is sent back there', async () => {
+  const { deps, calls } = fake();
+  assertEquals((await createHandler(deps)(post({ ...BODY, web: true }))).status, 200);
+  assertEquals(calls.at(-1)?.includes(`booking_id=${BOOKING}&from=web`), true);
 });

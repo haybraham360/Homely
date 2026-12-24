@@ -3,6 +3,7 @@
 // the person from their session itself. The secret key never leaves the server.
 import { createClient } from '@supabase/supabase-js';
 import { keys } from '../_shared/supabase-keys.ts';
+import { forWebApp } from '../_shared/web-app.ts';
 import { createHandler, type RefusalCode } from './handler.ts';
 
 const url = Deno.env.get('SUPABASE_URL');
@@ -33,7 +34,7 @@ const admin = createClient(url, secretKey, {
 const REFUSALS: readonly RefusalCode[] = ['has_upcoming_booking', 'host_contact_support'];
 
 Deno.serve(
-  createHandler({
+  forWebApp(createHandler({
     publishableKeys,
     readUser: async (token) => {
       const { data, error } = await admin.auth.getUser(token);
@@ -58,5 +59,5 @@ Deno.serve(
       const { error } = await admin.rpc('forget_sign_ins', { p_user: userId });
       return !error;
     },
-  }),
+  })),
 );

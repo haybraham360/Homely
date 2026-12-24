@@ -2,6 +2,7 @@
 // verify_jwt is off, as for create-booking: handler.ts checks the key and reads the session itself.
 import { createClient } from '@supabase/supabase-js';
 import { keys } from '../_shared/supabase-keys.ts';
+import { forWebApp } from '../_shared/web-app.ts';
 import { type CancelAnswer, createHandler } from './handler.ts';
 
 const url = Deno.env.get('SUPABASE_URL');
@@ -41,7 +42,7 @@ async function ask(
 }
 
 Deno.serve(
-  createHandler({
+  forWebApp(createHandler({
     publishableKeys,
     readUser: async (token) => {
       const { data, error } = await admin.auth.getUser(token);
@@ -79,5 +80,5 @@ Deno.serve(
       const answer = await ask('cancel_booking', bookingId, userId, { p_expected_refund_kobo: expectedRefundKobo });
       return 'refusal' in answer ? answer : { ...answer, status: 'cancelled' };
     },
-  }),
+  })),
 );
