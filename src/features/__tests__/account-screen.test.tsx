@@ -199,3 +199,13 @@ it('a sign-out that fails says so', async () => {
     await screen.findByText("Signing out isn't working right now. Try again in a minute."),
   ).toBeOnTheScreen();
 });
+
+it('a sign-in that cannot be renewed offline does not look signed out, and can sign out', async () => {
+  jest.mocked(useSession).mockReturnValue({ ready: true, session: null, keptUserId: 'user-1' });
+  await render(wrap(<AccountScreen />));
+  expect(await screen.findByText("You're offline")).toBeOnTheScreen();
+  expect(screen.queryByText('Sign in to manage your account')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(clearRecent).toHaveBeenCalled());
+  expect(signOut).toHaveBeenCalled();
+});

@@ -33,7 +33,7 @@ import { useSession } from './session';
 import { checkFirstName, FIRST_NAME_MAX, signInErrorCode, signOutWords } from './sign-in';
 
 export function AccountScreen() {
-  const { ready, session } = useSession();
+  const { ready, session, keptUserId } = useSession();
   return (
     <KeyboardAvoidingView
       style={styles.fill}
@@ -50,6 +50,8 @@ export function AccountScreen() {
           </View>
         ) : session ? (
           <SignedIn session={session} />
+        ) : keptUserId ? (
+          <CannotRenew />
         ) : (
           <EmptyState
             icon="user"
@@ -69,6 +71,36 @@ export function AccountScreen() {
         ) : null}
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * Still this person's phone, but the sign-in can't be renewed with no network. Their saved trips
+ * still open, so this must not look signed out, and signing out must work here too.
+ */
+function CannotRenew() {
+  const queryClient = useQueryClient();
+  const leave = useMutation({
+    mutationFn: signOut,
+    networkMode: 'always',
+    onSuccess: () => forgetThisPhone(queryClient),
+  });
+  return (
+    <View style={styles.sections}>
+      <Notice
+        tone="warning"
+        title="You're offline"
+        messages="Connect to the internet to see your account. Your saved trips still open on this phone until you sign out."
+      />
+      {leave.error ? <Notice tone="error" messages={signOutWords(leave.error)} /> : null}
+      <Button
+        label="Sign out"
+        variant="quiet"
+        icon="log-out"
+        loading={leave.isPending}
+        onPress={() => leave.mutate()}
+      />
+    </View>
   );
 }
 

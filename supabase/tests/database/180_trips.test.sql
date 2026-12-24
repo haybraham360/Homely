@@ -1,7 +1,7 @@
 -- my_booked_stays(): a guest keeps seeing the stay they booked after the host pauses it.
 -- cancel_booking() with the refund the guest was shown (docs/07: "shows the exact refund first").
 begin;
-select plan(15);
+select plan(17);
 
 create temp table t as
 select tests.create_user('host-tr@test.homely', 'Ngozi') as host,
@@ -52,9 +52,18 @@ select listing, other, host, tests.today() + 10, tests.today() + 11, 1, 'held', 
 select tests.as_user((select other from t));
 select is((select count(*)::int from my_booked_stays()), 1, 'a running hold shows its stay');
 select tests.as_admin();
-update bookings set status = 'expired', hold_expires_at = now() - interval '1 minute' where guest_id = (select other from t);
+update bookings set hold_expires_at = now() - interval '1 minute' where guest_id = (select other from t);
+select tests.as_user((select other from t));
+select is((select count(*)::int from my_booked_stays()), 0, 'a hold past its time does not, even before the clean-up job marks it');
+select tests.as_admin();
+update bookings set status = 'expired' where guest_id = (select other from t);
 select tests.as_user((select other from t));
 select is((select count(*)::int from my_booked_stays()), 0, 'a hold that ended unpaid does not');
+select tests.as_admin();
+insert into payments (booking_id, reference, amount_kobo, status, paid_at)
+select id, 'late-' || id, total_kobo, 'succeeded', now() from bookings where guest_id = (select other from t);
+select tests.as_user((select other from t));
+select is((select count(*)::int from my_booked_stays()), 1, 'paid too late to be booked: they still see which stay it was');
 select tests.as_admin();
 
 select * from finish();

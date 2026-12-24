@@ -19,10 +19,12 @@ async function loadAndKeep(userId: string, client: QueryClient) {
   // Without a session the server would answer as if to a stranger.
   if (!(await isSignedIn(userId))) throw new Error('trips_unavailable');
   const trips = await fetchTrips(userId);
-  // Cancelled here while this loaded: what came back may be older than that.
-  const changedAt = client.getQueryState(tripKeys.list(userId))?.dataUpdatedAt ?? 0;
   // Signed out while it loaded: leave nothing behind on this phone.
-  if (changedAt <= startedAt && (await isSignedIn(userId))) await keepTrips(userId, trips);
+  if (await isSignedIn(userId)) {
+    // Cancelled here while this loaded: what came back may be older than that.
+    const changedAt = client.getQueryState(tripKeys.list(userId))?.dataUpdatedAt ?? 0;
+    if (changedAt <= startedAt) await keepTrips(userId, trips);
+  }
   return trips;
 }
 
