@@ -110,4 +110,3 @@ Claude Code updates this at the end of every working session. Keep it short.
 - Offline and error states on the tabs come with real data, from Phase 4 on.
 - Phase 4: the app shows its own wording for `used_fallback`, `search_unavailable` and the covered-city buttons for `place_not_covered` (docs/13, 23 Dec).
 - Before the hosted search goes live (Phase 5): check which `x-forwarded-for` entry the hosted gateway adds, so the per-address limit can't be dodged.
-- App icon and splash image are still the Expo starter pictures.

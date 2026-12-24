@@ -73,6 +73,7 @@
     "test:journeys": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-journeys.mts",
     "test:zones": "for z in Africa/Lagos Europe/London America/Los_Angeles; do TEST_TZ=$z jest || exit 1; done",
     "test:load": "node scripts/load-search.mts",
+    "make:icons": "node scripts/make-icons.mts",
     "db:start": "supabase start -x imgproxy,studio,edge-runtime,logflare,vector,supavisor",
     "db:stop": "supabase stop",
     "import:stays": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-stays.mts",

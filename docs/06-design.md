@@ -44,7 +44,7 @@ Familiar layout is fine. Copying the brand is not. Never use Airbnb's name, logo
 | `mid` | `#3F5BA9` | Links |
 | `pale` | `#DCE6F5` | Dividers, information panels |
 | `mist` | `#F1F4F9` | Quiet fills |
-| `danfo` | `#FFC21A` | Marker line, "Matches your search" bar and chosen map pin **only** |
+| `danfo` | `#FFC21A` | Marker line, "Matches your search" bar, chosen map pin and the app icon **only** |
 | `soft` | `#55607F` | Secondary text |
 | `line` | `#7C89AB` | Input borders |
 | `white` | `#FFFFFF` | Background |
