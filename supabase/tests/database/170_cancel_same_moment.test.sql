@@ -1,7 +1,7 @@
 -- Cancelling at the same moment as a payment, a second cancel or an account deletion
 -- (Phase 8 database review). Two real connections, as in 110.
 begin;
-select plan(10);
+select plan(12);
 
 create extension if not exists dblink with schema extensions;
 select extensions.dblink_connect(name, format('dbname=postgres user=postgres password=postgres host=%s port=5432',
@@ -49,18 +49,18 @@ begin
 end $f$;
 
 select pg_temp.clean_up();
--- Five bookings, one guest each: 1 and 2 are holds with a payment on its way, 3 and 4 confirmed, 5 a hold.
+-- Six bookings, one guest each: 1 and 2 are holds with a payment on its way, 3, 4 and 6 confirmed, 5 a hold.
 create temp table ids as
 select n, guest, null::uuid as booking from extensions.dblink('setup', $q$
-  select n, tests.create_user('race-' || n || '@test.homely', 'Ada') from generate_series(1, 5) n
+  select n, tests.create_user('race-' || n || '@test.homely', 'Ada') from generate_series(1, 6) n
 $q$) as t(n int, guest uuid);
 create temp table l as select listing from extensions.dblink('setup',
   $q$ select tests.create_listing(tests.create_user('race-host@test.homely', 'Host')) $q$) as t(listing uuid);
 update ids set booking = (select id from extensions.dblink('setup', format(
-  case when n in (3, 4) then 'select tests.confirmed_booking(%L, %L, tests.today() + %s, tests.today() + %s)'
+  case when n in (3, 4, 6) then 'select tests.confirmed_booking(%L, %L, tests.today() + %s, tests.today() + %s)'
        else 'select id from public.create_booking(%L, %L, tests.today() + %s, tests.today() + %s, 1)' end,
-  case when n in (3, 4) then (select listing from l) else guest end,
-  case when n in (3, 4) then guest else (select listing from l) end, 10 * n, 10 * n + 1)) as t(id uuid));
+  case when n in (3, 4, 6) then (select listing from l) else guest end,
+  case when n in (3, 4, 6) then guest else (select listing from l) end, 10 * n, 10 * n + 1)) as t(id uuid));
 select extensions.dblink_exec('setup', format($q$
   insert into public.payments (booking_id, reference, amount_kobo)
   select id, case when id = %1$L then 'race_1' else 'race_2' end, total_kobo from public.bookings where id in (%1$L, %2$L);
@@ -100,6 +100,15 @@ select is(pg_temp.refunds(4), 'cancelled 1 6600000', 'and the refund is still ow
 select pg_temp.while_held(format('select public.delete_account_data(%L)', (select guest from ids where n = 5)), pg_temp.cancel(5));
 select matches((select message from outcome), 'account_not_found', 'a cancel that waits on a deletion is refused');
 select is(pg_temp.refunds(5), 'cancelled 0 0', 'the hold was already let go by the deletion');
+
+-- 6. Two operators start the same payout at the same moment.
+select extensions.dblink_exec('setup', format('update public.bookings set check_in = tests.today(), check_out = tests.today() + 1 where id = %L', (select booking from ids where n = 6)));
+create function pg_temp.start() returns text language sql as $f$
+  select format('select naira::text from public.start_payout((select code from public.bookings where id = %L))', booking) from ids where n = 6;
+$f$;
+select pg_temp.while_held(pg_temp.start(), pg_temp.start());
+select is((select ok from outcome), false, 'only one of two people can start a payout');
+select matches((select message from outcome), 'payout_already_started', 'the other is told so');
 
 select pg_temp.clean_up();
 select extensions.dblink_disconnect(name) from unnest(array['setup', 'first', 'second']) name;

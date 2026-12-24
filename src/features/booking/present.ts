@@ -70,7 +70,7 @@ export function statusWords(
       const amount = formatNaira(o.refundKobo > 0 ? o.refundKobo : o.totalKobo);
       return {
         title: 'Being refunded',
-        body: `These dates were taken before your payment arrived. We're refunding ${amount} in full.`,
+        body: `We couldn't book these dates by the time your payment arrived. We're refunding ${amount} in full.`,
       };
     }
     case 'hold_ended':

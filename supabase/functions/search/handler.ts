@@ -7,7 +7,7 @@ import {
   type ParsedSearch,
 } from '../_shared/search-contract.ts';
 import { todayInLagos } from '../_shared/dates.ts';
-import { fallbackParse } from './fallback.ts';
+import { fallbackParse, unreadDates } from './fallback.ts';
 import { loosenSteps } from './loosen.ts';
 import { parseWithClaude, type ParseFn } from './parser.ts';
 import { redact, redactDeep } from './redact.ts';
@@ -168,7 +168,12 @@ export function createHandler(deps: SearchDeps) {
             deps.claude,
             // Claude never sees phone numbers or email addresses.
             { text: redact(text), refs, today, current },
-            { now: deps.now, deadline: deps.now() + CLAUDE_TIME_MS },
+            {
+              now: deps.now,
+              deadline: deps.now() + CLAUDE_TIME_MS,
+              // A fixed word only, so a wrong key can be told apart from a slow evening.
+              failed: (reason) => console.error(JSON.stringify({ event: 'search_parse_failed', reason })),
+            },
           );
           parsed = result?.parsed ?? null;
           if (result) {
@@ -186,6 +191,8 @@ export function createHandler(deps: SearchDeps) {
         if (parsed === null) {
           usedFallback = true;
           parsed = fallbackParse(text, { refs, today, current });
+          const unread = unreadDates(text);
+          if (unread) notes.push(unread);
         }
         const resolved = resolveParsed(parsed, { refs, today, current });
         outcome = resolved.outcome;

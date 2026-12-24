@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { IsoDate } from '@/lib/dates';
 import { getEnv } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
+import { wholeFetch } from '@/lib/timed-fetch';
 
 import type { BookErrorCode, BookingSnapshot } from './present';
 
@@ -63,7 +64,7 @@ type Deps = { fetchFn?: typeof fetch; url?: string; publishableKey?: string };
 
 /** Holds the dates and starts the payment. Returns the Paystack page to open. */
 export async function startBooking(input: BookInput, deps: Deps = {}): Promise<Started> {
-  const fetchFn = deps.fetchFn ?? fetch;
+  const fetchFn = deps.fetchFn ?? wholeFetch;
   const env = deps.url && deps.publishableKey ? null : getEnv();
   const url = deps.url ?? env!.EXPO_PUBLIC_SUPABASE_URL;
   const key = deps.publishableKey ?? env!.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -155,7 +156,7 @@ export async function fetchBooking(id: string): Promise<BookingView | null> {
  * Only a nudge: the screen reads the booking itself, so a failure here is ignored.
  */
 export async function checkPayment(bookingId: string, deps: Deps = {}): Promise<void> {
-  const fetchFn = deps.fetchFn ?? fetch;
+  const fetchFn = deps.fetchFn ?? wholeFetch;
   const env = deps.url && deps.publishableKey ? null : getEnv();
   const url = deps.url ?? env!.EXPO_PUBLIC_SUPABASE_URL;
   const key = deps.publishableKey ?? env!.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

@@ -119,7 +119,7 @@ Plain, short, sentence case. Say what happened and what to do next. Buttons name
 | Dates just taken | Someone just booked these dates. Pick other dates to continue. |
 | Price changed | The price is now ₦320,000. Check it before you pay. |
 | Payment being checked | We're checking your payment. This can take a minute. You can close the app. |
-| Paid, but dates gone | These dates were taken before your payment arrived. We're refunding ₦313,500 in full. |
+| Paid, but the stay can't be booked | We couldn't book these dates by the time your payment arrived. We're refunding ₦313,500 in full. |
 | Offline | You're offline. We'll load this when you're back. |
 | No saved stays | Tap the heart on a stay to keep it here. |
 

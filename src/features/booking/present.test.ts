@@ -149,7 +149,9 @@ describe('statusWords', () => {
         refundKobo: 31_350_000,
         stillChecking: false,
       }).body,
-    ).toBe("These dates were taken before your payment arrived. We're refunding ₦313,500 in full.");
+    ).toBe(
+      "We couldn't book these dates by the time your payment arrived. We're refunding ₦313,500 in full.",
+    );
   });
 
   it('falls back to the total when the refund row is not there yet', () => {

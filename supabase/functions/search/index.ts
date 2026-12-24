@@ -21,9 +21,12 @@ const ipSalt = Deno.env.get('IP_HASH_SALT') ?? '';
 // Proxies in front of the function that add to x-forwarded-for. Check on the hosted project.
 const proxyHops = Number.parseInt(Deno.env.get('TRUSTED_PROXY_HOPS') ?? '1', 10) || 1;
 
+const DB_TIME_MS = 4000;
 // Bypasses row level security. Used only for the calls below, never with guest input as SQL.
 const admin = createClient(url, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  // A slow database must end in an answer before the phone gives up (15 seconds).
+  global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(DB_TIME_MS) }) },
 });
 
 const REFS_TTL_MS = 10 * 60 * 1000;

@@ -657,6 +657,7 @@ export type Database = {
           body_sha256: string;
           created_at: string;
           event: string;
+          handled_note: string | null;
           payload: NonNullable<Json>;
           processed_at: string | null;
         };
@@ -665,6 +666,7 @@ export type Database = {
           body_sha256: string;
           created_at?: string;
           event: string;
+          handled_note?: string | null;
           payload: NonNullable<Json>;
           processed_at?: string | null;
         };
@@ -672,6 +674,7 @@ export type Database = {
           body_sha256?: string;
           created_at?: string;
           event?: string;
+          handled_note?: string | null;
           payload?: NonNullable<Json>;
           processed_at?: string | null;
         };
@@ -729,6 +732,7 @@ export type Database = {
         Row: {
           amount_kobo: number;
           booking_id: string;
+          decided_at: string | null;
           host_id: string;
           note: string | null;
           paid_at: string | null;
@@ -739,6 +743,7 @@ export type Database = {
         Insert: {
           amount_kobo: number;
           booking_id: string;
+          decided_at?: string | null;
           host_id: string;
           note?: string | null;
           paid_at?: string | null;
@@ -748,6 +753,7 @@ export type Database = {
         Update: {
           amount_kobo?: number;
           booking_id?: string;
+          decided_at?: string | null;
           host_id?: string;
           note?: string | null;
           paid_at?: string | null;
@@ -1310,6 +1316,7 @@ export type Database = {
         }[];
       };
       clean_up: { Args: Record<PropertyKey, never>; Returns: Json };
+      close_payout: { Args: { p_code: string; p_reason: string }; Returns: undefined };
       complete_stays: { Args: Record<PropertyKey, never>; Returns: number };
       confirm_payment: {
         Args: {
@@ -1441,6 +1448,7 @@ export type Database = {
         Returns: {
           amount_kobo: number;
           booking_id: string;
+          decided_at: string | null;
           host_id: string;
           note: string | null;
           paid_at: string | null;
@@ -1454,6 +1462,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      payout_limit: { Args: { p_booking: string }; Returns: number };
       place_and_children: { Args: { p_slugs: string[] }; Returns: string[] };
       publish_listing: { Args: { p_ref: string }; Returns: string };
       queue_checkins: { Args: Record<PropertyKey, never>; Returns: number };
@@ -1568,6 +1577,7 @@ export type Database = {
         };
         Returns: string;
       };
+      settle_payment_by_hand: { Args: { p_note: string; p_reference: string }; Returns: undefined };
       settle_refund_by_hand: { Args: { p_refund: string; p_transfer: string }; Returns: undefined };
       start_conversation: { Args: { p_listing: string }; Returns: string };
       start_payment: {
@@ -1594,6 +1604,7 @@ export type Database = {
         Args: { p_from: string; p_listing: string; p_to: string };
         Returns: undefined;
       };
+      warn_crashes: { Args: Record<PropertyKey, never>; Returns: number };
       warn_operator: { Args: Record<PropertyKey, never>; Returns: Json };
     };
     Enums: {

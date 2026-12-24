@@ -101,7 +101,7 @@ Deno.test('reconcile settles each unpaid payment the database lists, in the same
       return Promise.resolve(results[ref]);
     },
   });
-  assertEquals(seen, ['list:25', 'settle:homely-1', 'settle:homely-2', 'settle:homely-3']);
+  assertEquals(seen, ['list:80', 'settle:homely-1', 'settle:homely-2', 'settle:homely-3']);
   assertEquals(out, { checked: 3, confirmed: 1, errors: 0 });
 });
 

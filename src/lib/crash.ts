@@ -34,7 +34,11 @@ export function cleanStack(stack: string): string {
       /^\s*at (?:(.+?) \()?(?:address at )?(\S+?):(\d{1,7}):(\d{1,8})\)?$/.exec(line) ??
       /^(.*?)@(\S+?):(\d{1,7}):(\d{1,8})$/.exec(line);
     if (!found) continue;
-    const name = (found[1] ?? '').replace(/[^A-Za-z0-9_$.<>]/g, '').slice(0, 80) || '?';
+    const name =
+      (found[1] ?? '')
+        .replace(/[^A-Za-z0-9_$.<>]/g, '')
+        .replace(/^[0-9]+/, '')
+        .slice(0, 80) || '?';
     const file = found[2]!
       .replace(/[?#].*$/, '')
       .split('/')
@@ -47,6 +51,12 @@ export function cleanStack(stack: string): string {
   return frames.join('\n');
 }
 
+/** Some phones start the stack with the message, and a line of it could look like our code. */
+function withoutMessage(e: Error | null): string {
+  const stack = e?.stack ?? '';
+  return e?.message ? stack.replace(e.message, () => '') : stack;
+}
+
 export function describeCrash(error: unknown): CrashReport {
   const e = error instanceof Error ? error : null;
   return {
@@ -54,7 +64,7 @@ export function describeCrash(error: unknown): CrashReport {
     p_screen: screen,
     p_app_version: /^[0-9.]{1,20}$/.exec(Constants.expoConfig?.version ?? '')?.[0] ?? '0',
     p_platform: Platform.OS,
-    p_stack: cleanStack(e?.stack ?? ''),
+    p_stack: cleanStack(withoutMessage(e)),
   };
 }
 

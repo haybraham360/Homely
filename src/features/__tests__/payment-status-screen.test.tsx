@@ -124,7 +124,7 @@ it('paid but the dates were taken: says how much is being refunded', async () =>
   await render(wrap(<PaymentStatusScreen />));
   expect(
     await screen.findByText(
-      "These dates were taken before your payment arrived. We're refunding ₦313,500 in full.",
+      "We couldn't book these dates by the time your payment arrived. We're refunding ₦313,500 in full.",
     ),
   ).toBeOnTheScreen();
 });

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { getEnv } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
+import { wholeFetch } from '@/lib/timed-fetch';
 
 import type { CancelErrorCode, Refund, Trip } from './present';
 
@@ -111,7 +112,7 @@ async function callCancel(body: object, deps: Deps): Promise<number> {
   let response: Response;
   let reply: unknown;
   try {
-    response = await (deps.fetchFn ?? fetch)(
+    response = await (deps.fetchFn ?? wholeFetch)(
       `${url.replace(/\/$/, '')}/functions/v1/cancel-booking`,
       {
         method: 'POST',

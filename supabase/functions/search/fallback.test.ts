@@ -1,5 +1,5 @@
 import { assertEquals } from './assert.ts';
-import { fallbackParse } from './fallback.ts';
+import { DATES_NOTE, fallbackParse, unreadDates } from './fallback.ts';
 import { EMPTY_FILTERS } from './resolve.ts';
 import { TODAY, refs } from './test-data.ts';
 
@@ -147,4 +147,24 @@ Deno.test('re-review: "within 500m of the beach" is a distance, not a budget', (
   assertEquals(read('within 500m of the beach in lekki').budget_max_naira, null);
   assertEquals(read('within 5m walk of the mall').budget_max_naira, null);
   assertEquals(read('within 100k for lekki').budget_max_naira, 100000);
+});
+
+Deno.test('review: pets, parties and smoking are never dropped, and "no" is respected', () => {
+  const rules = (text: string) => { const p = read(text); return [p.pets, p.events, p.smoking]; };
+  assertEquals(rules('lekki, dog friendly, party for 20 people'), [true, true, false]);
+  assertEquals(rules('Ikeja GRA, I have a dog'), [true, false, false]);
+  assertEquals(rules('where I can smoke'), [false, false, true]);
+  for (const text of ['no party, no pets', 'non smoking flat in yaba', 'party of 6, ikoyi', 'quiet flat']) {
+    assertEquals(rules(text), [false, false, false], text);
+  }
+});
+
+Deno.test('review: dates it cannot read are said, not lost', () => {
+  for (const text of ['3 days from 31st dec, VI', 'ikate 26-29 dec', 'yaba nxt wk', 'lekki next friday', 'abuja 3/1', 'christmas in lagos', 'may 4 in yaba']) {
+    assertEquals(unreadDates(text), DATES_NOTE, text);
+  }
+  for (const text of ['light 24/7 in yaba', 'tonight in lekki', 'may I bring my dog', '2 bedroom lekki', 'march road']) {
+    assertEquals(unreadDates(text), null, text);
+  }
+  assertEquals(read('3 days in VI').nights, 3);
 });

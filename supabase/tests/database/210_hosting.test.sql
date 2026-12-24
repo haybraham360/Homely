@@ -87,6 +87,11 @@ select is(import_listing(p || '{"exact_lat": 6.45001}'), 'updated', 'a small cor
 select ok((select (l.public_lat, l.public_lng) = (pin.public_lat, pin.public_lng) from listings l, pin where external_ref = 'lekki-test-1'), 'keeps the same pin');
 select import_listing(p || '{"exact_lat": 6.47}') from f;
 select ok((select (l.public_lat, l.public_lng) <> (pin.public_lat, pin.public_lng) from listings l, pin where external_ref = 'lekki-test-1'), 'a real move gets a new one');
+select import_listing(p || '{"external_ref": "lekki-test-2", "exact_lat": 6.4703}') from f;
+select import_listing(p || '{"external_ref": "lekki-test-3", "exact_lat": 6.48}') from f;
+select is((select count(distinct (public_lat, public_lng))::int from listings where external_ref in ('lekki-test-1', 'lekki-test-2')), 1,
+  'stays in one building share a pin, so several cannot give it away');
+select is((select count(distinct (public_lat, public_lng))::int from listings where external_ref in ('lekki-test-1', 'lekki-test-3')), 2, 'one further off has its own');
 delete from user_roles where user_id = (select host from t) and role = 'host';
 select throws_ok($$ select publish_listing('lekki-test-1') $$, 'host_missing', 'not published for someone who is no longer a host');
 select tests.add_role(host, 'host') from t;
@@ -127,6 +132,22 @@ select is((select naira from start_payout((select code from late))), 20000.00, '
 select mark_payout_paid(code, 'TRF 4') from late;
 select is(warn_operator() - 'paid_out_then_cancelled' ->> 'payouts_to_decide', '0', 'and nothing is left to decide');
 select is(warn_operator() ->> 'paid_out_then_cancelled', '1', 'an agreed share is no mistake');
+select is(reopen_payout(code, 'transfer came back'), 'due', 'an agreed share whose transfer failed can be sent again') from late;
+select is((select naira from start_payout((select code from late))), 20000.00, 'the same share');
+
+-- Held for a dispute first, then cancelled late: still someone's to decide.
+create temp table held as select tests.confirmed_booking(listing, guest, tests.today() + 1, tests.today() + 2) as id from t;
+alter table held add column code text;
+update held set code = (select b.code from bookings b where b.id = held.id);
+select hold_payout(code, 'dispute') from held;
+select is(warn_operator() ->> 'payouts_to_decide', '1', 'a dispute is not forgotten');
+select throws_ok($$ select close_payout((select code from held), '') $$, 'note_missing', 'closing it needs a reason');
+select close_payout(code, 'agreed') from held;
+select is(warn_operator() ->> 'payouts_to_decide', '0', 'until it is decided');
+select cancel_booking(id, (select guest from t)) from held;
+select is(warn_operator() ->> 'payouts_to_decide', '1', 'and a cancellation opens it again');
+select close_payout(code, 'no share') from held;
+select is(warn_operator() ->> 'payouts_to_decide', '0', 'the host gets nothing: decided');
 
 -- After the stay.
 create temp table done as select tests.confirmed_booking(listing, guest, tests.today() + 3, tests.today() + 4) as id from t;
@@ -143,6 +164,21 @@ update refunds set status = 'failed' where id = (select id from back);
 select settle_refund_by_hand(id, 'TRF 5') from back;
 select is((select status::text from refunds where id = (select id from back)), 'processed', 'a failed one is, so nobody sends it again');
 select is(warn_operator() ->> 'refunds_failed', '0', 'and the warning stops');
+
+-- The host was paid, the guest got everything back, and the host returned the money.
+create temp table twice as select tests.confirmed_booking(listing, guest, tests.today() + 6, tests.today() + 7) as id from t;
+alter table twice add column code text;
+update twice set code = (select b.code from bookings b where b.id = twice.id);
+update bookings set status = 'completed', check_in = tests.today() - 3, check_out = tests.today() - 2 where id = (select id from twice);
+select start_payout(code) from twice;
+select mark_payout_paid(code, 'TRF 6') from twice;
+select refund_completed_stay(code, (select total_kobo from bookings where id = twice.id)) from twice;
+select is(reopen_payout(code, 'host gave it back'), 'withheld', 'after a refund a payout is not simply due again') from twice;
+select throws_ok($$ select start_payout((select code from twice)) $$, 'payout_not_due', 'so the host is not paid twice');
+select throws_ok($$ select release_payout((select code from twice), 1, 'x') $$, 'invalid_amount', 'and nothing is left to release');
+update payouts set status = 'due' where booking_id = (select id from twice);
+select throws_ok($$ select start_payout((select code from twice)) $$, 'guest_was_refunded', 'nor if it were due');
+select throws_ok($$ update payouts set status = 'paid' where booking_id = (select id from twice) $$, '23514', null, 'paid always has a start');
 select tests.as_user((select host from t));
 select throws_ok($$ select start_payout('A') $$, '42501', null, 'a host can do none of this');
 select throws_ok($$ select release_payout('A', 1, 'x') $$, '42501', null, 'nor release money');

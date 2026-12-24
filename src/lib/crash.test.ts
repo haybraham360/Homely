@@ -31,3 +31,9 @@ it('never sends the message, an id or anything typed', () => {
     p_stack: '',
   });
 });
+
+it('drops a message that looks like a line of our code', () => {
+  const error = new Error('at Ada 08031234567 (a:1:2)');
+  error.stack = `Error: ${error.message}\n    at f (address at index.android.bundle:1:2)`;
+  expect(describeCrash(error).p_stack).toBe('f index.android.bundle:1:2');
+});

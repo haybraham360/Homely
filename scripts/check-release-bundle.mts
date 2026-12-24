@@ -14,8 +14,31 @@ const SECRETS: [string, RegExp][] = [
   ['a Paystack secret key', /sk_(test|live)_[A-Za-z0-9]{8}/],
   ['a Claude key', /sk-ant-[A-Za-z0-9_-]{8}/],
   ['a Resend key', /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{8}/],
-  ['a service role token', /eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]*c2VydmljZV9yb2xl/],
 ];
+
+// Supabase's older keys are tokens: only what is inside says whether it is the secret one.
+function secretsIn(text: string): string[] {
+  const found = SECRETS.filter(([, shape]) => shape.test(text)).map(([what]) => what);
+  for (const [, middle] of text.matchAll(/eyJ[A-Za-z0-9_-]+\.(eyJ[A-Za-z0-9_-]+)/g)) {
+    if (/"role"\s*:\s*"service_role"/.test(Buffer.from(middle!, 'base64url').toString())) {
+      found.push('a service role token');
+    }
+  }
+  return found;
+}
+
+// First, that made-up keys of each kind are noticed: a check that sees nothing looks like a pass.
+const token = (role: string) =>
+  ['{"alg":"HS256"}', `{"iss":"supabase","ref":"abcdefghijklmnopqrst","role":"${role}"}`]
+    .map((part) => Buffer.from(part).toString('base64url'))
+    .join('.');
+const made = ['sb_secret_', 'sk_live_', 'sk-ant-', 're_abcdefgh1_'].map((k) => `${k}abcdefgh1234`);
+if (
+  ![...made, token('service_role')].every((key) => secretsIn(`x="${key}"`).length === 1) ||
+  secretsIn(`x="${token('anon')}"; y="sb_secret_"`).length > 0
+) {
+  throw new Error('The secret key check itself is broken.');
+}
 
 const out = mkdtempSync(path.join(tmpdir(), 'homely-release-'));
 
@@ -59,9 +82,7 @@ try {
   if (new Set(plain.map((one) => one.platform)).size !== 2) problems.push('a bundle is missing');
   for (const { platform, bundle } of plain) {
     const text = bundle.toString('latin1');
-    for (const [what, shape] of SECRETS) {
-      if (shape.test(text)) problems.push(`${platform}: contains ${what}`);
-    }
+    for (const what of secretsIn(text)) problems.push(`${platform}: contains ${what}`);
   }
   if (problems.length > 0) {
     console.error('Problems with the release bundle:\n' + problems.join('\n'));

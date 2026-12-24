@@ -133,3 +133,10 @@ Deno.test('readParsed throws on anything that is not the schema', () => {
   }
   assert(threw === 3, `threw ${threw} times`);
 });
+
+Deno.test('says why it failed, in a fixed word and never the message', async () => {
+  const reasons: string[] = [];
+  const call: ParseFn = () => Promise.reject(new Anthropic.APIError(401, undefined, 'secret words the guest typed', new Headers()));
+  await parseWithClaude(call, input, { now: () => 0, deadline: 5000, failed: (r) => reasons.push(r) });
+  assertEquals(reasons, ['http_401']);
+});

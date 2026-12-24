@@ -1,6 +1,7 @@
 // `npm run test:load`: many people searching at once on this computer, with a stand-in for Claude
 // that answers as slowly as asked, so it costs nothing (docs/11: never call real Claude here).
-// Real: our search function, the local database. Not here: the phone's network, and how the online
+// Real: our search function, the local database. Not here: the functions server and its gateway
+// (the search function is run alone), limits for each person, the phone's network, and how the online
 // server starts and limits its workers, which needs the hosted project (PROGRESS.md).
 // Reports how long searches take in all, and how much of that is ours rather than Claude's.
 // Options: --people 20 --seconds 20
@@ -59,10 +60,11 @@ const SEARCHES = [
   ],
 ] as const;
 
-// A guess until the paid test runs: most answers near a second, one in 20 slow, one in 50 refused.
+// A guess until the paid test runs: most answers near a second, a long tail that sometimes passes
+// our 5 second limit, one in 50 refused.
 let asked = 0;
 function claudeDelay(): number {
-  return Math.random() < 0.05 ? 3000 : 600 + Math.random() * 800;
+  return Math.min(8000, 500 - 500 * Math.log(1 - Math.random()));
 }
 const delays = new Map<string, number>();
 const claude = createServer((req, res) => {
@@ -160,4 +162,7 @@ try {
   sql(`delete from search_logs where created_at >= '${since}' and query like '%load-%';
        delete from rate_limits where window_start >= '${since}'::timestamptz - interval '1 day' and bucket like 'search:%';`);
 }
-process.exit(wrong > 0 || at(times, 0.5) > 2500 || at(times, 0.95) > 6000 ? 1 : 0);
+// Nearly all must have gone through the stand-in, or this measured only the simple parser.
+const skipped = asked === 0 || simple > times.length * 0.05;
+if (skipped) console.log('  Too few searches reached the stand-in for Claude.');
+process.exit(skipped || wrong > 0 || at(times, 0.5) > 2500 || at(times, 0.95) > 6000 ? 1 : 0);

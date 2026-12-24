@@ -129,7 +129,8 @@ export function refundWords(t: Trip): string | null {
   // A stay that is over can be refunded by our team; most aren't.
   const over = t.status === 'completed' && t.refunds.length > 0;
   if (!over && t.status !== 'cancelled' && t.status !== 'expired') return null;
-  const lost = t.status === 'expired' ? 'These dates were taken before your payment arrived. ' : '';
+  const lost =
+    t.status === 'expired' ? "We couldn't book these dates by the time your payment arrived. " : '';
   if (t.refunds.length === 0) {
     return t.status === 'cancelled'
       ? 'There was no refund for this cancellation.'

@@ -77,6 +77,14 @@ function retryable(error: unknown): boolean {
     (error.status === 529 || error.status >= 500);
 }
 
+/** Never the error's own message: it can hold what the guest typed. */
+function failure(error: unknown): string {
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return 'timeout';
+  if (error instanceof Anthropic.APIError && typeof error.status === 'number') return `http_${error.status}`;
+  if (error instanceof Anthropic.APIConnectionError) return 'no_connection';
+  return 'bad_answer';
+}
+
 function toWords(current: ParseInput['current']): Partial<ParsedSearch> | null {
   if (current === null) return null;
   return 'place_slugs' in current ? filtersToParsed(current as ResolvedFilters) : current;
@@ -85,7 +93,7 @@ function toWords(current: ParseInput['current']): Partial<ParsedSearch> | null {
 export async function parseWithClaude(
   call: ParseFn,
   input: ParseInput,
-  time: { now: () => number; deadline: number },
+  time: { now: () => number; deadline: number; failed?: (reason: string) => void },
 ): Promise<ParseResult | null> {
   const { fixed, changing } = buildPrompt(input.refs, input.today, toWords(input.current));
   const params = {
@@ -102,18 +110,22 @@ export async function parseWithClaude(
     ],
     messages: [{ role: 'user', content: userMessage(input.text) }],
   } as ParseParams;
+  const fail = (reason: string) => {
+    time.failed?.(reason);
+    return null;
+  };
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const remaining = time.deadline - time.now();
-    if (remaining <= 0 || (attempt === 2 && remaining < RETRY_MIN_MS)) return null;
+    if (remaining <= 0 || (attempt === 2 && remaining < RETRY_MIN_MS)) return fail('no_time_left');
     try {
       const reply = await call(params, { timeout: remaining });
-      if (reply.stop_reason !== 'end_turn') return null;
+      if (reply.stop_reason !== 'end_turn') return fail(`stopped_${reply.stop_reason}`);
       const checked = ParsedSearch.safeParse(reply.parsed_output);
-      return checked.success ? { parsed: checked.data, usage: reply.usage } : null;
+      return checked.success ? { parsed: checked.data, usage: reply.usage } : fail('bad_answer');
     } catch (error) {
       if (attempt === 1 && retryable(error)) continue;
-      return null;
+      return fail(failure(error));
     }
   }
   return null;

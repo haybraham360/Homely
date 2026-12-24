@@ -1,7 +1,7 @@
 -- confirm_payment(): the only way a booking becomes confirmed. docs/08 and docs/11.
 -- It is called only after the amount and currency were read back from Paystack.
 begin;
-select plan(24);
+select plan(27);
 
 create temp table t as
 select tests.create_user('host@test.homely', 'Host') as host,
@@ -82,6 +82,19 @@ update bookings set status = 'expired', hold_expires_at = now() - interval '5 mi
 insert into listing_blocks (listing_id, blocked) select listing, daterange(tests.today() + 40, tests.today() + 41) from t;
 select is(confirm_payment('ref_late_blocked', 12100000, 'NGN', 'tx_5', 'card'), 'needs_refund',
   'a late payment for dates the host has blocked needs a refund');
+
+-- Paid, but we heard only after the first night: refunded, never a booking for days already gone.
+create temp table gone as select tests.create_listing(tests.create_user('gone-host@test.homely', 'Host')) as listing,
+  tests.create_user('gone-guest@test.homely', 'Ada') as guest, null::uuid as booking, null::uuid as today;
+update gone set booking = (select id from create_booking(guest, listing, tests.today() + 1, tests.today() + 2, 1));
+insert into payments (booking_id, reference, amount_kobo) select b.id, 'gone-1', b.total_kobo from bookings b, gone where b.id = gone.booking;
+update bookings set check_in = tests.today() - 2, check_out = tests.today() - 1, status = 'expired' where id = (select booking from gone);
+select is(confirm_payment('gone-1', amount_kobo, 'NGN', 'tx-gone-1', 'card'), 'needs_refund', 'a stay already over is refunded') from payments where reference = 'gone-1';
+select is((select status::text from bookings where id = (select booking from gone)), 'expired', 'not booked');
+update gone set today = (select id from create_booking(guest, listing, tests.today(), tests.today() + 1, 1));
+insert into payments (booking_id, reference, amount_kobo) select b.id, 'gone-2', b.total_kobo from bookings b, gone where b.id = gone.today;
+update bookings set status = 'expired' where id = (select today from gone);
+select is(confirm_payment('gone-2', amount_kobo, 'NGN', 'tx-gone-2', 'card'), 'confirmed', 'later on check-in day it is still booked') from payments where reference = 'gone-2';
 
 select * from finish();
 rollback;

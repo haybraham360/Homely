@@ -65,20 +65,25 @@ export type ReconcileDeps = {
   settle: (reference: string) => Promise<SettleResult>;
 };
 
-const RECONCILE_LIMIT = 25;
+const RECONCILE_LIMIT = 80;
+const RECONCILE_AT_ONCE = 5;
 
 /** Reads unpaid payments back from Paystack, so a missed webhook still confirms (docs/08 step 4). */
 export async function reconcilePayments(deps: ReconcileDeps) {
   const references = await deps.references(RECONCILE_LIMIT);
   let confirmed = 0;
   let errors = 0;
-  for (const reference of references) {
-    try {
-      if ((await deps.settle(reference)) === 'confirmed') confirmed++;
-    } catch {
-      errors++;
+  const left = [...references];
+  const worker = async () => {
+    for (let reference = left.shift(); reference !== undefined; reference = left.shift()) {
+      try {
+        if ((await deps.settle(reference)) === 'confirmed') confirmed++;
+      } catch {
+        errors++;
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: RECONCILE_AT_ONCE }, worker));
   return { checked: references.length, confirmed, errors };
 }
 

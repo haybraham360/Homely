@@ -2,7 +2,8 @@
 // an answer we can't use (docs/03-search.md, "When Claude is unavailable").
 // It only reads what is plainly written: places and their other names, "N bedroom",
 // "under/max/no pass N", "N guests", "N nights", "tonight", "tomorrow" and tag words.
-// It never guesses, so the worst case is a broader search.
+// "with my dog", "party", "smoking". It never guesses, so the worst case is a broader search,
+// and it says when dates were written that it couldn't read.
 import type { ParsedSearch, ResolvedFilters } from '../_shared/search-contract.ts';
 import { addDays } from '../_shared/dates.ts';
 import { filtersToParsed } from './convert.ts';
@@ -59,6 +60,24 @@ function amount(digits: string, unit: string | undefined): number {
   if (unit === 'm' || unit === 'million') return Math.round(n * 1_000_000);
   return Math.round(n);
 }
+
+/** House rules people may truly depend on. "party of 6" is a number of guests. */
+const RULES: ['pets' | 'events' | 'smoking', RegExp][] = [
+  ['pets', / (?:pets?|dogs?|cats?|puppy|puppies|kittens?) /g],
+  ['events', / (?:party(?! of )|parties|events?|wedding|owambe) /g],
+  ['smoking', / (?:smoking|smokers?|smoke) /g],
+];
+
+/** Dates we can see but not read: "31st dec", "26-29 dec", "3/1", "next friday", "christmas". */
+const UNREAD_DATES = new RegExp(
+  ' (?:\\d{1,2}(?:st|nd|rd|th)' +
+    '|jan(?:uary)?|feb(?:ruary)?|april|june|july|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?' +
+    '|(?:march|may|mar|apr|jun|jul) \\d{1,2}|\\d{1,2} (?:march|may|mar|apr|jun|jul)' +
+    '|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekends?|(?:next|nxt|this) (?:week|wk|month)' +
+    '|christmas|xmas|new years?|easter|sallah|detty december) ',
+);
+const SLASH_DATE = /(?<![\d/])(?!24\/7(?!\d))\d{1,2}\/\d{1,2}(?!\d)/;
+export const DATES_NOTE = "We couldn't read the dates. Tap to add them.";
 
 interface Hit<T> {
   at: number;
@@ -125,6 +144,12 @@ function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
 
+/** The note to show with a simple reading, or null. */
+export function unreadDates(text: string): string | null {
+  const t = clean(text);
+  return !/ (?:tonight|tomorrow|tmrw|tmr) /.test(t) && (UNREAD_DATES.test(t) || SLASH_DATE.test(text)) ? DATES_NOTE : null;
+}
+
 export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
   const { refs, today } = ctx;
   const t = clean(text);
@@ -168,7 +193,7 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
   // Babies don't count towards guests, so "1 infant" is ignored.
   if (guests) out.guests = toNumber(guests[1]!);
   else if (adults || kids) out.guests = (adults ? toNumber(adults[1]!) : 0) + (kids ? toNumber(kids[1]!) : 0);
-  const nights = t.match(new RegExp(` ${N} nights? `));
+  const nights = t.match(new RegExp(` ${N} (?:nights?|nites?|days) `));
   if (nights) out.nights = toNumber(nights[1]!);
 
   // Dates
@@ -223,6 +248,10 @@ export function fallbackParse(text: string, ctx: Ctx): ParsedSearch {
     const tag = refs.tagBySlug.get(hit.value)!;
     if (tag.kind === 'amenity') out.amenities = unique([...out.amenities, tag.slug as ParsedSearch['amenities'][number]]);
     else out.vibes = unique([...out.vibes, tag.slug as ParsedSearch['vibes'][number]]);
+  }
+
+  for (const [rule, words] of RULES) {
+    if ([...t.matchAll(words)].some((m) => !negated(t, m.index) && !t.slice(0, m.index + 1).endsWith(' non '))) out[rule] = true;
   }
 
   if (/ cheapest /.test(t)) out.sort = 'price_low';

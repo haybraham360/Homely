@@ -1,7 +1,7 @@
 -- The job functions (docs/05 jobs, docs/08 Refunds): claiming refunds to send, recording what
 -- Paystack says, finding payments to check again, cleaning up, and the schedule itself.
 begin;
-select plan(71);
+select plan(79);
 
 create temp table t as
 select tests.create_user('host-rj@test.homely', 'Host') as host,
@@ -134,7 +134,12 @@ select is((select count(*)::int from payments_to_reconcile(50) r where r like 'h
 update payments set created_at = now() - interval '5 hours', checked_at = now() - interval '10 minutes'
  where reference = 'homely-rc-old-enough';
 select is((select count(*)::int from payments_to_reconcile(50) r where r like 'homely-rc-%'), 0,
-  'an older unpaid payment is checked hourly, not every 5 minutes');
+  'after the first hour an unpaid payment is checked every 15 minutes, not every 5');
+update payments set checked_at = now() - interval '15 minutes' where reference = 'homely-rc-old-enough';
+select is((select count(*)::int from payments_to_reconcile(50) r where r like 'homely-rc-%'), 1, 'and it is, all through the first day');
+update payments set created_at = now() - interval '30 hours', checked_at = now() - interval '15 minutes'
+ where reference = 'homely-rc-old-enough';
+select is((select count(*)::int from payments_to_reconcile(50) r where r like 'homely-rc-%'), 0, 'after that it is checked hourly');
 update payments set checked_at = now() - interval '61 minutes' where reference = 'homely-rc-old-enough';
 insert into payments (booking_id, reference, amount_kobo, created_at)
   values ((select hold from p), 'homely-rc-never', 1, now() - interval '2 days');
@@ -184,7 +189,20 @@ select ok((warn_operator() ->> 'refunds_not_sent')::int >= 1 and (warn_operator(
   'refunds not sent for 30 minutes, or needing attention, are warned about');
 select ok(not has_function_privilege('authenticated', 'warn_operator()', 'execute')
       and not has_function_privilege('anon', 'warn_operator()', 'execute'), 'the app cannot call it');
-select is((select schedule from cron.job where jobname = 'warn-operator'), '7 * * * *', 'it runs every hour, inside the database');
+select is((select schedule from cron.job where jobname = 'warn-operator'), '*/15 * * * *', 'it runs every 15 minutes, inside the database');
+insert into payment_events (body_sha256, event, payload, created_at) values
+  ('stuck-1', 'charge.success', '{"data": {"reference": "nobody-knows"}}', now() - interval '31 minutes'),
+  ('stuck-2', 'charge.success', '{"data": {"reference": "nobody-knows"}}', now() - interval '31 minutes'),
+  ('fresh-1', 'charge.success', '{"data": {"reference": "just-now"}}', now() - interval '5 minutes');
+select is(warn_operator() ->> 'payments_stuck', '1', 'money Paystack has and we have no paid record of is warned about, once');
+select throws_ok($$ select settle_payment_by_hand('nobody-knows', ' ') $$, 'note_missing', 'sorting it out needs a note');
+select settle_payment_by_hand('nobody-knows', 'refunded in Paystack');
+select is(warn_operator() ->> 'payments_stuck', '0', 'and then the warning stops');
+update payments set checked_at = now() - interval '3 hours', created_at = now() - interval '4 hours' where reference = 'homely-rc-never';
+select ok((warn_operator() ->> 'payments_not_checked')::int >= 1, 'payments nobody has checked are warned about');
+select is(warn_operator() ->> 'jobs_not_set_up', '0', 'the jobs'' address and key are stored');
+delete from vault.secrets where name = 'jobs_secret';
+select is(warn_operator() ->> 'jobs_not_set_up', '1', 'and one missing is warned about');
 
 -- ───────────── Refunds that need attention are looked at daily ─────────────
 update refunds set status = 'processed' where id <> (select refund from b where n = 2) and status = 'requested';

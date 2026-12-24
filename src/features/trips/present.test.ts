@@ -71,7 +71,7 @@ describe('refund wording', () => {
       refundWords(
         trip({ status: 'expired', refunds: [{ amount_kobo: 100, status: 'requested' }] }),
       ),
-    ).toMatch(/^These dates were taken before your payment arrived\. We're refunding/);
+    ).toMatch(/^We couldn't book these dates by the time your payment arrived\. We're refunding/);
     expect(refundWords(trip({ status: 'cancelled' }))).toBe(
       'There was no refund for this cancellation.',
     );

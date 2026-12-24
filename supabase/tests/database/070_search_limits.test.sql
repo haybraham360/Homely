@@ -1,7 +1,7 @@
--- search_listings() and is_available() are open to signed-out callers, so they refuse
+-- search_listings() is called by our server and is_available() by anyone, so they refuse
 -- requests that could run for a long time, and never reveal stays people can't see.
 begin;
-select plan(13);
+select plan(14);
 
 create temp table t as
 select tests.create_user('host@test.homely', 'Host') as host;
@@ -10,6 +10,8 @@ update t set draft = tests.create_listing(host, 'draft'), listing = tests.create
 grant select on t to anon, authenticated;
 
 select tests.as_anon();
+select throws_ok($$ select * from search_listings('{}'::jsonb, 20, 0) $$, '42501', null, 'the app searches only through our server');
+select tests.as_admin();
 select lives_ok($$ select * from search_listings(jsonb_build_object(
   'window_from', tests.today() + 1, 'window_to', tests.today() + 367, 'nights', 2), 20, 0) $$,
   'a flexible window of up to 366 days is fine');

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { getEnv } from '@/lib/env';
 import { leavePush } from '@/features/notifications/push';
 import { AUTH_STORAGE_KEY, supabase } from '@/lib/supabase';
+import { wholeFetch } from '@/lib/timed-fetch';
 
 import type { DeleteErrorCode } from './account';
 
@@ -95,7 +96,7 @@ type Deps = { fetchFn?: typeof fetch; url?: string; publishableKey?: string };
  * The function clears their data, signs them out everywhere and soft-deletes the sign-in.
  */
 export async function deleteAccount(deps: Deps = {}): Promise<void> {
-  const fetchFn = deps.fetchFn ?? fetch;
+  const fetchFn = deps.fetchFn ?? wholeFetch;
   const env = deps.url && deps.publishableKey ? null : getEnv();
   const url = deps.url ?? env!.EXPO_PUBLIC_SUPABASE_URL;
   const key = deps.publishableKey ?? env!.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

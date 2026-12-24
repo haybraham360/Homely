@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { getEnv } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
+import { wholeFetch } from '@/lib/timed-fetch';
 import { ResolvedFilters, SearchResponse } from '@/lib/search-contract';
 
 /** One stay from search_listings(). Only the fields the app uses. */
@@ -69,17 +70,16 @@ async function currentToken(): Promise<string | null> {
 }
 
 export async function postSearch(input: SearchInput, deps: Deps = {}): Promise<SearchResult> {
-  const fetchFn = deps.fetchFn ?? fetch;
+  const fetchFn = deps.fetchFn ?? wholeFetch;
   const env = deps.url && deps.publishableKey ? null : getEnv();
   const url = deps.url ?? env!.EXPO_PUBLIC_SUPABASE_URL;
   const key = deps.publishableKey ?? env!.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   const headers: Record<string, string> = { 'content-type': 'application/json', apikey: key };
-  const token = deps.accessToken !== undefined ? deps.accessToken : await currentToken();
-  if (token) headers.authorization = `Bearer ${token}`;
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const token = deps.accessToken !== undefined ? deps.accessToken : await currentToken();
+  if (token) headers.authorization = `Bearer ${token}`;
   let response: Response;
   try {
     response = await fetchFn(`${url.replace(/\/$/, '')}/functions/v1/search`, {
