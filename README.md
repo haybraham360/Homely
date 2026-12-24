@@ -1,30 +1,62 @@
+<img src="docs/design/icon.png" alt="" width="96">
+
 # Homely
+
+[![Check](https://github.com/haybraham360/Homely/actions/workflows/check.yml/badge.svg)](https://github.com/haybraham360/Homely/actions/workflows/check.yml)
 
 **Find a short stay in Nigeria by saying what you want.**
 
 Most booking apps make you tick boxes. With Homely you type a sentence, the way you would text a friend:
 
-> quiet 2-bedroom in Lekki this weekend, constant light, no pass 150k
+> I wan stay for Lekki, 2 room, make e no pass 100k
 
 Homely works out the place, dates, budget and must-haves, shows you what it understood, and lists stays that fit. If it got something wrong, tap that part of the sentence and change it. English, Pidgin or a mix all work.
 
-![Homely's main screens](docs/design/screens.png)
+![The designs for Homely's main screens: search, results, map, stay page and payment](docs/design/screens.png)
 
-## What the app does
+*These are the designs the app was built from.*
+
+Homely is a portfolio project. It has 26 made-up stays and pretend payments, so you can search, book and cancel without an account or a card. It's built for iPhone and Android, and has been tried on an iPhone so far.
+
+## What you can do in it
 
 - **Search in your own words**, then see the results as a list or on a map
-- **Stay pages** with the full price from the start, free dates and cancellation rules
-- **Saved stays**, so you can come back to the ones you like
-- **Booking** with a 15-minute hold while you pay through Paystack
-- **Trips** with the address, check-in details and refunds
-- **Messages** between guest and host
-- **Hosting**, where hosts see their bookings and money, and block dates
+- **Look at a stay**, with the full price from the start, free dates and cancellation rules
+- **Save stays** to come back to
+- **Book**, with the dates held for 15 minutes while you pay
+- **Open your trip** for the address and check-in details, even with no network
+- **Cancel**, and see exactly how much you get back before you confirm
+- **Message** the host
+- **Host**: see your bookings and earnings, and block dates
 
-> **Homely is still being built.** It isn't in the app stores yet, and the 26 stays you'll see are made up for testing. Payments work only with Paystack's test keys for now.
+## What makes it interesting
 
-## Run it on your computer
+**The AI only reads. It never answers.** Claude turns a sentence into filters, such as "2 bedrooms, under ₦100,000". An ordinary database search then finds the stays, so the AI can't invent a stay, a price or a free date. If the AI is off or too slow, a simpler reader takes over and search keeps working. → [How search works](docs/03-search.md)
 
-You don't need to know the whole project to try it. Set aside about half an hour the first time; most of it is downloading.
+**Two people can't book the same night.** The database itself refuses overlapping bookings, even when two people tap at the same moment. The tests try exactly that. → [How bookings work](docs/08-bookings-payments.md)
+
+**Coming back from the payment page proves nothing.** A booking is confirmed only after our server asks the payment company and the amount matches. Refunds are sent once, even if an answer gets lost on the way.
+
+**Money is never rounded by accident.** Every amount is a whole number of kobo and is worked out in the database, never in the app.
+
+**Private things stay private.** The exact address and the host's phone number appear only once a booking is paid for. Until then the map shows an approximate place. → [Security and privacy](docs/10-security-privacy.md)
+
+**It's made for real networks.** Trips open offline, unsent messages wait and go by themselves, and every screen says so when the connection drops.
+
+More than 1,500 automatic tests check all this on every change. The reasons behind each choice are in the [decision log](docs/13-decisions.md).
+
+### Built with
+
+| Part | Tools |
+|---|---|
+| App | [Expo](https://docs.expo.dev), React Native, TypeScript |
+| Database and server | [Supabase](https://supabase.com/docs): Postgres, sign-in, live messages and server functions |
+| Understanding searches | Claude, through Anthropic's API |
+| Payments | [Paystack](https://paystack.com/docs), or the built-in pretend one |
+
+## Try it on your phone
+
+You don't need to know the whole project. Set aside about half an hour the first time; most of it is downloading. These steps are written for a Mac.
 
 ### 1. Install these first
 
@@ -33,7 +65,7 @@ You don't need to know the whole project to try it. Set aside about half an hour
 | [Node.js](https://nodejs.org) version 24 | Runs the project's commands |
 | [Git](https://git-scm.com) | Downloads the code |
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Runs the test database. Open it and leave it running |
-| **Expo Go** on your phone, from the App Store or Play Store | Shows the app while you work on it |
+| **Expo Go** on your phone, from the App Store or Play Store | Opens the app |
 
 ### 2. Get the code
 
@@ -52,9 +84,29 @@ npm run seed
 
 The first start downloads a few gigabytes. Later starts are much quicker.
 
-### 4. Add your settings
+### 4. Start the demo
 
-The app's settings live in two small files that stay on your computer. Git ignores both.
+```bash
+npm run demo
+```
+
+Put your phone on the same Wi-Fi as your computer, then scan the QR code: with the Camera app on iPhone, or Expo Go on Android. Use your home Wi-Fi, never a public one.
+
+### 5. Have a look around
+
+1. Search for something, such as `2 bedroom in Lekki under 150k`.
+2. Open a stay, pick your dates and book it.
+3. Sign in with `guest@sample.homely.test` and the password `homely-demo`.
+4. Tap **Pay (pretend)**. No real money moves.
+5. Find your booking under **Trips**, then try cancelling it.
+
+Press `Ctrl + C` to stop.
+
+The demo reads searches with the simpler built-in reader, because Claude needs a paid key. To use Claude, see the next part.
+
+## Work on the code
+
+The demo needs no settings. To start each part yourself, or use your own keys, you need two small files. They stay on your computer, and Git ignores both.
 
 **For the app:** copy the example file, then open `.env.local` and fill in the first two lines.
 
@@ -75,14 +127,12 @@ SEARCH_DAILY_LIMIT=1000
 IP_HASH_SALT=any-long-random-text
 ```
 
-That is enough for search to work, using a simple built-in reader. For better understanding of longer sentences, add an `ANTHROPIC_API_KEY`, which costs a little for each search. To try payments, add a Paystack **test** key as `PAYSTACK_SECRET_KEY`.
+Add an `ANTHROPIC_API_KEY` to read searches with Claude, which costs a little each time. Add a Paystack **test** key as `PAYSTACK_SECRET_KEY` to try Paystack's own payment page.
 
-### 5. Start the app
-
-Use two terminal windows.
+Then use two terminal windows:
 
 ```bash
-# Window 1: the server that answers searches
+# Window 1: the server
 npx supabase functions serve --env-file supabase/functions/.env
 ```
 
@@ -91,16 +141,14 @@ npx supabase functions serve --env-file supabase/functions/.env
 npm start
 ```
 
-Scan the QR code with your phone: the Camera app on iPhone, or Expo Go on Android. Your phone and computer must be on the same Wi-Fi.
-
-To sign in, enter any email address. No real email is sent: the code shows up at <http://127.0.0.1:54324> on your computer.
+You can sign in with any email address. No real email is sent: the code shows up at <http://127.0.0.1:54324> on your computer.
 
 ## If something goes wrong
 
 | What you see | Try this |
 |---|---|
 | "Cannot connect to the Docker daemon" | Open Docker Desktop, wait until it says it's running, then try again |
-| The app opens, but no stays show | Check that both windows from step 5 are running, and that `.env.local` has your computer's Wi-Fi address |
+| The app opens, but no stays show | Check that your phone is on the same Wi-Fi as your computer. If you started each part yourself, check that both windows are running and that `.env.local` has your computer's Wi-Fi address |
 | You changed `.env.local` and nothing happened | Stop the app with `Ctrl + C` and run `npm start` again |
 | "Something went wrong" after scanning | Update Expo Go to its newest version |
 | The sample stays are gone | Run `npm run seed` again |
@@ -109,8 +157,8 @@ To sign in, enter any email address. No real email is sent: the code shows up at
 
 | Command | What it does |
 |---|---|
-| `npm start` | Starts the app |
-| `npm run demo` | Starts everything at once, with pretend payments, so you can try booking and cancelling on your phone |
+| `npm run demo` | Starts everything at once, with pretend payments |
+| `npm start` | Starts only the app |
 | `npm run db:start` and `npm run db:stop` | Starts and stops the test database |
 | `npm run seed` | Puts the sample stays back |
 | `npm test` | Runs the app's tests |
@@ -128,14 +176,12 @@ To sign in, enter any email address. No real email is sent: the code shows up at
 | `data/` | Places, holidays and the sample stays |
 | `docs/` | How everything is meant to work |
 
-It's built with [Expo](https://docs.expo.dev) and React Native for the app, [Supabase](https://supabase.com/docs) for the database and server, and [Paystack](https://paystack.com/docs) for payments. All the code is TypeScript, apart from the database, which uses SQL.
-
 **New here?** Read these three in order: [what we're building](docs/01-product.md), [how the parts fit together](docs/02-architecture.md), and [every screen](docs/07-screens.md). [PROGRESS.md](PROGRESS.md) shows what is finished and what comes next.
 
 ## Three rules to remember
 
 1. **Keep secret keys out of the code.** They belong only in `supabase/functions/.env`, never in the app, a chat or a commit.
-2. **Never take real money for a sample stay.** They don't exist. The live app hides them, and [the launch list](docs/12-launch.md) must be finished first.
+2. **Never take real money for a sample stay.** They don't exist.
 3. **Don't change an old database file** in `supabase/migrations/`. Add a new one instead.
 
 ## Want to change something?
