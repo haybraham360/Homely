@@ -131,12 +131,32 @@ Deno.test('text over 300 characters is trimmed, not refused', async () => {
   assertEquals((f.logs[0]!.query as string).length, 300);
 });
 
-Deno.test('signed out: 20 parsed searches an hour per hashed address', async () => {
+Deno.test('signed out: past 20 typed searches an hour from one address, the simple parser answers', async () => {
   const f = fake({}, { limitHit: 'search:ip:' });
+  f.deps.claude = claudeReturns(parsed({ places: ['ikoyi'] }), f);
+  const res = await createHandler(f.deps)(post({ text: 'yaba', filters: null }));
+  assertEquals(res.status, 200);
+  const out = await json(res);
+  assertEquals([f.claudeCalls, out.used_fallback, out.filters.place_slugs], [0, true, ['yaba']]);
+  // Then it counts with filter changes, and leaves the daily Claude limit alone.
+  assertEquals(f.buckets, [
+    { bucket: 'search:ip:hash(10.0.0.1)', window: 3600, max: 20 },
+    { bucket: 'search-filters:ip:hash(10.0.0.1)', window: 3600, max: 600 },
+  ]);
+});
+
+Deno.test('signed out: past the higher limit too, the search is refused', async () => {
+  const f = fake({ hitRateLimit: () => Promise.resolve(false) });
   const res = await createHandler(f.deps)(post({ text: 'yaba', filters: null }));
   assertEquals(res.status, 429);
   assertEquals((await json(res)).error.code, 'rate_limited');
-  assertEquals(f.buckets[0], { bucket: 'search:ip:hash(10.0.0.1)', window: 3600, max: 20 });
+  assertEquals(f.searches.length, 0);
+});
+
+Deno.test('signed in: past 60 typed searches an hour, the search is refused', async () => {
+  const f = fake({}, { limitHit: 'search:user:' });
+  const res = await createHandler(f.deps)(post({ text: 'yaba', filters: null }, { authorization: 'Bearer user-token' }));
+  assertEquals(res.status, 429);
   assertEquals(f.searches.length, 0);
 });
 

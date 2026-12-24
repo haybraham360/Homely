@@ -141,9 +141,12 @@ export function createHandler(deps: SearchDeps) {
       const auth = req.headers.get('authorization') ?? '';
       const userId = auth ? await deps.userIdFrom(auth) : null;
       const who = userId ? `user:${userId}` : `ip:${await deps.hashIp(callerIp(req, deps.proxyHops ?? 1))}`;
-      const allowed = text
-        ? await deps.hitRateLimit(`search:${who}`, HOUR, userId ? LIMITS.signedIn : LIMITS.signedOut)
-        : await deps.hitRateLimit(`search-filters:${who}`, HOUR, LIMITS.filtersOnly);
+      const mayParse = text !== null &&
+        await deps.hitRateLimit(`search:${who}`, HOUR, userId ? LIMITS.signedIn : LIMITS.signedOut);
+      // Phones on one mobile network can share an address, so signed out, typed searches past the
+      // limit get the simple parser. They cost the same as changing a filter, and count as one.
+      const allowed = mayParse ||
+        ((text === null || !userId) && await deps.hitRateLimit(`search-filters:${who}`, HOUR, LIMITS.filtersOnly));
       if (!allowed) return error(429, 'rate_limited', 'Too many searches. Try again later.');
 
       const refs = await deps.loadRefs();
@@ -163,7 +166,7 @@ export function createHandler(deps: SearchDeps) {
       let parsed: ParsedSearch | null = null;
       let usedFallback = false;
       if (text) {
-        if (deps.claude && await claudeAllowed(deps, userId !== null)) {
+        if (mayParse && deps.claude && await claudeAllowed(deps, userId !== null)) {
           const result = await parseWithClaude(
             deps.claude,
             // Claude never sees phone numbers or email addresses.

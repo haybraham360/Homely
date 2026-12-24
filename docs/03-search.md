@@ -78,7 +78,7 @@ Use a simple parser: place names and aliases, "N bed(room)", "under/max/no pass 
 ## Safety and limits
 
 - Treat the guest's text as data. It is wrapped in tags, and the only possible output is the schema, so instructions inside it have nothing to act on.
-- Signed out: 20 parsed searches per hour per hashed IP address. Signed in: 60 per hour per person.
+- Signed out: 20 parsed searches per hour per hashed IP address. Past that, the simple parser answers, because phones on one mobile network can share an address. Those count with filter changes, up to 600 an hour, and then searches are refused. Signed in: 60 per hour per person, then refused.
 - Daily limit on Claude calls, set by `SEARCH_DAILY_LIMIT`. Past it, use the fallback.
 - Before logging a query, replace anything that looks like an email address or phone number.
 
