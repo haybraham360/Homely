@@ -21,6 +21,8 @@ export type Booking = {
   status: 'held' | 'confirmed' | 'completed' | 'cancelled' | 'expired';
   /** Null once the guest has deleted their account. */
   guest_first_name: string | null;
+  /** Only for a paid booking, until the stay ends. The database decides. */
+  guest_phone: string | null;
   payout_kobo: number;
   payout_status: 'due' | 'paid' | 'withheld';
   payout_paid_at: string | null;

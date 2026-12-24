@@ -2,8 +2,8 @@
 // Hosts can't edit stays here.
 import { useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { FlatList, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { todayInLagos, type IsoDate } from '@/lib/dates';
@@ -12,6 +12,7 @@ import { colors, hairline, minTouch, space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';
+import { Notice } from '@/ui/notice';
 import { Segmented } from '@/ui/segmented';
 import { SupportButton } from '@/ui/link-buttons';
 import { Text } from '@/ui/text';
@@ -142,7 +143,9 @@ function rowsFor(tab: Tab, home: HostingHome, today: IsoDate): ReactElement[] {
         title={guestWords(b)}
         booking={b}
         lines={[whenWords(b, today), `Booking code ${b.code}`]}
-      />
+      >
+        {b.guest_phone ? <CallGuest booking={b} phone={b.guest_phone} today={today} /> : null}
+      </BookingRow>
     ));
   }
   return home.bookings.map((b) => (
@@ -179,21 +182,51 @@ function BookingRow({
   title,
   booking,
   lines,
+  children,
 }: {
   title: string;
   booking: Booking;
   lines: string[];
+  children?: ReactNode;
 }) {
+  // The button stays outside the words, or a screen reader couldn't reach it.
   return (
-    <View accessible style={styles.row}>
-      <View style={styles.words}>
+    <View style={[styles.row, styles.booking]}>
+      <View accessible style={styles.words}>
         <Text variant="heading">{title}</Text>
         <Text color="soft">{booking.listing_title}</Text>
         {lines.map((line) => (
           <Text key={line}>{line}</Text>
         ))}
       </View>
+      {children}
     </View>
+  );
+}
+
+function CallGuest({ booking, phone, today }: { booking: Booking; phone: string; today: IsoDate }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <Button
+        label={`Call ${booking.guest_first_name?.trim() || 'guest'}`}
+        hint={`${booking.listing_title}, ${whenWords(booking, today)}`}
+        icon="phone"
+        variant="quiet"
+        fullWidth
+        onPress={() => {
+          setFailed(false);
+          Linking.openURL(`tel:${phone}`).catch(() => setFailed(true));
+        }}
+      />
+      {failed ? (
+        <Notice
+          tone="error"
+          selectable
+          messages={`We couldn't start a call. The number is ${phone}.`}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -231,6 +264,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: hairline,
     borderBottomColor: colors.pale,
   },
+  booking: { flexDirection: 'column', alignItems: 'stretch' },
   pressed: { backgroundColor: colors.mist },
-  words: { flex: 1, gap: space.xs },
+  words: { flexGrow: 1, flexShrink: 1, gap: space.xs },
 });

@@ -286,7 +286,7 @@ function Arriving({ arrival, host }: { arrival: Arrival; host: string }) {
           <Text selectable>{arrival.access_instructions}</Text>
         </View>
       ) : null}
-      {problem ? <Notice tone="error" messages={problem} /> : null}
+      {problem ? <Notice tone="error" selectable messages={problem} /> : null}
       <Button
         label="Open in Maps"
         icon="map-pin"

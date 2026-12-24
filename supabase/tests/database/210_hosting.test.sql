@@ -25,6 +25,34 @@ select tests.as_anon();
 select throws_ok('select * from host_bookings()', '42501', null, 'nor does someone signed out');
 select throws_ok('select * from host_money()', '42501', null, 'nor the money');
 
+-- The guest's phone: only their host, only once paid, and only until the stay ends.
+select tests.as_admin();
+update profiles set phone = '+2348000000077' where id = (select guest from t);
+create function pg_temp.phones(p_who uuid) returns text language plpgsql as $$
+declare r text;
+begin
+  perform tests.as_user(p_who);
+  select string_agg(coalesce(guest_phone, 'none'), ',') into r from public.host_bookings();
+  perform tests.as_admin();
+  return r;
+end $$;
+select is(pg_temp.phones(host), '+2348000000077', 'a host sees the phone of a guest who paid, and nothing for the unpaid hold') from t;
+select is(pg_temp.phones(guest), null, 'a guest sees no phones this way') from t;
+select is(pg_temp.phones(op), null, 'nor does someone with no stays') from t;
+select tests.as_user((select host from t));
+select is((select count(*)::int from profiles where phone is not null and id = (select guest from t)), 0, 'nor can the host read it from the profile');
+select tests.as_admin();
+create temp table dates as select id, check_in, check_out from bookings where id = (select booking from t);
+update bookings set check_in = tests.today() - 1, check_out = tests.today() where id = (select id from dates);
+select is(pg_temp.phones(host), '+2348000000077', 'still there on the morning they leave') from t;
+update bookings set check_in = tests.today() - 2, check_out = tests.today() - 1 where id = (select id from dates);
+select is(pg_temp.phones(host), 'none', 'gone after check-out, even if the stay was not marked completed') from t;
+update bookings b set check_in = d.check_in, check_out = d.check_out, status = 'completed' from dates d where b.id = d.id;
+select is(pg_temp.phones(host), 'none', 'gone once completed') from t;
+update bookings set status = 'cancelled' where id = (select id from dates);
+select is(pg_temp.phones(host), 'none', 'and gone once cancelled') from t;
+update bookings set status = 'confirmed' where id = (select id from dates);
+
 -- ───────────── Blocking ─────────────
 select tests.as_user((select host from t));
 create function pg_temp.blocks() returns text language sql as $$

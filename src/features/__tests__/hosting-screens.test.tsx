@@ -4,6 +4,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
+import { Linking } from 'react-native';
 
 import { useSession } from '../account/session';
 import {
@@ -127,6 +128,34 @@ describe('hosting', () => {
       pathname: '/hosting/[id]',
       params: { id: 'stay-1' },
     });
+  });
+
+  it('calls a guest, and shows the number when the phone cannot call', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValueOnce(undefined);
+    await render(wrap(<HostingScreen />));
+    const call = await button('Call Ada');
+    expect(call.props.accessibilityHint).toBe('Quiet flat in Lekki, 10–12 Jan 2027');
+    // Inside an `accessible` group a screen reader couldn't reach it.
+    for (let up = call.parent; up; up = up.parent) expect(up.props.accessible).not.toBe(true);
+    await fireEvent.press(call);
+    expect(openURL).toHaveBeenCalledWith('tel:+2348030000000');
+    openURL.mockRejectedValueOnce(new Error('no phone'));
+    await fireEvent.press(await button('Call Ada'));
+    expect(
+      await screen.findByText("We couldn't start a call. The number is +2348030000000."),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Money' }));
+    expect(screen.queryByRole('button', { name: /^Call/ })).toBeNull();
+    openURL.mockRestore();
+  });
+
+  it('has no Call button without a number', async () => {
+    jest
+      .mocked(fetchHosting)
+      .mockResolvedValue(home({ bookings: [booking({ guest_phone: null })] }));
+    await render(wrap(<HostingScreen />));
+    expect(await screen.findByText('Ada, 2 guests')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Call/ })).toBeNull();
   });
 
   it('says so when there is nothing, when it fails, when offline and when signed out', async () => {

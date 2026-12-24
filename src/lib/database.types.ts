@@ -1411,6 +1411,7 @@ export type Database = {
           check_out: string;
           code: string;
           guest_first_name: string;
+          guest_phone: string;
           guests: number;
           id: string;
           listing_id: string;

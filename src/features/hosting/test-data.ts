@@ -11,6 +11,7 @@ export function booking(over: Partial<Booking> = {}): Booking {
     guests: 2,
     status: 'confirmed',
     guest_first_name: 'Ada',
+    guest_phone: '+2348030000000',
     payout_kobo: 11_000_000,
     payout_status: 'due',
     payout_paid_at: null,

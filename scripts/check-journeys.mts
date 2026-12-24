@@ -60,12 +60,14 @@ const stop = await startFunctions({
   IP_HASH_SALT: 'journeys-only',
   PAYSTACK_SECRET_KEY: 'sk_test_not_a_real_key',
 });
+const GUEST_PHONE = '+2348030000077';
 let stay = '';
 try {
   // The host's own copy of a sample stay, so nothing else is touched.
   const host = await signIn('Ngozi');
   const guest = await signIn('Ada');
   const other = await signIn('Tunde');
+  await guest.db.from('profiles').update({ phone: GUEST_PHONE }).eq('id', guest.id);
   sql(`insert into user_roles (user_id, role) values ('${host.id}', 'host')`);
   stay =
     sql(`with l as (insert into listings (external_ref, host_id, title, description, property_type, area_slug, public_lat, public_lng,
@@ -152,6 +154,7 @@ try {
     mine.data?.length === 1 && mine.data[0]!.guest_first_name === 'Ada',
     'the host sees who is coming',
   );
+  check(mine.data?.[0]?.guest_phone === GUEST_PHONE, 'and can call them');
   const block = await host.db.rpc('block_dates', {
     p_listing: stay,
     p_from: checkIn,

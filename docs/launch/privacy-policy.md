@@ -12,7 +12,7 @@ Homely helps you find and book short stays in Nigeria. It is run by [registered 
 | ----------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Email address                             | When you sign in             | To send your sign-in code, and to contact you about bookings                                                                               |
 | First name, and last name if you add it   | When you sign in             | So hosts and guests know who they are talking to                                                                                           |
-| Phone number                              | At your first booking        | So we can reach you about your stay. [Owner to decide whether the host sees it too: the app says so today, but no host can see it yet]     |
+| Phone number                              | At your first booking        | So we can reach you about your stay, and your host can help you find the place                                                             |
 | Bookings, payments and refunds            | When you book                | To run your booking and keep our accounts                                                                                                  |
 | Messages between guests and hosts         | When you send them           | To deliver them, and to look into reports                                                                                                  |
 | Reports you make and people you block     | When you do so               | To keep people safe                                                                                                                        |
@@ -29,7 +29,7 @@ We don't see or keep your card details: Paystack takes your payment. We don't as
 
 ## Who sees it
 
-- **Your host or guest** sees your first name and your messages. **If you are a host, anyone looking at your stay sees your first name.** Your host does not see your phone number [change this if the owner decides they should].
+- **Your host or guest** sees your first name and your messages. **If you are a host, anyone looking at your stay sees your first name.** Once you've paid for a booking, the app also shows your host your phone number, until the stay ends or is cancelled. If they call you, it stays in their call history.
 - **A stay's exact address and the host's phone** are shown only to guests with a confirmed booking, the host and our team. The map shows an approximate place.
 - **Our team**, when they need to run a booking, pay a host or handle a report.
 - **Companies that work for us**, only for their part:
