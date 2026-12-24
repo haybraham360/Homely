@@ -13,9 +13,17 @@ it('a real photo comes in two widths, with its words', () => {
   ]);
 });
 
-it('samples, nothing, and anything unexpected show the placeholder', () => {
+it('a sample stay shows its stock photo, from its own folder', () => {
+  const photo = toPhoto('samples/photos/living-01.jpg', 'A living room');
+  expect(photo.uri).toBe(
+    'https://x.supabase.co/storage/v1/object/public/stay-photos/samples/photos/living-01-1600.jpg',
+  );
+});
+
+it('drawings, nothing, and anything unexpected show the placeholder', () => {
   for (const path of [
     'samples/x.svg',
+    'samples/photos/../../stays/x/ab12.jpg',
     null,
     undefined,
     'stays/../secret.jpg',

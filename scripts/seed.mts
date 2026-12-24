@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import sharp from 'sharp';
 
 import type { Database } from '../src/lib/database.types.ts';
 
@@ -29,9 +30,13 @@ const SAMPLE_HOSTS: Record<string, { email: string; firstName: string }> = {
   'sample-host-4': { email: 'host4@sample.homely.test', firstName: 'Musa' },
 };
 const TEST_GUEST = { email: 'guest@sample.homely.test', firstName: 'Kemi' };
-const PLACEHOLDER_PHOTO = {
-  path: 'samples/placeholder-building.svg',
-  alt: 'Drawing of a building. Sample stay, not a real photo.',
+/** The import and the app use the same store and the same two widths (src/lib/photos.ts). */
+const BUCKET = 'stay-photos';
+const WIDTHS = [640, 1600];
+/** Free stock photos, not of real places in Nigeria. data/sample-photos.json says where from. */
+type SamplePhotos = {
+  photos: Record<string, { alt: string; source: string; license: string }>;
+  stays: Record<string, string[]>;
 };
 
 function readJson<T>(path: string): T {
@@ -93,6 +98,35 @@ async function ensureUser(
   return user.id;
 }
 
+async function uploadPhotos(db: SupabaseClient<Database>, names: string[]) {
+  const { error } = await db.storage.createBucket(BUCKET, {
+    public: true,
+    allowedMimeTypes: ['image/jpeg'],
+    fileSizeLimit: '5MB',
+  });
+  if (error && !/exists/i.test(error.message)) {
+    throw new Error(`opening the photo store failed: ${error.message}`);
+  }
+  for (const name of names) {
+    const bytes = readFileSync(new URL(`../data/photos/${name}.jpg`, import.meta.url));
+    await Promise.all(
+      WIDTHS.map(async (width) => {
+        const small = await sharp(bytes)
+          .resize({ width, withoutEnlargement: true })
+          .jpeg({ quality: 78, mozjpeg: true })
+          .toBuffer();
+        await check(
+          `the photo ${name}`,
+          db.storage.from(BUCKET).upload(`samples/photos/${name}-${width}.jpg`, small, {
+            contentType: 'image/jpeg',
+            upsert: true,
+          }),
+        );
+      }),
+    );
+  }
+}
+
 async function main() {
   const target = localTarget();
   console.log(`Seeding the LOCAL database at ${target.url}`);
@@ -104,6 +138,7 @@ async function main() {
   const tags = readJson<Insert<'tags'>[]>('data/tags.json');
   const events = readJson<Insert<'calendar_events'>[]>('data/calendar-events.json');
   const samples = readJson<SampleListing[]>('data/sample-listings.json');
+  const pictures = readJson<SamplePhotos>('data/sample-photos.json');
 
   // Reference data. Parents and children go in one statement, so their order doesn't matter.
   await check('places', db.from('places').upsert(places, { onConflict: 'slug' }));
@@ -151,17 +186,38 @@ async function main() {
       { onConflict: 'listing_id' },
     ),
   );
-  await check(
-    'placeholder photos',
-    db.from('listing_photos').upsert(
-      samples.map((sample) => ({
+  await uploadPhotos(db, Object.keys(pictures.photos));
+  const photoRows = samples.flatMap((sample) => {
+    const names = pictures.stays[sample.external_ref];
+    if (!names?.length) throw new Error(`${sample.external_ref} has no photos`);
+    return names.map((name, position) => {
+      const photo = pictures.photos[name];
+      if (!photo) throw new Error(`${sample.external_ref}: unknown photo ${name}`);
+      const alt = `${photo.alt}. Sample photo, not a real stay.`;
+      return {
         listing_id: idOf(sample.external_ref),
-        position: 0,
-        ...PLACEHOLDER_PHOTO,
-      })),
-      { onConflict: 'listing_id,position' },
-    ),
+        position,
+        path: `samples/photos/${name}.jpg`,
+        alt,
+      };
+    });
+  });
+  await check(
+    'photos',
+    db.from('listing_photos').upsert(photoRows, { onConflict: 'listing_id,position' }),
   );
+  // A stay that now has fewer photos keeps no old ones at the end.
+  for (const sample of samples) {
+    await check(
+      'old photos',
+      db
+        .from('listing_photos')
+        .delete()
+        .eq('listing_id', idOf(sample.external_ref))
+        .gte('position', pictures.stays[sample.external_ref]!.length),
+    );
+  }
+  console.log(`  ${photoRows.length} photos on the sample stays`);
   await check(
     'sample setting',
     db.from('app_settings').update({ allow_sample_listings: true }).eq('id', true),

@@ -14,34 +14,35 @@ Add new ones at the top of the list, with a date and a reason. Don't delete old 
 
 The owner can change any of these. Cheapest to change before the phase shown.
 
-| Choice | Why | Instead of | Before phase |
-|---|---|---|---|
-| Real stays replace samples before launch | Taking money for invented stays would be fraud | Launching with samples | 12 |
-| Hosts can reply, see bookings and block dates, but not create stays | Messages and bookings need a real person on the other side | Full host tools | 10 |
-| Expo | One codebase for iPhone and Android | Swift and Kotlin, Flutter | 0 |
-| Supabase | Database, sign-in, live chat and functions in one | Firebase, own server | 0 |
-| Claude fills in filters, SQL finds stays | Nothing can be made up, and it is easy to test | A chatbot that recommends stays | 3 |
-| Fixed tags and text matching, no vector search | Clear reasons for each match. Enough for hundreds of stays | Embeddings | 3 |
-| Claude Haiku 5.5 | Cheapest current model, and guarantees the answer format | Sonnet 5.6 | 3 |
-| Plain latitude and longitude | Enough for "near X" at this size | PostGIS | 1 |
-| Paystack | Built for naira cards, transfers and USSD | Flutterwave, Stripe | 7 |
-| Instant booking | Simpler, and the guest knows at once | Host approves each request | 7 |
-| Hosts paid by hand | Few hosts at first, and mistakes are easier to catch | Automatic split payments | 10 |
-| Email code, not SMS code | Cheaper and more dependable to start | Phone sign-in | 6 |
+| Choice                                                              | Why                                                        | Instead of                      | Before phase |
+| ------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------- | ------------ |
+| Real stays replace samples before launch                            | Taking money for invented stays would be fraud             | Launching with samples          | 12           |
+| Hosts can reply, see bookings and block dates, but not create stays | Messages and bookings need a real person on the other side | Full host tools                 | 10           |
+| Expo                                                                | One codebase for iPhone and Android                        | Swift and Kotlin, Flutter       | 0            |
+| Supabase                                                            | Database, sign-in, live chat and functions in one          | Firebase, own server            | 0            |
+| Claude fills in filters, SQL finds stays                            | Nothing can be made up, and it is easy to test             | A chatbot that recommends stays | 3            |
+| Fixed tags and text matching, no vector search                      | Clear reasons for each match. Enough for hundreds of stays | Embeddings                      | 3            |
+| Claude Haiku 5.5                                                    | Cheapest current model, and guarantees the answer format   | Sonnet 5.6                      | 3            |
+| Plain latitude and longitude                                        | Enough for "near X" at this size                           | PostGIS                         | 1            |
+| Paystack                                                            | Built for naira cards, transfers and USSD                  | Flutterwave, Stripe             | 7            |
+| Instant booking                                                     | Simpler, and the guest knows at once                       | Host approves each request      | 7            |
+| Hosts paid by hand                                                  | Few hosts at first, and mistakes are easier to catch       | Automatic split payments        | 10           |
+| Email code, not SMS code                                            | Cheaper and more dependable to start                       | Phone sign-in                   | 6            |
 
 ## Still for the owner to decide
 
-| Question | Assumed for now | Needed by phase |
-|---|---|---|
-| Service fee | 10%, paid by the guest | 7 |
-| Cancellation rules | As in docs/08 | 7 |
-| Host's share when a guest cancels late | An operator decides each time | 8 |
-| Caution fees | Not supported. Hosts may not ask for them outside the app | 10 |
-| First city | Lagos | 12 |
-| Support channel | WhatsApp line | 12 |
+| Question                               | Assumed for now                                           | Needed by phase |
+| -------------------------------------- | --------------------------------------------------------- | --------------- |
+| Service fee                            | 10%, paid by the guest                                    | 7               |
+| Cancellation rules                     | As in docs/08                                             | 7               |
+| Host's share when a guest cancels late | An operator decides each time                             | 8               |
+| Caution fees                           | Not supported. Hosts may not ask for them outside the app | 10              |
+| First city                             | Lagos                                                     | 12              |
+| Support channel                        | WhatsApp line                                             | 12              |
 
 ## Changes during the build
 
+- **24 December 2026 (owner): sample stays have photos.** docs/04 said not to download photos of real properties. The owner asked for suitable photos, because this is a portfolio project and grey boxes look unfinished. Only CC0 photos are used, so they can be shared in a public repo; each one's source is in `data/sample-photos.json`. They keep the `samples/` path, so the "Sample stay" label and the rule that a real import can't use them both still work.
 - **24 December 2026 (Phase 11 reviews): a payment settled by hand is final.** `settle_payment_by_hand()` now marks the payment itself, before the refund in Paystack's dashboard. Before, it only wrote a note, and a payment message arriving later could still have booked the stay for a guest who had their money back.
 - **24 December 2026 (Phase 11 reviews): a late payment is refunded once check-in day has passed.** Before, it could confirm a stay whose first night was gone. A guest who pays while the hold still runs is confirmed as before.
 - **24 December 2026 (Phase 11 reviews): the decision about a host's money has its own column, `decided_at`.** It used to be read from a note, so a changed note could hide an unpaid host. "The host gets nothing" is now `close_payout()`; a held payout keeps warning us until it is released or closed. No payout can be more than the guest paid less what they got back.

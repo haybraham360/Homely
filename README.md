@@ -12,9 +12,9 @@ Most booking apps make you tick boxes. With Homely you type a sentence, the way 
 
 Homely works out the place, dates, budget and must-haves, shows you what it understood, and lists stays that fit. If it got something wrong, tap that part of the sentence and change it. English, Pidgin or a mix all work.
 
-![The designs for Homely's main screens: search, results, map, stay page and payment](docs/design/screens.png)
+![Three screens of the Homely app: the home screen, the results for a two-bedroom in Lekki with a pool, and a stay's page with its total price](docs/design/app.png)
 
-*These are the designs the app was built from.*
+_The app itself, running on a computer with the sample stays. [See the designs it was built from](docs/design/screens.png)._
 
 Homely is a portfolio project. It has 26 made-up stays and pretend payments, so you can search, book and cancel without an account or a card. It's built for iPhone and Android, and has been tried on an iPhone so far.
 
@@ -47,12 +47,12 @@ More than 1,500 automatic tests check all this on every change. The reasons behi
 
 ### Built with
 
-| Part | Tools |
-|---|---|
-| App | [Expo](https://docs.expo.dev), React Native, TypeScript |
-| Database and server | [Supabase](https://supabase.com/docs): Postgres, sign-in, live messages and server functions |
-| Understanding searches | Claude, through Anthropic's API |
-| Payments | [Paystack](https://paystack.com/docs), or the built-in pretend one |
+| Part                   | Tools                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| App                    | [Expo](https://docs.expo.dev), React Native, TypeScript                                      |
+| Database and server    | [Supabase](https://supabase.com/docs): Postgres, sign-in, live messages and server functions |
+| Understanding searches | Claude, through Anthropic's API                                                              |
+| Payments               | [Paystack](https://paystack.com/docs), or the built-in pretend one                           |
 
 ## Try it on your phone
 
@@ -60,12 +60,12 @@ You don't need to know the whole project. Set aside about half an hour the first
 
 ### 1. Install these first
 
-| Tool | Why you need it |
-|---|---|
-| [Node.js](https://nodejs.org) version 24 | Runs the project's commands |
-| [Git](https://git-scm.com) | Downloads the code |
+| Tool                                                              | Why you need it                                      |
+| ----------------------------------------------------------------- | ---------------------------------------------------- |
+| [Node.js](https://nodejs.org) version 24                          | Runs the project's commands                          |
+| [Git](https://git-scm.com)                                        | Downloads the code                                   |
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Runs the test database. Open it and leave it running |
-| **Expo Go** on your phone, from the App Store or Play Store | Opens the app |
+| **Expo Go** on your phone, from the App Store or Play Store       | Opens the app                                        |
 
 ### 2. Get the code
 
@@ -118,7 +118,7 @@ npx supabase status
 The second command shows the values:
 
 - `EXPO_PUBLIC_SUPABASE_URL` is the API address, `http://127.0.0.1:54321`. **On a real phone,** swap `127.0.0.1` for your computer's address on your Wi-Fi, such as `http://192.168.1.20:54321`. To your phone, `127.0.0.1` means the phone itself.
-- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the *publishable* key. Never put the *secret* key here.
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the _publishable_ key. Never put the _secret_ key here.
 
 **For the server:** create `supabase/functions/.env` with these two lines.
 
@@ -145,43 +145,43 @@ You can sign in with any email address. No real email is sent: the code shows up
 
 ## If something goes wrong
 
-| What you see | Try this |
-|---|---|
-| "Cannot connect to the Docker daemon" | Open Docker Desktop, wait until it says it's running, then try again |
-| The app opens, but no stays show | Check that your phone is on the same Wi-Fi as your computer. If you started each part yourself, check that both windows are running and that `.env.local` has your computer's Wi-Fi address |
-| You changed `.env.local` and nothing happened | Stop the app with `Ctrl + C` and run `npm start` again |
-| "Something went wrong" after scanning | Update Expo Go to its newest version |
-| The sample stays are gone | Run `npm run seed` again |
+| What you see                                  | Try this                                                                                                                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Cannot connect to the Docker daemon"         | Open Docker Desktop, wait until it says it's running, then try again                                                                                                                        |
+| The app opens, but no stays show              | Check that your phone is on the same Wi-Fi as your computer. If you started each part yourself, check that both windows are running and that `.env.local` has your computer's Wi-Fi address |
+| You changed `.env.local` and nothing happened | Stop the app with `Ctrl + C` and run `npm start` again                                                                                                                                      |
+| "Something went wrong" after scanning         | Update Expo Go to its newest version                                                                                                                                                        |
+| The sample stays are gone                     | Run `npm run seed` again                                                                                                                                                                    |
 
 ## Handy commands
 
-| Command | What it does |
-|---|---|
-| `npm run demo` | Starts everything at once, with pretend payments |
-| `npm start` | Starts only the app |
-| `npm run db:start` and `npm run db:stop` | Starts and stops the test database |
-| `npm run seed` | Puts the sample stays back |
-| `npm test` | Runs the app's tests |
-| `npm run check` | Runs every check. Do this before sharing a change |
+| Command                                              | What it does                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------- |
+| `npm run demo`                                       | Starts everything at once, with pretend payments           |
+| `npm start`                                          | Starts only the app                                        |
+| `npm run db:start` and `npm run db:stop`             | Starts and stops the test database                         |
+| `npm run seed`                                       | Puts the sample stays back                                 |
+| `npm test`                                           | Runs the app's tests                                       |
+| `npm run check`                                      | Runs every check. Do this before sharing a change          |
 | `npm run import:stays -- --file stays.csv --dry-run` | Checks a spreadsheet of real stays without saving anything |
 
 ## Find your way around
 
-| Folder | What's inside |
-|---|---|
-| `app/` | One small file for each screen's address |
+| Folder          | What's inside                                                                    |
+| --------------- | -------------------------------------------------------------------------------- |
+| `app/`          | One small file for each screen's address                                         |
 | `src/features/` | The screens themselves, grouped by topic: search, stay, booking, trips and so on |
-| `src/ui/` | Shared building blocks, such as buttons and cards |
-| `supabase/` | The database and the server code |
-| `data/` | Places, holidays and the sample stays |
-| `docs/` | How everything is meant to work |
+| `src/ui/`       | Shared building blocks, such as buttons and cards                                |
+| `supabase/`     | The database and the server code                                                 |
+| `data/`         | Places, holidays and the sample stays                                            |
+| `docs/`         | How everything is meant to work                                                  |
 
 **New here?** Read these three in order: [what we're building](docs/01-product.md), [how the parts fit together](docs/02-architecture.md), and [every screen](docs/07-screens.md). [PROGRESS.md](PROGRESS.md) shows what is finished and what comes next.
 
 ## Three rules to remember
 
 1. **Keep secret keys out of the code.** They belong only in `supabase/functions/.env`, never in the app, a chat or a commit.
-2. **Never take real money for a sample stay.** They don't exist.
+2. **Never take real money for a sample stay.** They don't exist. Their photos are free stock photos (CC0) of other places; [data/sample-photos.json](data/sample-photos.json) lists where each came from.
 3. **Don't change an old database file** in `supabase/migrations/`. Add a new one instead.
 
 ## Want to change something?

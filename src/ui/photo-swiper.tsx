@@ -181,7 +181,7 @@ export function PhotoSwiper({
                 accessible={false}
                 onPress={() => onPress?.(at)}
                 disabled={!onPress}
-                style={{ width, height: '100%' }}
+                style={{ width, height: width / aspectRatio }}
               >
                 <OnePhoto key={item.uri} photo={item} fit={fit} />
               </Pressable>

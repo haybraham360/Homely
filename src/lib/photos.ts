@@ -1,13 +1,13 @@
 // Where a stay's photos are. The import (scripts/import-stays.mts) saves each in two widths.
-// Sample stays have no real photos and show the plain placeholder (docs/04).
+// Sample stays use free stock photos, loaded by scripts/seed.mts (docs/04).
 import type { Photo } from '@/ui/photo-swiper';
 
 import { getEnv } from './env';
 
-const REAL = /^stays\/[a-z0-9-]+\/[0-9a-f]+\.jpg$/;
+const KNOWN = /^(stays\/[a-z0-9-]+\/[0-9a-f]+|samples\/photos\/[a-z0-9-]+)\.jpg$/;
 
 export function toPhoto(path: string | null | undefined, alt?: string | null): Photo {
-  if (!path || !REAL.test(path)) return { uri: null };
+  if (!path || !KNOWN.test(path)) return { uri: null };
   const base = getEnv().EXPO_PUBLIC_SUPABASE_URL.replace(/\/$/, '');
   // The height is only for choosing: photos are cropped to fit wherever they are shown.
   const size = (width: number) => ({
