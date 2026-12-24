@@ -14,13 +14,16 @@ import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
 import { cancelSignIn, finishSignIn, settleSignIn } from './after-sign-in';
-import { fetchFirstName, saveFirstName, sendCode, verifyCode } from './api';
+import { fetchFirstName, saveFirstName, sendCode, signInWithPassword, verifyCode } from './api';
 import { useSession } from './session';
 import {
   checkCode,
   checkEmail,
   checkFirstName,
+  checkPassword,
   FIRST_NAME_MAX,
+  isReviewEmail,
+  passwordWords,
   resendWait,
   signInErrorCode,
   signInWords,
@@ -29,6 +32,7 @@ import {
 type Step =
   | { step: 'email' }
   | { step: 'code'; email: string; sentAt: number }
+  | { step: 'password'; email: string }
   | { step: 'name'; userId: string };
 
 function wordsFor(error: unknown): string | undefined {
@@ -39,6 +43,8 @@ export function SignInScreen() {
   const [step, setStep] = useState<Step>({ step: 'email' });
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [checkError, setCheckError] = useState<string | undefined>();
   const [now, setNow] = useState(() => Date.now());
@@ -58,8 +64,13 @@ export function SignInScreen() {
     networkMode: 'always',
   });
   const verify = useMutation({
-    mutationFn: async (input: { email: string; code: string }) => {
-      const userId = await verifyCode(input.email, input.code);
+    mutationFn: async (
+      input: { email: string; code: string } | { email: string; password: string },
+    ) => {
+      const userId =
+        'code' in input
+          ? await verifyCode(input.email, input.code)
+          : await signInWithPassword(input.email, input.password);
       // Signed in from here. If the name can't be read, don't ask for it again now:
       // the person can add it from Account.
       const firstName = await fetchFirstName(userId).catch(() => null);
@@ -91,7 +102,11 @@ export function SignInScreen() {
   function sendTo(text: string) {
     const checked = checkEmail(text);
     setCheckError(checked.ok ? undefined : checked.error);
-    if (checked.ok) sendCodeTo(checked.value, false);
+    if (!checked.ok) return;
+    if (isReviewEmail(checked.value)) {
+      setStep({ step: 'password', email: checked.value });
+      setSentNote(`${checked.value} signs in with a password.`);
+    } else sendCodeTo(checked.value, false);
   }
 
   function sendCodeTo(address: string, again: boolean) {
@@ -109,12 +124,14 @@ export function SignInScreen() {
     });
   }
 
-  function signIn(address: string) {
-    const checked = checkCode(code);
+  function signIn(address: string, by: 'code' | 'password' = 'code') {
+    const checked = by === 'code' ? checkCode(code) : checkPassword(password);
     setCheckError(checked.ok ? undefined : checked.error);
     if (!checked.ok || verify.isPending) return;
     verify.mutate(
-      { email: address, code: checked.value },
+      by === 'code'
+        ? { email: address, code: checked.value }
+        : { email: address, password: checked.value },
       {
         onSuccess: ({ userId, firstName }) => {
           if (firstName === null || firstName.trim()) finishSignIn();
@@ -136,6 +153,8 @@ export function SignInScreen() {
     verify.reset();
     setCheckError(undefined);
     setSentNote(undefined);
+    setPassword('');
+    setShowPassword(false);
     setStep({ step: 'email' });
   }
 
@@ -230,6 +249,48 @@ export function SignInScreen() {
                 {sentNote}
               </Text>
             ) : null}
+            <Button label="Use a different email" variant="quiet" onPress={startAgain} fullWidth />
+          </>
+        ) : null}
+
+        {step.step === 'password' ? (
+          <>
+            <Text variant="heading" accessibilityRole="header">
+              Enter your password
+            </Text>
+            <Text variant="body" color="soft">
+              {step.email} signs in with a password.
+            </Text>
+            <Field
+              label="Password"
+              value={password}
+              onChangeText={(text) => {
+                setPassword(text);
+                setCheckError(undefined);
+                verify.reset();
+              }}
+              error={checkError ?? (verify.error ? passwordWords(verify.error) : undefined)}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              textContentType="password"
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={() => signIn(step.email, 'password')}
+            />
+            <Button
+              label="Sign in"
+              loading={verify.isPending}
+              onPress={() => signIn(step.email, 'password')}
+              fullWidth
+            />
+            <Button
+              label={showPassword ? 'Hide password' : 'Show password'}
+              variant="quiet"
+              onPress={() => setShowPassword(!showPassword)}
+              fullWidth
+            />
             <Button label="Use a different email" variant="quiet" onPress={startAgain} fullWidth />
           </>
         ) : null}

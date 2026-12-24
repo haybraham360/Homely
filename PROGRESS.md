@@ -18,7 +18,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 9 Messages and notifications | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Messages list, chat with live updates, unread count, report and block, "Message host" on stay and trip pages, messages kept while offline. Push and booking emails are queued by the database and sent by the `send-notifications` job. Emails stay off until the owner has a domain. `npm run test:live` passes: a third person receives nothing. 488 unit, 570 database, 252 function tests |
 | 10 Hosting and stay import | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Hosting screen for hosts only (bookings, calendar, money, messages), blocking and opening nights, real photos on every stay card and page. `npm run import:stays` with a dry run, tried end to end on the local database: bad rows refused, the second run says unchanged. `docs/runbook.md` for operators. db-reviewer, payments-reviewer, ui-reviewer and security-reviewer findings fixed: payouts in two steps, a pin that stays put, old photos removed. 521 unit, 640 database, 252 function tests |
 | 11 Hardening | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Crash reports with nothing personal, a screen for when one breaks, a time limit on every request, whole journeys (`npm run test:journeys`), a load test with a stand-in for Claude (`npm run test:load`), and a release check for secrets. Targets in docs/11, with what is still open. All five reviewers' findings fixed, except those listed in docs/13 and below. 538 unit (also in three time zones), 695 database, 257 function tests |
-| 12 Launch | Started; most of it waits on the owner | 24 Dec 2026 | Alerts reach operators by push and email, `npm run setup:project`, `npm run check:launch`, support, terms and privacy links (hidden until set). Drafts for the lawyer, the store listing and a step-by-step guide in docs/launch. 567 unit, 729 database, 259 function tests |
+| 12 Launch | Started; most of it waits on the owner | 24 Dec 2026 | Alerts reach operators by push and email, `npm run setup:project`, `npm run check:launch`, support, terms and privacy links (hidden until set). Drafts for the lawyer, the store listing and a step-by-step guide in docs/launch. 571 unit, 729 database, 259 function tests |
 
 ## Carry forward
 
@@ -36,7 +36,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 
 - **Phase 12: start with [docs/launch/README.md](docs/launch/README.md), step 1.** Those are the slow ones: business, Paystack, lawyer, accountant, name.
 - **Phase 12 phone check:** as a host with a paid booking, Hosting shows "Call" and the guest's name, and it opens the phone's dialler. On iPhone, tap Cancel when it asks: no "We couldn't start a call" should show (the same on a trip's Call button).
-- **Phase 12, still to build for the stores:** a safe way for a store reviewer to sign in and finish a booking.
+- **Phase 12, for the stores:** a reviewer can sign in (docs/launch/store-listing.md, "For the reviewer"). Still for you to decide: how they see a finished booking without paying.
 
 - **Phase 2 phone checks** (Account tab, then Component gallery, on an Android phone and an iPhone):
   1. ₦ and "Ṣadé, Ọlá, Ẹ̀gbá" look right in every style, with no clipped tone marks.
@@ -87,7 +87,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 - **Support contact:** the app says "Contact support" from check-in day, and "Contact us" on Hosting. It needs a real phone, WhatsApp or email to show.
 - **Phase 7 phone checks** (after the test keys): pay with a test card and see "Payment received"; close the Paystack page without paying and see "Not paid yet" after a minute; turn on airplane mode on the status screen; on Android, check the return from Paystack opens the status screen once, not twice; with VoiceOver or TalkBack, hear a price change and a phone number error; the largest text size on check-and-pay.
 - **Before launch (security review):** consider a CAPTCHA on sign-in, so nobody can make the app email codes to many addresses.
-- **Phase 6 hosted settings (when the hosted project exists):** set the email code to last 10 minutes (`otp_expiry` 600; the hosted default is an hour, and the app and email say 10 minutes), and set up an email sender of your own, since Supabase's built-in one sends only a few emails an hour.
+- **Phase 6 hosted settings (when the hosted project exists):** turn on "Secure email change" and "Secure password change", with passwords of at least 8 characters (the store reviewer's account has one); set the email code to last 10 minutes (`otp_expiry` 600; the hosted default is an hour, and the app and email say 10 minutes), and set up an email sender of your own, since Supabase's built-in one sends only a few emails an hour.
 - **Phase 6, help, terms and privacy:** the Account tab needs the WhatsApp support number (docs/13 chose a WhatsApp line) and web addresses for the terms and privacy policy (docs/12). Host accounts can't be deleted in the app; their message says "Contact the Homely team", which needs that contact.
 - **Phase 6 phone checks** (Account tab, Sign in; codes arrive in the Mac's test inbox at http://127.0.0.1:54324):
   1. Sign in with any email, type the code, give a first name, and land back on Account.

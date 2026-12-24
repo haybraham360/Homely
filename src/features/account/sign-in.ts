@@ -17,6 +17,20 @@ export function checkEmail(text: string): Checked {
     : { ok: false, error: 'Enter your email address, like ada@example.com.' };
 }
 
+/**
+ * App stores check the app with an account of ours, and can't read its emails. That one address is
+ * asked for a password instead. It isn't secret; the password is, and never in the app.
+ */
+export function isReviewEmail(email: string): boolean {
+  const review = process.env.EXPO_PUBLIC_REVIEW_EMAIL?.trim().toLowerCase();
+  return Boolean(review) && email === review;
+}
+
+export function checkPassword(text: string): Checked {
+  const value = text.trim();
+  return value ? { ok: true, value } : { ok: false, error: 'Enter the password.' };
+}
+
 export function checkCode(text: string): Checked {
   const value = text.replace(/\s+/g, '');
   return /^\d{6}$/.test(value)
@@ -64,6 +78,19 @@ export function signInWords(code: SignInErrorCode): string {
     case 'unavailable':
       return "Signing in isn't working right now. Try again in a minute.";
   }
+}
+
+/** The password step has its own words: there is no code to look for. */
+export function passwordWords(error: unknown): string {
+  const { code } = (error ?? {}) as { code?: unknown };
+  // A closed account answers user_banned.
+  if (code === 'invalid_credentials' || code === 'user_banned') {
+    return "That password didn't work. Check it, and try again.";
+  }
+  const known = signInErrorCode(error);
+  return known === 'too_many'
+    ? 'Too many tries. Wait a while, then try again.'
+    : signInWords(known);
 }
 
 /** Seconds until another code may be sent. */

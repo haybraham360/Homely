@@ -69,6 +69,7 @@ Claude Code can do most of this with you, but only when you ask for each step.
 - [ ] `npm run check` and `npm run check:release`, then the security review
 - [ ] Our team, then 20 to 50 invited guests, then Android over several days, then iPhone
 - [ ] [The store listing](store-listing.md) has the words and the privacy answers
+- [ ] Open the store reviewer's account just before sending the app in, and close it after ("For the reviewer" there)
 
 ## Every day after that
 

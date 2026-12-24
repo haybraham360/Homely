@@ -5,12 +5,19 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { ReactNode } from 'react';
 
 import { cancelSignIn, finishSignIn, settleSignIn } from '../account/after-sign-in';
-import { fetchFirstName, saveFirstName, sendCode, verifyCode } from '../account/api';
+import {
+  fetchFirstName,
+  saveFirstName,
+  sendCode,
+  signInWithPassword,
+  verifyCode,
+} from '../account/api';
 import { SignInScreen } from '../account/sign-in-screen';
 
 jest.mock('../account/api', () => ({
   sendCode: jest.fn(),
   verifyCode: jest.fn(),
+  signInWithPassword: jest.fn(),
   fetchFirstName: jest.fn(),
   saveFirstName: jest.fn(),
 }));
@@ -96,6 +103,64 @@ it('a new person is asked for a first name first', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(finishSignIn).toHaveBeenCalledTimes(1));
   expect(saveName).toHaveBeenCalledWith('user-1', 'Ọlá');
+});
+
+describe('the store reviewer, who cannot read our emails', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_REVIEW_EMAIL = 'Reviewer@homely.test';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_REVIEW_EMAIL;
+  });
+  async function type(email: string) {
+    await render(<SignInScreen />, { wrapper: wrap });
+    await fireEvent.changeText(screen.getByLabelText('Email'), email);
+    await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  }
+
+  it('is asked for a password, and no code is sent', async () => {
+    jest.mocked(signInWithPassword).mockResolvedValue('user-r');
+    await type(' reviewer@homely.test');
+    const box = await screen.findByLabelText('Password');
+    expect(box.props.secureTextEntry).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show password' }));
+    expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByText('Enter the password.')).toBeTruthy();
+    expect(signInWithPassword).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText(/^Password/), ' abc-def ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(finishSignIn).toHaveBeenCalledTimes(1));
+    expect(signInWithPassword).toHaveBeenCalledWith('reviewer@homely.test', 'abc-def');
+  });
+
+  it('is told when the password is wrong, and can go back', async () => {
+    jest.mocked(signInWithPassword).mockRejectedValue({ code: 'invalid_credentials' });
+    await type('reviewer@homely.test');
+    await fireEvent.changeText(await screen.findByLabelText('Password'), 'nope');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(
+      await screen.findByText("That password didn't work. Check it, and try again."),
+    ).toBeTruthy();
+    expect(finishSignIn).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Use a different email' }));
+    expect(screen.getByLabelText('Email')).toBeTruthy();
+  });
+
+  it('is told to wait after too many tries, with nothing about codes', async () => {
+    jest.mocked(signInWithPassword).mockRejectedValue({ code: 'over_request_rate_limit' });
+    await type('reviewer@homely.test');
+    await fireEvent.changeText(await screen.findByLabelText('Password'), 'nope');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Too many tries. Wait a while, then try again.')).toBeTruthy();
+  });
+
+  it('everyone else still gets a code', async () => {
+    await type('ada@example.com');
+    expect(await screen.findByText('Check your email')).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+  });
 });
 
 it('offline says so in plain words', async () => {

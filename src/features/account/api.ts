@@ -27,6 +27,13 @@ export async function verifyCode(email: string, token: string): Promise<string> 
   return data.user.id;
 }
 
+/** Only for the store reviewer's account (docs/13): nobody else has a password. */
+export async function signInWithPassword(email: string, password: string): Promise<string> {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return data.user.id;
+}
+
 export async function fetchFirstName(userId: string): Promise<string> {
   const { data, error } = await supabase
     .from('profiles')

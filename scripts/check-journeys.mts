@@ -6,6 +6,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/database.types.ts';
 import { addDays, todayInLagos } from '../supabase/functions/_shared/dates.ts';
 import { API, localKeys, sql, startFunctions } from './local-stack.mts';
+import { closeReviewer, openReviewer } from './reviewer-account.ts';
+import { target } from './target.mts';
 
 const KEY = localKeys().publishable;
 const MAIL = 'http://127.0.0.1:54324/api/v1';
@@ -18,12 +20,8 @@ function check(ok: boolean, what: string) {
 }
 
 type Person = { db: SupabaseClient<Database>; id: string; token: string };
-/** Signs in with the emailed code, as the app does. */
-async function signIn(name: string): Promise<Person> {
-  const email = `journey-${name}-${stamp}@test.homely`;
-  const db = createClient<Database>(API, KEY, { auth: { persistSession: false } });
-  const asked = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  if (asked.error) throw new Error(`no code for ${name}: ${asked.error.message}`);
+/** The code in the newest email to this address. */
+async function emailedCode(email: string): Promise<string> {
   for (let i = 0; i < 20; i++) {
     const found = await fetch(`${MAIL}/search?query=${encodeURIComponent(`to:${email}`)}`);
     const { messages } = (await found.json()) as { messages: { ID: string }[] };
@@ -31,16 +29,26 @@ async function signIn(name: string): Promise<Person> {
       const mail = (await (await fetch(`${MAIL}/message/${messages[0].ID}`)).json()) as {
         Text: string;
       };
-      const token = /\b\d{6}\b/.exec(mail.Text)?.[0];
-      if (!token) throw new Error('the email has no code');
-      const { data, error } = await db.auth.verifyOtp({ email, token, type: 'email' });
-      if (error || !data.session) throw new Error(`the code was refused for ${name}`);
-      await db.from('profiles').update({ first_name: name }).eq('id', data.session.user.id);
-      return { db, id: data.session.user.id, token: data.session.access_token };
+      const code = /\b\d{6}\b/.exec(mail.Text)?.[0];
+      if (!code) throw new Error('the email has no code');
+      return code;
     }
     await wait(250);
   }
   throw new Error('the email never came');
+}
+
+/** Signs in with the emailed code, as the app does. */
+async function signIn(name: string): Promise<Person> {
+  const email = `journey-${name}-${stamp}@test.homely`;
+  const db = createClient<Database>(API, KEY, { auth: { persistSession: false } });
+  const asked = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (asked.error) throw new Error(`no code for ${name}: ${asked.error.message}`);
+  const token = await emailedCode(email);
+  const { data, error } = await db.auth.verifyOtp({ email, token, type: 'email' });
+  if (error || !data.session) throw new Error(`the code was refused for ${name}`);
+  await db.from('profiles').update({ first_name: name }).eq('id', data.session.user.id);
+  return { db, id: data.session.user.id, token: data.session.access_token };
 }
 
 async function call(name: string, body: object, token?: string) {
@@ -190,6 +198,67 @@ try {
     p_out: checkOut,
   });
   check(again.data === true, 'and the dates are free again');
+
+  console.log('A store reviewer signs in with a password');
+  const admin = createClient<Database>(API, target().key, { auth: { persistSession: false } });
+  const email = `journey-reviewer-${stamp}@test.homely`;
+  const phone = () => createClient<Database>(API, KEY, { auth: { persistSession: false } });
+  const enter = (password: string) => phone().auth.signInWithPassword({ email, password });
+  const first = await openReviewer(admin, email);
+  const inside = phone();
+  const entered = await inside.auth.signInWithPassword({ email, password: first });
+  const profile = await inside.from('profiles').select('first_name').single();
+  check(!entered.error && profile.data?.first_name === 'Reviewer', 'in, with a name already');
+  const roles = await inside.from('user_roles').select('role');
+  check(roles.data?.length === 0, 'as an ordinary guest');
+  const second = await openReviewer(admin, email);
+  check(
+    (await enter(first)).error?.code === 'invalid_credentials',
+    'an old password stops working',
+  );
+  check(!(await enter(second)).error, 'the new one works');
+  await closeReviewer(admin, email);
+  check(Boolean((await enter(second)).error), 'closed: no password works');
+  // Supabase still sends a closed account a code, so try the code itself.
+  const late = phone();
+  const asked = await late.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  const tried = asked.error
+    ? asked
+    : await late.auth.verifyOtp({ email, token: await emailedCode(email), type: 'email' });
+  console.log(
+    `       (code: ${asked.error?.code ?? 'sent'}, used: ${tried.error?.code ?? 'ACCEPTED'})`,
+  );
+  const stillIn = (await late.auth.getSession()).data.session;
+  check(Boolean(tried.error) && !stillIn, 'nor does an emailed code');
+  check(
+    Boolean((await inside.auth.refreshSession()).error),
+    'and a phone still signed in is let go',
+  );
+  const third = await openReviewer(admin, email);
+  const { data: back } = await inside.auth.signInWithPassword({ email, password: third });
+  const gone = await call('delete-account', {}, back.session?.access_token);
+  check(gone.status === 200, 'the reviewer can delete the account');
+  const fourth = await openReviewer(admin, email);
+  check(!(await enter(fourth)).error, 'and opening it again makes a new one');
+  sql(
+    `insert into user_roles (user_id, role) select id, 'operator' from auth.users where email = '${email}'`,
+  );
+  const why = (run: Promise<unknown>) =>
+    run.then(
+      () => 'allowed',
+      (e: Error) => e.message,
+    );
+  check(
+    (await why(openReviewer(admin, email))).includes('has the operator role'),
+    'never opened with extra rights',
+  );
+  check((await why(closeReviewer(admin, email))) === 'allowed', 'but always closed');
+  const real = `journey-Ada-${stamp}@test.homely`;
+  const both = [await why(openReviewer(admin, real)), await why(closeReviewer(admin, real))];
+  check(
+    both.every((w) => w.includes('belongs to someone else')),
+    "a real guest's account is never touched",
+  );
 } catch (e) {
   failed++;
   console.log('  FAIL', (e as Error).message);
