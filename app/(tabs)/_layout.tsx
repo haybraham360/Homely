@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
+import { useUnreadTotal } from '@/features/messages/hooks';
 import { colors, fonts } from '@/theme';
 import { Icon, type IconName } from '@/ui/icon';
 import { Text } from '@/ui/text';
@@ -34,6 +35,7 @@ function tab(title: string, icon: IconName) {
 }
 
 export default function TabsLayout() {
+  const unread = useUnreadTotal();
   return (
     <Tabs
       screenOptions={{
@@ -46,7 +48,15 @@ export default function TabsLayout() {
       <Tabs.Screen name="(explore)" options={tab('Explore', 'search')} />
       <Tabs.Screen name="saved" options={tab('Saved', 'heart')} />
       <Tabs.Screen name="trips" options={tab('Trips', 'briefcase')} />
-      <Tabs.Screen name="messages" options={tab('Messages', 'message-square')} />
+      <Tabs.Screen
+        name="messages"
+        options={{
+          ...tab('Messages', 'message-square'),
+          tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.indigo, color: colors.white },
+          tabBarAccessibilityLabel: unread > 0 ? `Messages, ${unread} unread` : 'Messages',
+        }}
+      />
       <Tabs.Screen name="account" options={tab('Account', 'user')} />
     </Tabs>
   );

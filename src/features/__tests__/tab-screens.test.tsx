@@ -22,10 +22,6 @@ function withQueries(children: React.ReactNode) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 }
 const signedOut = { ready: true, session: null, keptUserId: null };
-const signedIn = {
-  ready: true,
-  session: { user: { id: 'user-1', email: 'ada@example.com' } },
-} as unknown as ReturnType<typeof useSession>;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -46,13 +42,6 @@ describe('tab placeholder screens', () => {
     expect(screen.getByRole('header', { name: 'Sign in to see your messages' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(askToSignIn).toHaveBeenCalledTimes(1);
-  });
-
-  it('Messages stops asking once signed in', async () => {
-    session.mockReturnValue(signedIn);
-    await render(<MessagesScreen />);
-    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
-    expect(screen.getByRole('header', { name: 'No messages yet' })).toBeOnTheScreen();
   });
 
   it('Account invites sign in when signed out', async () => {

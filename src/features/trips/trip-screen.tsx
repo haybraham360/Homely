@@ -9,6 +9,7 @@ import { AccessibilityInfo, StyleSheet, View, type ScrollView } from 'react-nati
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { PaymentStatusScreen } from '@/features/booking/payment-status-screen';
+import { MessageHost } from '@/features/messages/message-host';
 import { priceLines } from '@/features/booking/present';
 import { clock } from '@/features/stay/present';
 import { formatDateRange, nightsBetween, todayInLagos } from '@/lib/dates';
@@ -197,7 +198,10 @@ function Details({
       </View>
 
       {arrival ? (
-        <Arriving arrival={arrival} host={stay?.host_first_name ?? 'your host'} />
+        <>
+          <Arriving arrival={arrival} host={stay?.host_first_name ?? 'your host'} />
+          <MessageHost listingId={trip.listing_id} host={stay?.host_first_name ?? 'your host'} />
+        </>
       ) : trip.status === 'confirmed' ? (
         <Notice
           tone="warning"

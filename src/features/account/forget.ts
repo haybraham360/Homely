@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { clearRecent } from '@/features/search/recent';
+import { forgetUnsent } from '@/features/messages/unsent';
 import { forgetTrips } from '@/features/trips/stored';
 
 import { useSession } from './session';
@@ -11,6 +12,7 @@ export async function forgetThisPhone(client: QueryClient): Promise<void> {
   client.clear();
   await clearRecent().catch(() => {});
   await forgetTrips();
+  await forgetUnsent();
 }
 
 /**
@@ -27,8 +29,11 @@ export function ForgetOnSignOut() {
     if (keptUserId) last.current = keptUserId;
     else if (ready) last.current = null;
     if (before && last.current !== before) void forgetThisPhone(client);
-    // Opened with nobody signed in: an address left behind must not stay.
-    else if (ready && !keptUserId) void forgetTrips();
+    // Opened with nobody signed in: an address or message left behind must not stay.
+    else if (ready && !keptUserId) {
+      void forgetTrips();
+      void forgetUnsent();
+    }
   }, [ready, keptUserId, client]);
   return null;
 }

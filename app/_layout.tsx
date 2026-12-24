@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ForgetOnSignOut } from '@/features/account/forget';
+import { MessagesLive } from '@/features/messages/hooks';
 import { QueryProvider } from '@/lib/query';
 import { fontFiles } from '@/theme';
 
@@ -26,6 +27,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <QueryProvider>
         <ForgetOnSignOut />
+        <MessagesLive />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false }}>
           {/* A sheet over whatever the person was doing (docs/07, Sign in). */}

@@ -7,7 +7,7 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import * as Network from 'expo-network';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 // Phones only: on the web TanStack watches the browser itself, and on the server there is nothing to watch.
@@ -21,6 +21,15 @@ if (Platform.OS !== 'web')
     );
     return () => subscription.remove();
   });
+
+/** Whether the phone has a connection, as it changes. */
+export function useOnline(): boolean {
+  return useSyncExternalStore(
+    (listener) => onlineManager.subscribe(listener),
+    () => onlineManager.isOnline(),
+    () => true,
+  );
+}
 
 function onAppStateChange(status: AppStateStatus) {
   if (Platform.OS !== 'web') focusManager.setFocused(status === 'active');

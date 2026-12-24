@@ -287,7 +287,7 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   'signed out can run exactly the expected functions');
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
             where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['block_dates', 'can_message', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'quote_booking', 'refund_rules', 'sample_ok',
+  array['block_dates', 'can_message', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'my_conversations', 'quote_booking', 'refund_rules', 'sample_ok',
         'search_listings', 'start_conversation', 'unavailable_nights'],
   'signed in can run exactly the expected functions');
 

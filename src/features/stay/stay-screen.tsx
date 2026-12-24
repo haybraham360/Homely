@@ -19,6 +19,8 @@ import { EmptyState } from '@/ui/empty-state';
 import { FeatureRow } from '@/ui/feature-row';
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
+import { MessageHost } from '@/features/messages/message-host';
+import { ReportSheet } from '@/features/messages/report-sheet';
 import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { IconButton } from '@/ui/icon-button';
 import { Notice } from '@/ui/notice';
@@ -199,6 +201,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
   const photos: Photo[] =
     stay.photos.length > 0 ? stay.photos.map(() => ({ uri: null })) : [{ uri: null }];
   const host = stay.host?.first_name ?? null;
+  const [reporting, setReporting] = useState(false);
   const longDescription = descriptionLines > DESCRIPTION_LINES;
 
   function openCalendar() {
@@ -296,6 +299,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
               <Text variant="heading">Hosted by {host}</Text>
             </View>
           ) : null}
+          {host ? <MessageHost listingId={stay.id} host={host} /> : null}
 
           <View style={styles.gap}>
             <View>
@@ -389,6 +393,17 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
               From check-in day, contact support to cancel.
             </Text>
           </Section>
+
+          <Button
+            label="Report this stay"
+            icon="flag"
+            variant="quiet"
+            fullWidth
+            onPress={() => {
+              if (session) setReporting(true);
+              else askToSignIn();
+            }}
+          />
         </View>
       </ScrollView>
 
@@ -401,6 +416,16 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
         loading={dates !== null && !isTaken && !quoteError && quote.isFetching}
         note={barNote}
       />
+
+      {session ? (
+        <ReportSheet
+          visible={reporting}
+          onClose={() => setReporting(false)}
+          userId={session.user.id}
+          target={{ listing_id: stay.id }}
+          title="Report this stay"
+        />
+      ) : null}
 
       <EditorSheet
         visible={picking}

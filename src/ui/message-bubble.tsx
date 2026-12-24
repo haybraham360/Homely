@@ -6,7 +6,7 @@ import { Button } from './button';
 import { Icon } from './icon';
 import { Text } from './text';
 
-export type MessageStatus = 'sending' | 'sent' | 'failed';
+export type MessageStatus = 'sending' | 'waiting' | 'sent' | 'failed';
 
 type Props = {
   text: string;
@@ -21,7 +21,12 @@ type Props = {
 
 /** One chat message. A failed message stays on screen with "Try again". */
 export function MessageBubble({ text, mine, senderName, time, status = 'sent', onRetry }: Props) {
-  const statusWords = status === 'sending' ? 'Sending' : status === 'failed' ? 'Not sent' : time;
+  const statusWords = {
+    sending: 'Sending',
+    waiting: "Sends when you're back online",
+    failed: 'Not sent',
+    sent: time,
+  }[status];
 
   return (
     <View style={[styles.wrap, mine ? styles.mineWrap : styles.theirsWrap]}>

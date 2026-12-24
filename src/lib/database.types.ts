@@ -1201,6 +1201,25 @@ export type Database = {
           title: string;
         }[];
       };
+      my_conversations: {
+        Args: { p_conversation?: string };
+        Returns: {
+          booked: boolean;
+          can_send: boolean;
+          i_am_host: boolean;
+          i_blocked: boolean;
+          id: string;
+          last_body: string;
+          last_is_mine: boolean;
+          last_message_at: string;
+          listing_area: string;
+          listing_id: string;
+          listing_title: string;
+          other_first_name: string;
+          other_id: string;
+          unread: number;
+        }[];
+      };
       open_refund: {
         Args: { p_provider_id: string; p_transaction_reference: string };
         Returns: {

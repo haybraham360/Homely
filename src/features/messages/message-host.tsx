@@ -1,0 +1,40 @@
+// "Message Ngozi" on the stay and trip pages: opens the one chat about that stay (docs/09).
+import { useMutation } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { View } from 'react-native';
+
+import { askToSignIn } from '@/features/account/after-sign-in';
+import { useSession } from '@/features/account/session';
+import { space } from '@/theme';
+import { Button } from '@/ui/button';
+import { Notice } from '@/ui/notice';
+
+import { startConversation, StartError } from './api';
+import { startWords } from './present';
+
+export function MessageHost({ listingId, host }: { listingId: string; host: string }) {
+  const { session } = useSession();
+  const start = useMutation({
+    networkMode: 'always',
+    mutationFn: () => startConversation(listingId),
+    onSuccess: (id) => router.push({ pathname: '/chat/[id]', params: { id } }),
+  });
+  const code = start.error instanceof StartError ? start.error.code : 'unavailable';
+  return (
+    <View style={{ gap: space.m }}>
+      <Button
+        label={`Message ${host}`}
+        icon="message-square"
+        variant="quiet"
+        fullWidth
+        loading={start.isPending}
+        onPress={() => {
+          if (start.isPending) return;
+          if (session) start.mutate();
+          else askToSignIn(() => start.mutate());
+        }}
+      />
+      {start.error ? <Notice tone="error" messages={startWords(code)} /> : null}
+    </View>
+  );
+}
