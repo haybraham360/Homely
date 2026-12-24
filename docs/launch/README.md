@@ -45,6 +45,7 @@ Claude Code can do most of this with you, but only when you ask for each step.
 - [ ] Follow "hosted project" in PROGRESS.md: email code time, email sender, exposed schemas, the address header for search limits
 - [ ] `npm run setup:project -- --project <name>` loads places, tags and holidays
 - [ ] Give yourself the operator role (docs/runbook.md), sign in on a phone and turn on notifications
+- [ ] Run `select clean_up();` once in the SQL editor. It should answer with counts and no warning about the sign-in log
 - [ ] Try restoring a backup, into a different project
 - [ ] Turn bookings off and on again (docs/runbook.md), and check that the app says so
 - [ ] Load test the search
