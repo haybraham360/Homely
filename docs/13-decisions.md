@@ -42,6 +42,10 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **24 December 2026 (Phase 11): crash reports go to our own database, not to an outside service.** It costs nothing, works in Expo Go, and nothing personal leaves for another company. It covers crashes in our JavaScript. Crashes in the phone's own code show in Google Play Console and App Store Connect, which are free with those accounts. A service such as Sentry can replace it later if the reports aren't enough.
+- **24 December 2026 (Phase 11): every request from the app to the database gives up after 20 seconds**, so a weak network ends in "Try again" and not in endless loading.
+- **24 December 2026 (Phase 11): whole journeys are tested through the server, not by tapping a phone, for now.** docs/11 names Maestro, which needs a development build (the owner's Expo account) and a phone or simulator. This computer has neither, nor the disk space. Screens keep their own tests, and the phone checks in PROGRESS.md cover the rest.
+
 - **24 December 2026 (Phase 10 reviews): paying a host takes two steps.** `start_payout()` claims it before any money moves, `mark_payout_paid()` records it after, so two people can't both pay and a transfer is never lost when the booking is cancelled in between. Payouts can also be held, released as an agreed share, or reopened. `refund_completed_stay()` covers a refund after the stay, which cancelling can't. Hosts can't read our notes.
 - **24 December 2026 (Phase 10 reviews): the public pin stays put** while it is still 200 to 400 metres from the corrected place. A new random pin for each small correction would slowly give the real one away.
 - **24 December 2026 (Phase 10 reviews): no blurred preview while photos load, for now.** docs/06 asks for one. It needs another library and a new column, so it waits; the small photo loads first.

@@ -3,6 +3,43 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      app_crashes: {
+        Row: {
+          app_version: string;
+          fingerprint: string;
+          first_seen: string;
+          kind: string;
+          last_seen: string;
+          platform: string;
+          screen: string;
+          stack: string;
+          times: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          app_version: string;
+          fingerprint: string;
+          first_seen?: string;
+          kind: string;
+          last_seen?: string;
+          platform: string;
+          screen: string;
+          stack: string;
+          times?: number;
+        };
+        Update: {
+          app_version?: string;
+          fingerprint?: string;
+          first_seen?: string;
+          kind?: string;
+          last_seen?: string;
+          platform?: string;
+          screen?: string;
+          stack?: string;
+          times?: number;
+        };
+        Relationships: [];
+      };
       app_settings: {
         Row: {
           allow_sample_listings: boolean;
@@ -1461,6 +1498,16 @@ export type Database = {
       reopen_payout: {
         Args: { p_code: string; p_reason: string };
         Returns: Database['public']['Enums']['payout_status'];
+      };
+      report_crash: {
+        Args: {
+          p_app_version: string;
+          p_kind: string;
+          p_platform: string;
+          p_screen: string;
+          p_stack: string;
+        };
+        Returns: undefined;
       };
       sample_ok: { Args: { p_is_sample: boolean }; Returns: boolean };
       search_listings: {

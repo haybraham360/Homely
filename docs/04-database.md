@@ -9,6 +9,7 @@
 | Settings | `app_settings` (always one row), `tax_rules` |
 | People | `profiles`, `user_roles`, `push_tokens`, `user_blocks` |
 | Search | `places`, `tags`, `calendar_events`, `search_logs`, `rate_limits` |
+| Running it | `app_crashes` |
 | Stays | `listings`, `listing_private`, `listing_vetting` (proof of permission, consent date, who checked; operators only), `listing_photos`, `listing_blocks`, `saved_listings` |
 | Bookings | `bookings`, `payments`, `payment_events`, `refunds`, `payouts` |
 | Messages | `conversations`, `messages`, `reports` |

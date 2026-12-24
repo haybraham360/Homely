@@ -147,6 +147,7 @@ The database log gets this every hour while something is wrong. It holds counts 
 | `refunds_failed` | Paystack said it failed | Look in the dashboard for a later refund or transfer to this guest. If there is none, arrange it with them. Then record it: `select settle_refund_by_hand('<refund id>', 'TRF_...');` |
 | `paid_out_then_cancelled` | A booking was cancelled after its host was paid | See "Cancel for a host" |
 | `payouts_not_recorded` | A payout was started over a day ago and never recorded | See `payout_already_started` above |
+| `app_crashes` | A new kind of crash in the last day | `select * from app_crashes order by last_seen desc;` and pass it to whoever looks after the code |
 | `payouts_to_decide` | A guest cancelled late and nobody has decided the host's share | See "A guest cancelled late" |
 
 To find the bookings:

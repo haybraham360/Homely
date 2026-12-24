@@ -50,3 +50,29 @@ Set the phone to Lagos, London and Los Angeles. A stay on 25–27 December must 
 
 ## By hand on real phones
 One low-cost Android phone, one iPhone. Slow network, largest text, screen reader, and a dropped connection in the middle of paying.
+
+## Checks run by hand (Phase 11)
+
+| Command | What it does | When |
+|---|---|---|
+| `npm run test:journeys` | Journeys 1 to 3 above, against the real local database, sign-in and functions. The payment is recorded without calling Paystack | After changing booking, messages or hosting |
+| `npm run test:load` | 20 people searching without a pause, with a stand-in for Claude | After changing search |
+| `npm run test:live` | Two people chatting live, and a third who gets nothing | After changing messages |
+| `npm run check:release` | Builds the release bundles, and looks for development screens and secret keys | Before a release |
+
+All four need `npm run db:start`, except the last.
+
+## Measured against the targets (24 December 2026)
+
+| Target (docs/01) | Measured | Still to check |
+|---|---|---|
+| Search, middle: under 2.5 s on 4G | 1.0 s with 20 people at once. Our part is 0.03 s; the rest is the stand-in, set to 0.6 to 1.4 s | Real Claude times (`npm run evals`, needs budget), a real phone network, and the hosted project |
+| Search, slowest 5%: under 6 s | 2.4 s, the same with 60 people at once | The same |
+| Search test cases right | Not measured | Needs budget for `npm run evals` |
+| Opens to a search box in under 3 s | Not measured | A development build on a mid-range Android phone |
+| Double bookings: zero | Zero, in tests with two connections at the same moment | Nothing |
+| Paid but not confirmed or refunded within 1 hour: zero | Covered by the reconcile job's tests | Paystack's test account |
+
+With 3,000 stays, the database answered three heavy searches in 0.04, 0.05 and 0.11 seconds.
+
+**The hosted functions server must be load tested too.** The one on this computer puts everyone through a single worker and restarts it under load, which held searches up for 5 seconds and more. Ours needs about 0.3 ms of processor time a search, so the hosted server's limits should be far away, but that is not proven until it is tried.
