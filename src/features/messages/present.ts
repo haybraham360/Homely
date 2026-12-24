@@ -28,12 +28,14 @@ export type Message = {
 };
 
 /** Why a message will not go by itself. Null while it waits its turn or a connection. */
-export type Problem = 'refused' | 'too_many' | 'unavailable';
+export type Problem = 'refused' | 'unavailable';
 export type Unsent = {
   id: string;
   conversation_id: string;
   body: string;
   problem: Problem | null;
+  /** Sent at least once with no answer. */
+  tried?: boolean;
 };
 
 export const MESSAGE_MAX = 2000;
@@ -96,8 +98,6 @@ export function problemWords(problem: Problem): string {
   switch (problem) {
     case 'refused':
       return "This message can't be sent. You can no longer message this person here.";
-    case 'too_many':
-      return 'You sent many messages in a short time. Wait a minute, then try again.';
     case 'unavailable':
       return "We couldn't send this message. Try again in a moment.";
   }
@@ -136,7 +136,7 @@ export function closedWords(c: Conversation): string | null {
   if (c.can_send) return null;
   if (c.other_first_name === null)
     return 'This account was deleted, so you can no longer write here.';
-  if (c.i_blocked) return `You blocked ${nameOf(c)}. Unblock to write again.`;
+  if (c.i_blocked) return `You blocked ${nameOf(c)}.`;
   return 'You can no longer write in this chat.';
 }
 

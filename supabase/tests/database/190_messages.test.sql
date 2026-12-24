@@ -1,6 +1,6 @@
 -- Chat rules (docs/09): limits, blocking both ways, unread counts, paused and sample stays.
 begin;
-select plan(36);
+select plan(44);
 
 create temp table t as
 select tests.create_user('host-m@test.homely', 'Ngozi') as host,
@@ -49,7 +49,7 @@ update conversations set host_read_at = now() - interval '1 hour' where id = (se
 select tests.as_user((select host from t));
 select is((select unread || ' / ' || last_body || ' / ' || other_first_name || ' / ' || i_am_host from my_conversations()),
   '1 / Is there parking? / Ada / true', 'the host sees one unread message, who sent it and what it says');
-select mark_read((select id from chat));
+select mark_read((select id from chat), '11111111-1111-4111-8111-111111111111');
 select is((select unread from my_conversations()), 0, 'opening the chat marks it read');
 select tests.as_admin();
 
@@ -61,6 +61,30 @@ select is((select count(*)::int from messages), 0, 'and reads no messages');
 select tests.as_admin();
 select tests.as_anon();
 select throws_ok('select * from my_conversations()', '42501', null, 'signed out cannot list chats');
+select tests.as_admin();
+
+-- Only up to what was shown.
+insert into messages (id, conversation_id, sender_id, body, created_at)
+  select '22222222-2222-4222-8222-222222222222', id, guest, 'newer', now() + interval '1 second' from chat, t;
+select tests.as_user((select other from t));
+select mark_read((select id from chat), '22222222-2222-4222-8222-222222222222');
+select tests.as_admin();
+select tests.as_user((select host from t));
+select is((select unread from my_conversations()), 1, 'a stranger cannot mark a chat read');
+select mark_read((select id from chat), '11111111-1111-4111-8111-111111111111');
+select is((select unread from my_conversations()), 1, 'a message not shown yet stays unread');
+select mark_read((select id from chat), '22222222-2222-4222-8222-222222222222');
+select is((select unread from my_conversations()), 0, 'until it is');
+select throws_ok('select guest_read_at from conversations', '42501', null, 'nobody sees when the other person read');
+select tests.as_admin();
+delete from messages where id = '22222222-2222-4222-8222-222222222222';
+update conversations set last_message_at = now();
+
+-- Size.
+select tests.as_user((select guest from t));
+select throws_ok($$ insert into messages (conversation_id, sender_id, body) select id, guest, 'a' || repeat(' ', 2000) from chat, t $$,
+  '23514', null, 'spaces count towards the limit');
+select throws_ok($$ insert into messages (conversation_id, sender_id, body) select id, guest, E'\n\n' from chat, t $$, '23514', null, 'a message of blank lines is refused');
 select tests.as_admin();
 
 -- An older message that finishes late does not move the chat back.
@@ -113,6 +137,14 @@ select tests.as_user((select guest from t));
 insert into messages (conversation_id, sender_id, body) select id, guest, 'n' || n from chat, t, generate_series(1, 30) n;
 select throws_ok($$ insert into messages (conversation_id, sender_id, body) select id, guest, 'n31' from chat, t $$,
   'too_many_messages', 'the 31st message in a minute is refused');
+select throws_ok($$ insert into messages (id, conversation_id, sender_id, body) select '11111111-1111-4111-8111-111111111111', id, guest, 'x' from chat, t $$,
+  '23505', null, 'at the limit, a retry of a delivered message still says it was delivered');
+select tests.as_admin();
+select tests.as_user((select other from t));
+select throws_ok($$ insert into messages (conversation_id, sender_id, body) select id, guest, 'x' from chat, t $$,
+  '42501', null, 'a stranger cannot tell that someone is at their limit');
+select tests.as_admin();
+select tests.as_user((select guest from t));
 insert into reports (reporter_id, conversation_id, reason) select guest, id, 'Asked me to pay outside' from chat, t, generate_series(1, 20);
 select throws_ok($$ insert into reports (reporter_id, conversation_id, reason) select guest, id, 'Again' from chat, t $$,
   'too_many_reports', 'the 21st report in a day is refused');

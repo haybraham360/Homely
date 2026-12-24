@@ -30,8 +30,8 @@ select is((select first_name = '' and phone is null from profiles where id = (se
 select tests.as_user((select gone from t));
 select throws_ok($$ insert into saved_listings (user_id, listing_id) values ((select gone from t), (select listing from t)) $$,
   '42501', null, 'a deleted account cannot save a stay');
-select throws_ok($$ insert into push_tokens (token, user_id) values ('token-g', (select gone from t)) $$,
-  '42501', null, 'a deleted account cannot add a push token');
+select throws_ok($$ select register_push_token('ExponentPushToken[token-gone]') $$,
+  'sign_in_required', 'a deleted account cannot add a push token');
 select throws_ok($$ insert into user_blocks (blocker_id, blocked_id) values ((select gone from t), (select live from t)) $$,
   '42501', null, 'a deleted account cannot block anyone');
 select throws_ok($$ insert into reports (reporter_id, listing_id, reason) values ((select gone from t), (select listing from t), 'A report') $$,
@@ -43,7 +43,7 @@ update profiles set last_name = 'Okafor' where id = (select live from t);
 select is((select last_name from profiles where id = (select live from t)), 'Okafor', 'a live account edits its name');
 select lives_ok($$ insert into saved_listings (user_id, listing_id) values ((select live from t), (select listing from t)) $$,
   'a live account saves a stay');
-select lives_ok($$ insert into push_tokens (token, user_id) values ('token-l', (select live from t)) $$,
+select lives_ok($$ select register_push_token('ExponentPushToken[token-live]') $$,
   'a live account adds a push token');
 select lives_ok($$ insert into reports (reporter_id, listing_id, reason) values ((select live from t), (select listing from t), 'A report') $$,
   'a live account sends a report');

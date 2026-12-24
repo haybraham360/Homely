@@ -1,4 +1,6 @@
 // Reading and writing chats. Row level security decides who may; this only asks.
+import { onlineManager } from '@tanstack/react-query';
+
 import { supabase } from '@/lib/supabase';
 
 import type { Conversation, Message, Problem, StartErrorCode, Unsent } from './present';
@@ -6,6 +8,13 @@ import type { Conversation, Message, Problem, StartErrorCode, Unsent } from './p
 const COLUMNS = 'id, conversation_id, sender_id, body, created_at';
 export const PAGE = 40;
 const SEND_TIMEOUT_MS = 20_000;
+
+/** Gives up waiting after a while, so a button never spins for ever. */
+function limited(): AbortSignal {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), SEND_TIMEOUT_MS);
+  return stop.signal;
+}
 
 export async function fetchConversations(): Promise<Conversation[]> {
   const { data, error } = await supabase.rpc('my_conversations');
@@ -59,20 +68,24 @@ export async function sendMessage(userId: string, m: Unsent): Promise<SendResult
       .abortSignal(stop.signal)
       .single();
     if (!error) return { sent: data };
-    // An earlier try got through and its answer was lost.
-    if (error.code === '23505') {
+    // An earlier try may have got through and its answer been lost. After a block, the access
+    // rule answers before the duplicate check does.
+    if (error.code === '23505' || error.code === '42501') {
       const { data: already } = await supabase
         .from('messages')
         .select(COLUMNS)
         .eq('id', m.id)
         .abortSignal(stop.signal)
         .maybeSingle();
-      return already ? { sent: already } : { later: true };
+      if (already) return { sent: already };
+      if (error.code === '42501' && status !== 401) return { problem: 'refused' };
+      return { later: true };
     }
-    // No answer, or a sign-in that needs renewing first.
-    if (status === 0 || status === 401) return { later: true };
-    if (error.code === '42501') return { problem: 'refused' };
-    if (error.message === 'too_many_messages') return { problem: 'too_many' };
+    // No clear answer, a sign-in to renew, or 30 sent this minute: it goes by itself later.
+    if (status === 0 || status === 401 || status === 408 || status === 429 || status >= 500) {
+      return { later: true };
+    }
+    if (error.message === 'too_many_messages') return { later: true };
     return { problem: 'unavailable' };
   } catch {
     return { later: true };
@@ -81,8 +94,13 @@ export async function sendMessage(userId: string, m: Unsent): Promise<SendResult
   }
 }
 
-export async function markRead(conversationId: string): Promise<void> {
-  await supabase.rpc('mark_read', { p_conversation: conversationId });
+/** Read up to the last message shown, so one still on its way stays unread. */
+export async function markRead(conversationId: string, lastSeenId: string): Promise<void> {
+  const { error } = await supabase.rpc('mark_read', {
+    p_conversation: conversationId,
+    p_seen: lastSeenId,
+  });
+  if (error) throw new Error('mark_read_failed');
 }
 
 export class StartError extends Error {
@@ -101,9 +119,10 @@ const START_CODES: readonly StartErrorCode[] = [
 
 /** Opens the chat about a stay, or finds the one already there. Returns its id. */
 export async function startConversation(listingId: string): Promise<string> {
-  const { data, error, status } = await supabase.rpc('start_conversation', {
-    p_listing: listingId,
-  });
+  if (!onlineManager.isOnline()) throw new StartError('offline');
+  const { data, error, status } = await supabase
+    .rpc('start_conversation', { p_listing: listingId })
+    .abortSignal(limited());
   if (!error) return data;
   if (status === 0) throw new StartError('offline');
   if (status === 401) throw new StartError('sign_in_required');
@@ -112,12 +131,16 @@ export async function startConversation(listingId: string): Promise<string> {
 
 export async function setBlocked(userId: string, otherId: string, blocked: boolean) {
   const { error } = blocked
-    ? await supabase.from('user_blocks').insert({ blocker_id: userId, blocked_id: otherId })
+    ? await supabase
+        .from('user_blocks')
+        .insert({ blocker_id: userId, blocked_id: otherId })
+        .abortSignal(limited())
     : await supabase
         .from('user_blocks')
         .delete()
         .eq('blocker_id', userId)
-        .eq('blocked_id', otherId);
+        .eq('blocked_id', otherId)
+        .abortSignal(limited());
   // Already blocked is what was asked for.
   if (error && error.code !== '23505') throw new Error('block_failed');
 }
@@ -127,6 +150,7 @@ export type ReportTarget = { listing_id: string } | { conversation_id: string };
 export async function sendReport(userId: string, target: ReportTarget, reason: string) {
   const { error } = await supabase
     .from('reports')
-    .insert({ reporter_id: userId, reason, ...target });
+    .insert({ reporter_id: userId, reason, ...target })
+    .abortSignal(limited());
   if (error) throw new Error(error.message === 'too_many_reports' ? 'too_many' : 'report_failed');
 }

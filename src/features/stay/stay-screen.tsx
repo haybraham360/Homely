@@ -401,7 +401,7 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             fullWidth
             onPress={() => {
               if (session) setReporting(true);
-              else askToSignIn();
+              else askToSignIn(() => setReporting(true));
             }}
           />
         </View>

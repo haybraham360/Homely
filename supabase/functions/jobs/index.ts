@@ -2,6 +2,7 @@
 // verify_jwt is off: the scheduler sends the x-jobs-key kept in Supabase Vault (docs/05).
 import { createClient } from '@supabase/supabase-js';
 import { liveRefundEvent, liveSendRefunds } from '../_shared/refunds-live.ts';
+import { liveSendNotifications } from '../_shared/notifications-live.ts';
 import { liveSettle } from '../_shared/settle-live.ts';
 import { keys } from '../_shared/supabase-keys.ts';
 import { createHandler, type PendingEvent, reconcilePayments, replayRefundEvents } from './handler.ts';
@@ -67,6 +68,7 @@ Deno.serve(
           },
           settle: liveSettle(admin),
         }),
+      'send-notifications': liveSendNotifications(admin),
       // Match waiting refund messages first, then send, look up and check refunds.
       'send-refunds': async () => ({ messages: await replay(), refunds: await liveSendRefunds(admin)() }),
     },

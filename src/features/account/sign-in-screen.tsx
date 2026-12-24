@@ -3,7 +3,7 @@
 // Apple and Google sign-in join this sheet once the owner has set them up (PROGRESS.md).
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
@@ -149,10 +149,7 @@ export function SignInScreen() {
   );
 
   return (
-    <KeyboardAvoidingView
-      style={styles.fill}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <Screen title="Sign in" header={<View style={styles.header}>{close}</View>}>
         {step.step === 'email' ? (
           <>

@@ -2,15 +2,18 @@
 // phone until the server has them, so nothing written with no network is lost.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
+  AppState,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,7 +34,7 @@ import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
 import { markRead, setBlocked } from './api';
-import { sendWaiting, useConversation, useMessages } from './hooks';
+import { refreshList, sendWaiting, useConversation, useMessages, useRecent } from './hooks';
 import { messageKeys } from './keys';
 import {
   closedWords,
@@ -48,7 +51,7 @@ import {
   type Unsent,
 } from './present';
 import { ReportSheet } from './report-sheet';
-import { addUnsent, dropUnsent, retryUnsent, useUnsent } from './unsent';
+import { addUnsent, drafts, dropUnsent, retryUnsent, useUnsent } from './unsent';
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -105,11 +108,23 @@ function Offline() {
 
 function Loaded({ id, userId }: { id: string; userId: string }) {
   const about = useConversation(userId, id);
+  const waiting = useUnsent().filter((m) => m.conversation_id === id);
   if (about.data) return <Chat chat={about.data} userId={userId} />;
   return (
     <Screen title="Chat" header={back}>
       {about.fetchStatus === 'paused' ? (
-        <Offline />
+        <>
+          <Offline />
+          {waiting.map((m) => (
+            <MessageBubble
+              key={m.id}
+              text={m.body}
+              mine
+              time=""
+              status={m.problem ? 'failed' : 'waiting'}
+            />
+          ))}
+        </>
       ) : about.isError ? (
         <EmptyState
           icon="alert-circle"
@@ -138,7 +153,8 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
   const name = nameOf(chat);
   const messages = useMessages(userId, chat.id, true);
   const unsent = useUnsent().filter((m) => m.conversation_id === chat.id);
-  const sent = newestFirst(messages.data?.pages.flat() ?? []);
+  const recent = useRecent(userId, chat.id);
+  const sent = newestFirst([...(messages.data?.pages.flat() ?? []), ...recent]);
   const sentIds = new Set(sent.map((m) => m.id));
   const items: Item[] = [
     ...unsent
@@ -147,31 +163,33 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
       .map((m) => ({ kind: 'unsent' as const, m })),
     ...sent.map((m) => ({ kind: 'sent' as const, m })),
   ];
+  const list = useRef<ComponentRef<typeof FlatList<Item>>>(null);
   const [reporting, setReporting] = useState(false);
   const [remind, setRemind] = useState(false);
 
-  // Read while the chat is open, and again whenever something new arrives in it.
+  // The server turned out to have it, such as after an answer was lost.
+  const settled = unsent
+    .filter((m) => sentIds.has(m.id))
+    .map((m) => m.id)
+    .join();
+  useEffect(() => {
+    if (settled) settled.split(',').forEach((x) => void dropUnsent(x));
+  }, [settled]);
+
   const theirs = sent.find((m) => m.sender_id !== userId);
   const theirsId = theirs?.id;
-  useFocusEffect(
-    useCallback(() => {
-      if (!theirsId) return;
-      client.setQueryData<Conversation[]>(messageKeys.list(userId), (now) =>
-        now?.map((c) => (c.id === chat.id ? { ...c, unread: 0 } : c)),
-      );
-      void markRead(chat.id).then(() =>
-        client.invalidateQueries({ queryKey: messageKeys.list(userId) }),
-      );
-    }, [theirsId, chat.id, userId, client]),
-  );
-  // Read out only what arrives while the chat is open.
-  const [openedWith, setOpenedWith] = useState<string | null | undefined>(undefined);
-  if (openedWith === undefined && messages.data) setOpenedWith(theirsId ?? null);
-  useAnnounce(
-    theirs && openedWith !== undefined && theirs.id !== openedWith
-      ? `${name} said: ${theirs.body}`
-      : undefined,
-  );
+  const theirsBody = theirs?.body;
+  useMarkRead(chat.id, userId, theirsId);
+  const loaded = messages.data !== undefined;
+  useReadOut(loaded, name, theirsId, theirsBody);
+
+  // Refused: the other person may have blocked, so look again before offering the box.
+  const refused = unsent.some((m) => m.problem === 'refused');
+  useEffect(() => {
+    if (refused) {
+      void client.invalidateQueries({ queryKey: messageKeys.about(userId, chat.id) });
+    }
+  }, [refused, client, userId, chat.id]);
 
   const block = useMutation({
     networkMode: 'always',
@@ -183,9 +201,11 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
   function openMenu() {
     Alert.alert(name, undefined, [
       { text: 'Report this chat', onPress: () => setReporting(true) },
-      chat.i_blocked
-        ? { text: `Unblock ${name}`, onPress: () => block.mutate(false) }
-        : { text: `Block ${name}`, style: 'destructive', onPress: confirmBlock },
+      ...(chat.i_blocked
+        ? [{ text: `Unblock ${name}`, onPress: () => block.mutate(false) }]
+        : chat.other_first_name === null
+          ? []
+          : [{ text: `Block ${name}`, style: 'destructive' as const, onPress: confirmBlock }]),
       { text: 'Cancel', style: 'cancel' },
     ]);
   }
@@ -201,9 +221,18 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
   }
 
   async function send(body: string) {
-    setRemind(!chat.booked && hasContactDetails(body));
+    const warn = !chat.booked && hasContactDetails(body);
+    setRemind(warn);
+    if (warn) AccessibilityInfo.announceForAccessibility(KEEP_PAYMENT_HERE);
     await addUnsent(userId, chat.id, body);
+    list.current?.scrollToOffset({ offset: 0, animated: true });
     void sendWaiting(client, userId);
+  }
+  function remove(messageId: string) {
+    Alert.alert('Delete this message?', "It hasn't been sent.", [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void dropUnsent(messageId) },
+    ]);
   }
   async function again(messageId: string) {
     await retryUnsent(messageId);
@@ -214,59 +243,83 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
   const closed = closedWords(chat);
   const safety = !chat.booked && !chat.i_am_host ? <Notice messages={PAY_ONLY_HERE} /> : undefined;
 
+  // Very large text leaves little room: the stay then scrolls away with the messages.
+  const large = useLargeText();
+  const stay = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${chat.listing_title}, ${chat.listing_area}`}
+      accessibilityHint="Opens the stay"
+      onPress={() => router.push({ pathname: '/stay/[id]', params: { id: chat.listing_id } })}
+      style={({ pressed }) => [styles.stay, pressed && styles.pressed]}
+    >
+      <View style={styles.fill}>
+        <Text variant="bodyStrong" numberOfLines={2}>
+          {chat.listing_title}
+        </Text>
+        <Text variant="small" color="soft">
+          {chat.listing_area}
+        </Text>
+      </View>
+      <Icon name="chevron-right" color="soft" />
+    </Pressable>
+  );
+  // At the top of the chat: how loading went, then the safety line.
+  const top = (
+    <View style={styles.top}>
+      {large ? stay : null}
+      {messages.data === undefined ? (
+        offline ? (
+          <Offline />
+        ) : messages.isError ? (
+          <Notice
+            tone="error"
+            messages="We couldn't load this chat."
+            action={{ label: 'Try again', onPress: () => void messages.refetch() }}
+          />
+        ) : (
+          <Loading />
+        )
+      ) : messages.isFetchingNextPage ? (
+        <Loading />
+      ) : messages.isFetchNextPageError ? (
+        <Notice
+          tone="warning"
+          messages="We couldn't load older messages."
+          action={{ label: 'Try again', onPress: () => void messages.fetchNextPage() }}
+        />
+      ) : messages.hasNextPage ? null : (
+        safety
+      )}
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.page} edges={['top', 'left', 'right', 'bottom']}>
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <View style={styles.header}>
           {back}
           <Text variant="heading" accessibilityRole="header" style={styles.fill}>
             {name}
           </Text>
-          <IconButton icon="more-vertical" label="Report or block" onPress={openMenu} />
+          <IconButton icon="more-vertical" label="More options" onPress={openMenu} />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${chat.listing_title}, ${chat.listing_area}`}
-          accessibilityHint="Opens the stay"
-          onPress={() => router.push({ pathname: '/stay/[id]', params: { id: chat.listing_id } })}
-          style={({ pressed }) => [styles.stay, pressed && styles.pressed]}
-        >
-          <View style={styles.fill}>
-            <Text variant="bodyStrong" numberOfLines={2}>
-              {chat.listing_title}
-            </Text>
-            <Text variant="small" color="soft">
-              {chat.listing_area}
-            </Text>
-          </View>
-          <Icon name="chevron-right" color="soft" />
-        </Pressable>
+        {large ? null : stay}
 
-        {messages.data === undefined && items.length === 0 ? (
-          <View style={styles.middle}>
-            {offline ? (
-              <Offline />
-            ) : messages.isError ? (
-              <EmptyState
-                icon="alert-circle"
-                title="We couldn't load this chat"
-                message="Check your connection and try again."
-                action={{ label: 'Try again', onPress: () => void messages.refetch() }}
-              />
-            ) : (
-              <Loading />
-            )}
-          </View>
-        ) : items.length === 0 ? (
-          <View style={styles.middle}>
-            {safety}
-            <Text color="soft">Ask {name} about the stay, or say when you plan to arrive.</Text>
-          </View>
+        {items.length === 0 ? (
+          <ScrollView
+            style={styles.fill}
+            contentContainerStyle={styles.middle}
+            keyboardShouldPersistTaps="handled"
+          >
+            {top}
+            {loaded ? (
+              <Text color="soft">Ask {name} about the stay, or say when you plan to arrive.</Text>
+            ) : null}
+          </ScrollView>
         ) : (
           <FlatList
+            ref={list}
             // Newest at the bottom, where it opens.
             inverted
             data={items}
@@ -274,14 +327,16 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
             onEndReached={() => {
-              if (messages.hasNextPage && !messages.isFetchingNextPage) {
+              if (
+                messages.hasNextPage &&
+                !messages.isFetchingNextPage &&
+                !messages.isFetchNextPageError
+              ) {
                 void messages.fetchNextPage();
               }
             }}
             // Drawn at the top, because the list is upside down.
-            ListFooterComponent={
-              messages.isFetchingNextPage ? <Loading /> : messages.hasNextPage ? undefined : safety
-            }
+            ListFooterComponent={top}
             renderItem={({ item }) =>
               item.kind === 'sent' ? (
                 <MessageBubble
@@ -295,7 +350,7 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
                   m={item.m}
                   offline={offline}
                   onRetry={() => void again(item.m.id)}
-                  onDelete={() => void dropUnsent(item.m.id)}
+                  onDelete={() => remove(item.m.id)}
                 />
               )
             }
@@ -303,15 +358,33 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
         )}
 
         <View style={styles.bottom}>
-          {(offline || messages.isError) && messages.data ? (
+          {loaded && offline ? (
             <Text variant="small" color="soft">
-              {offline
-                ? "You're offline. New messages show when you're back."
-                : "We couldn't check for new messages."}
+              {"You're offline. New messages show when you're back."}
             </Text>
+          ) : loaded && messages.isError && !messages.isFetchNextPageError ? (
+            <Notice
+              tone="warning"
+              messages="We couldn't check for new messages."
+              action={{ label: 'Try again', onPress: () => void messages.refetch() }}
+            />
           ) : null}
           {remind ? <Notice tone="warning" messages={KEEP_PAYMENT_HERE} /> : null}
-          {closed ? <Text color="soft">{closed}</Text> : <Composer name={name} onSend={send} />}
+          {closed ? (
+            <>
+              <Text color="soft">{closed}</Text>
+              {chat.i_blocked && chat.other_first_name !== null ? (
+                <Button
+                  label={`Unblock ${name}`}
+                  variant="quiet"
+                  loading={block.isPending}
+                  onPress={() => block.mutate(false)}
+                />
+              ) : null}
+            </>
+          ) : (
+            <Composer chatId={chat.id} name={name} onSend={send} />
+          )}
         </View>
       </KeyboardAvoidingView>
       <ReportSheet
@@ -325,6 +398,62 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
   );
 }
 
+const FULL = 'That is as long as one message can be. Send the rest in another.';
+
+/**
+ * Marks read up to the newest message shown, only while the chat is really on screen. Waits for a
+ * connection by itself, and tries again when the app comes back to the front.
+ */
+function useMarkRead(chatId: string, userId: string, seenId: string | undefined) {
+  const client = useQueryClient();
+  const { mutate: read } = useMutation({
+    mutationFn: (seen: string) => markRead(chatId, seen),
+    retry: 3,
+    onSuccess: () => refreshList(client, userId),
+  });
+  useFocusEffect(
+    useCallback(() => {
+      if (!seenId) return;
+      const seen = () => {
+        const now = AppState.currentState;
+        if (now === 'background' || now === 'inactive') return;
+        client.setQueryData<Conversation[]>(messageKeys.list(userId), (chats) =>
+          chats?.map((c) => (c.id === chatId ? { ...c, unread: 0 } : c)),
+        );
+        read(seenId);
+      };
+      seen();
+      const app = AppState.addEventListener('change', seen);
+      return () => app.remove();
+    }, [seenId, chatId, userId, client, read]),
+  );
+}
+
+/** Reads out what arrives while the chat is on screen, by id: two replies can say the same. */
+function useReadOut(loaded: boolean, name: string, id?: string, body?: string) {
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+      };
+    }, []),
+  );
+  const heard = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!loaded) return;
+    if (heard.current !== undefined && id && heard.current !== id && focused.current) {
+      AccessibilityInfo.announceForAccessibility(`${name} said: ${body}`);
+    }
+    heard.current = id ?? null;
+  }, [loaded, id, body, name]);
+}
+
+function useLargeText(): boolean {
+  return useWindowDimensions().fontScale > 1.4;
+}
+
 function UnsentBubble({
   m,
   offline,
@@ -336,8 +465,10 @@ function UnsentBubble({
   onRetry: () => void;
   onDelete: () => void;
 }) {
+  useAnnounce(m.problem ? `Not sent: ${m.body}. ${problemWords(m.problem)}` : undefined);
   if (m.problem === null) {
-    return <MessageBubble text={m.body} mine time="" status={offline ? 'waiting' : 'sending'} />;
+    const status = offline ? 'waiting' : m.tried ? 'retrying' : 'sending';
+    return <MessageBubble text={m.body} mine time="" status={status} />;
   }
   return (
     <View style={styles.failed}>
@@ -350,33 +481,58 @@ function UnsentBubble({
   );
 }
 
-function Composer({ name, onSend }: { name: string; onSend: (body: string) => Promise<void> }) {
-  const [text, setText] = useState('');
+function Composer({
+  chatId,
+  name,
+  onSend,
+}: {
+  chatId: string;
+  name: string;
+  onSend: (body: string) => Promise<void>;
+}) {
+  const [text, setText] = useState(() => drafts.get(chatId) ?? '');
+  const [focused, setFocused] = useState(false);
+  function change(next: string) {
+    setText(next);
+    if (next) drafts.set(chatId, next);
+    else drafts.delete(chatId);
+  }
   const empty = text.trim().length === 0;
+  const full = text.length >= MESSAGE_MAX;
+  useAnnounce(full ? FULL : undefined);
   return (
-    <View style={styles.composer}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        multiline
-        maxLength={MESSAGE_MAX}
-        placeholder="Write a message"
-        placeholderTextColor={colors.soft}
-        accessibilityLabel={`Message to ${name}`}
-        style={styles.input}
-      />
-      <IconButton
-        icon="send"
-        label="Send"
-        variant="solid"
-        size={44}
-        disabled={empty}
-        onPress={() => {
-          if (empty) return;
-          setText('');
-          void onSend(text);
-        }}
-      />
+    <View style={styles.words}>
+      {full ? (
+        <Text variant="small" color="error">
+          {FULL}
+        </Text>
+      ) : null}
+      <View style={styles.composer}>
+        <TextInput
+          value={text}
+          onChangeText={change}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          multiline
+          maxLength={MESSAGE_MAX}
+          placeholder="Write a message"
+          placeholderTextColor={colors.soft}
+          accessibilityLabel={`Message to ${name}`}
+          style={[styles.input, focused && styles.focused]}
+        />
+        <IconButton
+          icon="send"
+          label="Send"
+          variant="solid"
+          size={44}
+          disabled={empty}
+          onPress={() => {
+            if (empty) return;
+            change('');
+            void onSend(text);
+          }}
+        />
+      </View>
     </View>
   );
 }
@@ -401,7 +557,10 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.pale,
   },
   pressed: { backgroundColor: colors.mist },
-  middle: { flex: 1, padding: screenMargin, gap: space.l },
+  middle: { padding: screenMargin, gap: space.l },
+  top: { gap: space.l, marginBottom: space.m },
+  words: { gap: space.xs },
+  focused: { borderColor: colors.indigo },
   list: { paddingHorizontal: screenMargin, paddingVertical: space.m },
   failed: { alignItems: 'flex-end', gap: space.s, marginBottom: space.m },
   bottom: {

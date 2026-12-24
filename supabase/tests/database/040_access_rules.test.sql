@@ -11,7 +11,7 @@ select tests.create_user('guest-a@test.homely', 'Ada')  as guest_a,
        tests.create_user('host-b@test.homely', 'Dayo')  as host_b,
        tests.create_user('operator@test.homely', 'Ope') as operator;
 alter table t add column listing_a uuid, add column listing_b uuid, add column draft_a uuid,
-              add column booking_a uuid, add column held_b uuid, add column conversation uuid;
+              add column booking_a uuid, add column held_b uuid, add column conversation uuid, add column message uuid;
 select tests.add_role(host_a, 'host'), tests.add_role(host_b, 'host'), tests.add_role(operator, 'operator') from t;
 update t set listing_a = tests.create_listing(host_a), listing_b = tests.create_listing(host_b),
              draft_a = tests.create_listing(host_a, 'draft');
@@ -30,6 +30,7 @@ select id, 'test/photo.jpg', 'Test photo' from listings where id in ((select lis
 insert into conversations (listing_id, guest_id, host_id) select listing_a, guest_a, host_a from t;
 update t set conversation = (select id from conversations where guest_id = t.guest_a);
 insert into messages (conversation_id, sender_id, body) select conversation, guest_a, 'Is there parking?' from t;
+update t set message = (select id from messages where conversation_id = t.conversation);
 insert into saved_listings (user_id, listing_id) select guest_a, listing_a from t;
 insert into push_tokens (token, user_id) select 'ExponentPushToken[test]', guest_a from t;
 insert into user_blocks (blocker_id, blocked_id) select guest_a, host_b from t;
@@ -52,7 +53,7 @@ select ok(not has_function_privilege(r, f, 'execute'), format('%s cannot run %s'
                     'public.tax_rate_bps(text)', 'public.place_and_children(text[])',
                     'public.handle_new_user()', 'public.check_listing_tags()', 'public.on_new_message()']) f;
 select ok(not has_function_privilege('anon', f, 'execute'), format('signed out cannot run %s', f))
-  from unnest(array['public.start_conversation(uuid)', 'public.mark_read(uuid)',
+  from unnest(array['public.start_conversation(uuid)', 'public.mark_read(uuid,uuid)',
                     'public.block_dates(uuid,date,date,text)']) f;
 select ok(has_function_privilege('service_role', 'public.create_booking(uuid,uuid,date,date,integer)', 'execute'),
   'the service role (Edge Functions) can create bookings');
@@ -207,7 +208,7 @@ select throws_ok(format('insert into %I (slug, label, kind) values (''x'', ''x''
   '42501', null, 'a signed-in person cannot add tags');
 select throws_ok(format('insert into %I (slug, year, name, starts_on, ends_on) values (''x'', 2030, ''x'', ''2030-01-01'', ''2030-01-02'')', 'calendar_events'),
   '42501', null, 'a signed-in person cannot add holidays');
-select mark_read((select conversation from t));
+select mark_read((select conversation from t), (select message from t));
 select tests.as_admin();
 select is((select guest_read_at = (select created_at from messages where conversation_id = t.conversation)
              from conversations c, t where c.id = t.conversation), true,
@@ -287,7 +288,7 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   'signed out can run exactly the expected functions');
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
             where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['block_dates', 'can_message', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'my_conversations', 'quote_booking', 'refund_rules', 'sample_ok',
+  array['block_dates', 'can_message', 'is_available', 'is_live_user', 'is_operator', 'mark_read', 'my_booked_stays', 'my_conversations', 'quote_booking', 'refund_rules', 'register_push_token', 'sample_ok',
         'search_listings', 'start_conversation', 'unavailable_nights'],
   'signed in can run exactly the expected functions');
 
@@ -298,11 +299,11 @@ select is((select array_agg(table_name || ':' || privilege_type order by table_n
   'signed out has exactly the expected table rights');
 select is((select array_agg(table_name || ':' || privilege_type order by table_name, privilege_type)
              from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
-  array['bookings:SELECT', 'calendar_events:SELECT', 'conversations:SELECT', 'listing_blocks:DELETE',
+  array['bookings:SELECT', 'calendar_events:SELECT', 'listing_blocks:DELETE',
         'listing_blocks:SELECT', 'listing_photos:SELECT', 'listing_private:SELECT', 'listings:SELECT',
         'messages:SELECT', 'payments:SELECT', 'payouts:SELECT', 'places:SELECT', 'profiles:SELECT',
-        'public_profiles:SELECT', 'push_tokens:DELETE', 'push_tokens:INSERT', 'push_tokens:SELECT',
-        'push_tokens:UPDATE', 'refunds:SELECT', 'saved_listings:DELETE', 'saved_listings:INSERT',
+        'public_profiles:SELECT', 'push_tokens:DELETE', 'push_tokens:SELECT',
+        'refunds:SELECT', 'saved_listings:DELETE', 'saved_listings:INSERT',
         'saved_listings:SELECT', 'tags:SELECT', 'user_blocks:DELETE', 'user_blocks:INSERT',
         'user_blocks:SELECT', 'user_roles:SELECT']::text[],
   'signed in has exactly the expected table rights');

@@ -6,7 +6,7 @@ import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
 import { fetchProfile } from '@/features/account/api';
 import { askToSignIn } from '@/features/account/after-sign-in';
@@ -234,10 +234,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
   const blocked = problem != null && BLOCKING.has(problem.code);
 
   return (
-    <KeyboardAvoidingView
-      style={styles.fill}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <Screen title="Check and pay" header={back}>
         <View style={styles.section}>
           <Text variant="bodyStrong">{stay.data.title}</Text>

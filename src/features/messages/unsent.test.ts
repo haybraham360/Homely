@@ -76,13 +76,13 @@ it('a refused message stays, lets the next go, and is sent again only when asked
   await box.addUnsent('u1', 'c1', 'one');
   await box.addUnsent('u1', 'c1', 'two');
   const send = jest.fn(async (u: string, m: Unsent): Promise<SendResult> =>
-    m.body === 'one' ? { problem: 'too_many' } : sent(u, m),
+    m.body === 'one' ? { problem: 'unavailable' } : sent(u, m),
   );
   await box.sendUnsent('u1', send, jest.fn());
   await box.sendUnsent('u1', send, jest.fn());
   expect(send).toHaveBeenCalledTimes(2);
   const kept = JSON.parse(disk['messages.unsent']!).items as Unsent[];
-  expect(kept).toEqual([expect.objectContaining({ body: 'one', problem: 'too_many' })]);
+  expect(kept).toEqual([expect.objectContaining({ body: 'one', problem: 'unavailable' })]);
   await box.retryUnsent(kept[0]!.id);
   await box.sendUnsent('u1', send, jest.fn());
   expect(send).toHaveBeenCalledTimes(3);

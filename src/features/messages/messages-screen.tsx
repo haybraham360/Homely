@@ -8,6 +8,7 @@ import { useSession } from '@/features/account/session';
 import { colors, hairline, radius, space } from '@/theme';
 import { Avatar } from '@/ui/avatar';
 import { EmptyState } from '@/ui/empty-state';
+import { Icon } from '@/ui/icon';
 import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
 import { Skeleton } from '@/ui/skeleton';
@@ -15,6 +16,7 @@ import { Text } from '@/ui/text';
 
 import { useConversations } from './hooks';
 import { nameOf, whenShort, type Conversation } from './present';
+import { useUnsent } from './unsent';
 
 const OFFLINE = (
   <EmptyState
@@ -64,6 +66,7 @@ function List({ userId }: { userId: string }) {
     }, [refetch]),
   );
   const offline = chats.fetchStatus === 'paused';
+  const unsent = useUnsent();
 
   if (!chats.data) {
     if (offline) return OFFLINE;
@@ -91,7 +94,11 @@ function List({ userId }: { userId: string }) {
         offline || chats.isError ? (
           <Notice
             tone="warning"
-            messages="We couldn't refresh your messages. This is what we last loaded."
+            messages={
+              offline
+                ? "You're offline. This is what we last loaded."
+                : "We couldn't refresh your messages. This is what we last loaded."
+            }
             action={offline ? undefined : { label: 'Try again', onPress: () => void refetch() }}
           />
         ) : undefined
@@ -103,12 +110,21 @@ function List({ userId }: { userId: string }) {
           message="Chats with hosts show here."
         />
       }
-      renderItem={({ item }) => <Row chat={item} />}
+      renderItem={({ item }) => {
+        const mine = unsent.filter((m) => m.conversation_id === item.id);
+        const note = mine.some((m) => m.problem)
+          ? 'Not sent'
+          : mine.length > 0
+            ? 'Waiting to send'
+            : null;
+        return <Row chat={item} note={note} />;
+      }}
     />
   );
 }
 
-function Row({ chat }: { chat: Conversation }) {
+/** `note` is about messages still on this phone. */
+function Row({ chat, note }: { chat: Conversation; note: string | null }) {
   const name = nameOf(chat);
   const when = whenShort(chat.last_message_at);
   const last = `${chat.last_is_mine ? 'You: ' : ''}${chat.last_body ?? ''}`;
@@ -116,7 +132,14 @@ function Row({ chat }: { chat: Conversation }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, unread ? `${unread} unread` : null, chat.listing_title, last, when]
+      accessibilityLabel={[
+        name,
+        unread ? `${unread} unread` : null,
+        note,
+        chat.listing_title,
+        last,
+        when,
+      ]
         .filter(Boolean)
         .join(', ')}
       onPress={() => router.push({ pathname: '/chat/[id]', params: { id: chat.id } })}
@@ -124,8 +147,8 @@ function Row({ chat }: { chat: Conversation }) {
     >
       <Avatar name={name} photoUri={null} />
       <View style={styles.words}>
-        <View style={styles.top}>
-          <Text variant="heading" style={styles.fill}>
+        <View style={styles.nameRow}>
+          <Text variant="heading" style={styles.name}>
             {name}
           </Text>
           <Text variant="small" color="soft">
@@ -147,6 +170,14 @@ function Row({ chat }: { chat: Conversation }) {
             </View>
           ) : null}
         </View>
+        {note ? (
+          <View style={styles.note}>
+            <Icon name="alert-circle" size={14} color="error" />
+            <Text variant="small" color="error">
+              {note}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -163,6 +194,10 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: colors.mist },
   words: { flex: 1, gap: space.xs },
+  // The date goes under a name that needs the room, at large text.
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.s, alignItems: 'center' },
+  name: { flexGrow: 1, flexShrink: 1 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   top: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
   fill: { flex: 1 },
   badge: {

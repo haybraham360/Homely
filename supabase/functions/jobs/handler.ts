@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import type { SettleResult } from '../_shared/settle.ts';
 
-export const JOB_NAMES = ['expire-holds', 'reconcile-payments', 'send-refunds', 'complete-stays', 'clean-up'] as const;
+export const JOB_NAMES = ['expire-holds', 'reconcile-payments', 'send-refunds', 'send-notifications', 'complete-stays', 'clean-up'] as const;
 export type JobName = typeof JOB_NAMES[number];
 
 export type JobsDeps = {

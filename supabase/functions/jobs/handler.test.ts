@@ -18,6 +18,7 @@ function fake(over: Partial<JobsDeps> = {}) {
       'expire-holds': job('expire-holds'),
       'reconcile-payments': job('reconcile-payments'),
       'send-refunds': job('send-refunds'),
+      'send-notifications': job('send-notifications'),
       'complete-stays': job('complete-stays'),
       'clean-up': job('clean-up'),
     },

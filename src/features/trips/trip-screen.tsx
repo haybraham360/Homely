@@ -198,16 +198,17 @@ function Details({
       </View>
 
       {arrival ? (
-        <>
-          <Arriving arrival={arrival} host={stay?.host_first_name ?? 'your host'} />
-          <MessageHost listingId={trip.listing_id} host={stay?.host_first_name ?? 'your host'} />
-        </>
+        <Arriving arrival={arrival} host={stay?.host_first_name ?? 'your host'} />
       ) : trip.status === 'confirmed' ? (
         <Notice
           tone="warning"
           title="The address is missing"
           messages="Contact support before you travel, and give your booking code."
         />
+      ) : null}
+
+      {arrival || trip.status === 'confirmed' ? (
+        <MessageHost listingId={trip.listing_id} host={stay?.host_first_name ?? 'your host'} />
       ) : null}
 
       <View style={styles.section}>

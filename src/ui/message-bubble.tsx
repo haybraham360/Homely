@@ -6,7 +6,7 @@ import { Button } from './button';
 import { Icon } from './icon';
 import { Text } from './text';
 
-export type MessageStatus = 'sending' | 'waiting' | 'sent' | 'failed';
+export type MessageStatus = 'sending' | 'waiting' | 'retrying' | 'sent' | 'failed';
 
 type Props = {
   text: string;
@@ -24,6 +24,7 @@ export function MessageBubble({ text, mine, senderName, time, status = 'sent', o
   const statusWords = {
     sending: 'Sending',
     waiting: "Sends when you're back online",
+    retrying: "Not sent yet. We'll keep trying.",
     failed: 'Not sent',
     sent: time,
   }[status];
@@ -32,7 +33,7 @@ export function MessageBubble({ text, mine, senderName, time, status = 'sent', o
     <View style={[styles.wrap, mine ? styles.mineWrap : styles.theirsWrap]}>
       <View
         accessible
-        accessibilityLabel={`${mine ? 'You' : (senderName ?? 'They')} said: ${text}. ${statusWords}`}
+        accessibilityLabel={`${mine ? 'You' : (senderName ?? 'They')} said: ${text}${/[.!?…]$/.test(text) ? '' : '.'} ${statusWords}`}
         style={[styles.bubble, mine ? styles.mine : styles.theirs]}
       >
         <Text color={mine ? 'white' : 'ink'} selectable>

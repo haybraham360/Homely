@@ -520,6 +520,61 @@ export type Database = {
           },
         ];
       };
+      notifications: {
+        Row: {
+          attempts: number;
+          booking_id: string | null;
+          channel: Database['public']['Enums']['notification_channel'];
+          claimed_at: string | null;
+          conversation_id: string | null;
+          created_at: string;
+          id: string;
+          kind: Database['public']['Enums']['notification_kind'];
+          status: Database['public']['Enums']['notification_status'];
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          booking_id?: string | null;
+          channel: Database['public']['Enums']['notification_channel'];
+          claimed_at?: string | null;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind: Database['public']['Enums']['notification_kind'];
+          status?: Database['public']['Enums']['notification_status'];
+          user_id: string;
+        };
+        Update: {
+          attempts?: number;
+          booking_id?: string | null;
+          channel?: Database['public']['Enums']['notification_channel'];
+          claimed_at?: string | null;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind?: Database['public']['Enums']['notification_kind'];
+          status?: Database['public']['Enums']['notification_status'];
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notifications_booking_id_fkey';
+            columns: ['booking_id'];
+            isOneToOne: false;
+            referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'notifications_conversation_id_fkey';
+            columns: ['conversation_id'];
+            isOneToOne: false;
+            referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       payment_events: {
         Row: {
           body_sha256: string;
@@ -713,6 +768,25 @@ export type Database = {
           id?: string;
           last_name?: string;
           phone?: string | null;
+        };
+        Relationships: [];
+      };
+      push_tickets: {
+        Row: {
+          created_at: string;
+          id: string;
+          token: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id: string;
+          token: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          token?: string;
         };
         Relationships: [];
       };
@@ -1121,6 +1195,26 @@ export type Database = {
         };
         Returns: number;
       };
+      claim_notifications: {
+        Args: { p_limit: number };
+        Returns: {
+          booking_id: string;
+          channel: Database['public']['Enums']['notification_channel'];
+          check_in: string;
+          check_out: string;
+          code: string;
+          conversation_id: string;
+          email: string;
+          id: string;
+          kind: Database['public']['Enums']['notification_kind'];
+          other_name: string;
+          refund_kobo: number;
+          stay: string;
+          to_host: boolean;
+          tokens: string[];
+          total_kobo: number;
+        }[];
+      };
       claim_refunds: {
         Args: { p_limit: number };
         Returns: {
@@ -1178,6 +1272,10 @@ export type Database = {
       };
       delete_account_data: { Args: { p_user: string }; Returns: undefined };
       expire_holds: { Args: Record<PropertyKey, never>; Returns: number };
+      finish_notification: {
+        Args: { p_id: string; p_status: Database['public']['Enums']['notification_status'] };
+        Returns: undefined;
+      };
       hit_rate_limit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
@@ -1189,7 +1287,7 @@ export type Database = {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number };
         Returns: number;
       };
-      mark_read: { Args: { p_conversation: string }; Returns: undefined };
+      mark_read: { Args: { p_conversation: string; p_seen: string }; Returns: undefined };
       my_booked_stays: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1229,6 +1327,16 @@ export type Database = {
       };
       payments_to_reconcile: { Args: { p_limit: number }; Returns: string[] };
       place_and_children: { Args: { p_slugs: string[] }; Returns: string[] };
+      queue_checkins: { Args: Record<PropertyKey, never>; Returns: number };
+      queue_notification: {
+        Args: {
+          p_booking: string;
+          p_conversation: string;
+          p_kind: Database['public']['Enums']['notification_kind'];
+          p_user: string;
+        };
+        Returns: undefined;
+      };
       quote_booking: {
         Args: { p_guests: number; p_in: string; p_listing: string; p_out: string };
         Returns: {
@@ -1250,6 +1358,7 @@ export type Database = {
         }[];
       };
       refund_sent: { Args: { p_provider_id: string; p_refund: string }; Returns: undefined };
+      register_push_token: { Args: { p_token: string }; Returns: undefined };
       sample_ok: { Args: { p_is_sample: boolean }; Returns: boolean };
       search_listings: {
         Args: { p: Json; p_limit?: number; p_offset?: number };
@@ -1326,6 +1435,14 @@ export type Database = {
     Enums: {
       booking_status: 'held' | 'confirmed' | 'completed' | 'expired' | 'cancelled';
       listing_status: 'draft' | 'published' | 'paused';
+      notification_channel: 'push' | 'email';
+      notification_kind:
+        | 'booking_confirmed'
+        | 'booking_cancelled'
+        | 'payment_refunded'
+        | 'checkin_tomorrow'
+        | 'new_message';
+      notification_status: 'queued' | 'sent' | 'skipped' | 'failed';
       payment_status: 'initialized' | 'succeeded' | 'failed';
       payout_status: 'due' | 'paid' | 'withheld';
       place_kind: 'state' | 'city' | 'zone' | 'area' | 'landmark';
@@ -1454,6 +1571,15 @@ export const Constants = {
     Enums: {
       booking_status: ['held', 'confirmed', 'completed', 'expired', 'cancelled'],
       listing_status: ['draft', 'published', 'paused'],
+      notification_channel: ['push', 'email'],
+      notification_kind: [
+        'booking_confirmed',
+        'booking_cancelled',
+        'payment_refunded',
+        'checkin_tomorrow',
+        'new_message',
+      ],
+      notification_status: ['queued', 'sent', 'skipped', 'failed'],
       payment_status: ['initialized', 'succeeded', 'failed'],
       payout_status: ['due', 'paid', 'withheld'],
       place_kind: ['state', 'city', 'zone', 'area', 'landmark'],

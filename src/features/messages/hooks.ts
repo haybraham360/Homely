@@ -1,10 +1,10 @@
 // Chats through TanStack Query, live updates and the queue of unsent messages.
 import {
   onlineManager,
+  skipToken,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
-  type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -16,9 +16,10 @@ import { supabase } from '@/lib/supabase';
 import { fetchConversation, fetchConversations, fetchMessages, PAGE, sendMessage } from './api';
 import { messageKeys } from './keys';
 import type { Message } from './present';
-import { sendUnsent, useUnsent } from './unsent';
+import { dropUnsent, openUnsent, sendUnsent, useUnsent } from './unsent';
 
 const RETRY_MS = 15_000;
+const NONE: Message[] = [];
 
 export function useConversations(userId: string | null) {
   return useQuery({
@@ -45,8 +46,6 @@ export function useConversation(userId: string, id: string) {
   });
 }
 
-type Pages = InfiniteData<Message[], Message | null>;
-
 export function useMessages(userId: string, id: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: messageKeys.chat(userId, id),
@@ -58,14 +57,37 @@ export function useMessages(userId: string, id: string, enabled: boolean) {
   });
 }
 
-/** Puts a message that arrived or was sent into its chat, if that chat has been opened. */
+const LIST_EVERY_MS = 1_500;
+let listTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Reads the list again, once for several messages that come close together. */
+export function refreshList(client: QueryClient, userId: string) {
+  listTimer ??= setTimeout(() => {
+    listTimer = null;
+    void client.invalidateQueries({ queryKey: messageKeys.list(userId) });
+  }, LIST_EVERY_MS);
+}
+
+/**
+ * Keeps a message that arrived live or was just sent, apart from what is read from the server:
+ * a read already under way would otherwise put back an older chat without it.
+ */
 export function addToChat(client: QueryClient, userId: string, m: Message) {
-  client.setQueryData<Pages>(messageKeys.chat(userId, m.conversation_id), (now) => {
-    const [first, ...rest] = now?.pages ?? [];
-    if (!now || !first || now.pages.some((p) => p.some((x) => x.id === m.id))) return now;
-    return { ...now, pages: [[m, ...first], ...rest] };
+  client.setQueryData<Message[]>(messageKeys.recent(userId, m.conversation_id), (now = []) =>
+    now.some((x) => x.id === m.id) ? now : [...now, m],
+  );
+  void dropUnsent(m.id);
+  refreshList(client, userId);
+}
+
+/** Messages kept by addToChat(). Never fetched. */
+export function useRecent(userId: string, id: string): Message[] {
+  const { data } = useQuery<Message[]>({
+    queryKey: messageKeys.recent(userId, id),
+    queryFn: skipToken,
+    staleTime: Infinity,
   });
-  void client.invalidateQueries({ queryKey: messageKeys.list(userId) });
+  return data ?? NONE;
 }
 
 /** Sends what is waiting. Safe to call at any time: only one run goes at once. */
@@ -79,9 +101,13 @@ export function sendWaiting(client: QueryClient, userId: string) {
  * messages sent while it was down are not replayed.
  */
 export function MessagesLive() {
-  const { session } = useSession();
+  const { session, keptUserId } = useSession();
   const userId = session?.user.id ?? null;
   const client = useQueryClient();
+  // Known even while the sign-in can't be renewed, so signing out can warn about them.
+  useEffect(() => {
+    if (keptUserId) void openUnsent(keptUserId);
+  }, [keptUserId]);
   const waiting = useUnsent().some((m) => m.problem === null);
 
   useEffect(() => {
@@ -119,7 +145,7 @@ export function MessagesLive() {
     };
   }, [userId, client]);
 
-  // Online but unanswered: keep trying while something waits.
+  // Online but unanswered, or 30 sent in a minute: keep trying while something waits.
   useEffect(() => {
     if (!userId || !waiting) return;
     const again = setInterval(() => void sendWaiting(client, userId), RETRY_MS);

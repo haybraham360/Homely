@@ -5,8 +5,9 @@ import type { Session } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
+import { useUnsent } from '@/features/messages/unsent';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
@@ -35,10 +36,7 @@ import { checkFirstName, FIRST_NAME_MAX, signInErrorCode, signOutWords } from '.
 export function AccountScreen() {
   const { ready, session, keptUserId } = useSession();
   return (
-    <KeyboardAvoidingView
-      style={styles.fill}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <Screen title="Account">
         {!ready ? (
           <View
@@ -74,6 +72,24 @@ export function AccountScreen() {
   );
 }
 
+/** Asks first when signing out would delete messages that haven't been sent. */
+function useSignOutPress(signOutNow: () => void) {
+  const waiting = useUnsent().length;
+  return () => {
+    if (waiting === 0) return signOutNow();
+    Alert.alert(
+      'Sign out and delete unsent messages?',
+      waiting === 1
+        ? "1 message hasn't been sent yet. Signing out deletes it."
+        : `${waiting} messages haven't been sent yet. Signing out deletes them.`,
+      [
+        { text: 'Stay signed in', style: 'cancel' },
+        { text: 'Sign out', style: 'destructive', onPress: signOutNow },
+      ],
+    );
+  };
+}
+
 /**
  * Still this person's phone, but the sign-in can't be renewed with no network. Their saved trips
  * still open, so this must not look signed out, and signing out must work here too.
@@ -85,6 +101,7 @@ function CannotRenew() {
     networkMode: 'always',
     onSuccess: () => forgetThisPhone(queryClient),
   });
+  const pressSignOut = useSignOutPress(() => leave.mutate());
   return (
     <View style={styles.sections}>
       <Notice
@@ -98,7 +115,7 @@ function CannotRenew() {
         variant="quiet"
         icon="log-out"
         loading={leave.isPending}
-        onPress={() => leave.mutate()}
+        onPress={pressSignOut}
       />
     </View>
   );
@@ -117,6 +134,7 @@ function SignedIn({ session }: { session: Session }) {
     networkMode: 'always',
     onSuccess: () => forgetThisPhone(queryClient),
   });
+  const pressSignOut = useSignOutPress(() => leave.mutate());
   const remove = useMutation({
     mutationFn: () => deleteAccount(),
     networkMode: 'always',
@@ -191,7 +209,7 @@ function SignedIn({ session }: { session: Session }) {
         icon="log-out"
         loading={leave.isPending}
         disabled={remove.isPending}
-        onPress={() => leave.mutate()}
+        onPress={pressSignOut}
       />
 
       <View style={styles.section}>

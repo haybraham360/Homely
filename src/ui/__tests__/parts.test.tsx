@@ -150,7 +150,7 @@ describe('MessageBubble', () => {
       />,
     );
     expect(screen.getByText('Is there parking?')).toBeOnTheScreen();
-    expect(screen.getByLabelText('You said: Is there parking?. Not sent')).toBeOnTheScreen();
+    expect(screen.getByLabelText('You said: Is there parking? Not sent')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
   });

@@ -13,7 +13,7 @@ import { startConversation, StartError } from './api';
 import { startWords } from './present';
 
 export function MessageHost({ listingId, host }: { listingId: string; host: string }) {
-  const { session } = useSession();
+  const { session, keptUserId } = useSession();
   const start = useMutation({
     networkMode: 'always',
     mutationFn: () => startConversation(listingId),
@@ -30,7 +30,8 @@ export function MessageHost({ listingId, host }: { listingId: string; host: stri
         loading={start.isPending}
         onPress={() => {
           if (start.isPending) return;
-          if (session) start.mutate();
+          // A sign-in that can't be renewed offline: the answer says to connect.
+          if (session || keptUserId) start.mutate();
           else askToSignIn(() => start.mutate());
         }}
       />

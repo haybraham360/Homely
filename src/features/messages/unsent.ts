@@ -16,7 +16,8 @@ const Stored = z.object({
       id: z.string(),
       conversation_id: z.string(),
       body: z.string(),
-      problem: z.enum(['refused', 'too_many', 'unavailable']).nullable(),
+      problem: z.enum(['refused', 'unavailable']).nullable(),
+      tried: z.boolean().optional(),
     }),
   ),
 });
@@ -75,11 +76,13 @@ export async function addUnsent(userId: string, conversationId: string, body: st
 }
 
 export function retryUnsent(id: string): Promise<void> {
-  show(items.map((m) => (m.id === id ? { ...m, problem: null } : m)));
+  show(items.map((m) => (m.id === id ? { ...m, problem: null, tried: false } : m)));
   return save();
 }
 
+/** Also for a message the server turns out to have. Does nothing if it isn't here. */
 export function dropUnsent(id: string): Promise<void> {
+  if (!items.some((m) => m.id === id)) return Promise.resolve();
   show(items.filter((m) => m.id !== id));
   return save();
 }
@@ -87,6 +90,7 @@ export function dropUnsent(id: string): Promise<void> {
 export function forgetUnsent(): Promise<void> {
   owner = null;
   opening = null;
+  drafts.clear();
   show(NONE);
   return save();
 }
@@ -109,7 +113,11 @@ export async function sendUnsent(
       if (!next) return;
       const result = await send(userId, next);
       // Signed out meanwhile: nothing of theirs is shown or kept.
-      if (owner !== userId || 'later' in result) return;
+      if (owner !== userId) return;
+      if ('later' in result) {
+        show(items.map((m) => (m.id === next.id ? { ...m, tried: true } : m)));
+        return;
+      }
       if ('sent' in result) {
         // Into the chat first, so it never disappears for a moment.
         onSent(result.sent);
@@ -123,6 +131,9 @@ export async function sendUnsent(
     sending = false;
   }
 }
+
+/** What was typed and not sent, kept while the app is open. */
+export const drafts = new Map<string, string>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);

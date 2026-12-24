@@ -47,7 +47,10 @@ export function ReportSheet({ visible, onClose, userId, target, title }: Props) 
         if (reason) report.mutate(reason);
       }}
     >
-      <View accessibilityRole="radiogroup" accessibilityLabel="What is wrong?">
+      <Text variant="heading" accessibilityRole="header">
+        What is wrong?
+      </Text>
+      <View accessibilityRole="radiogroup">
         {REPORT_REASONS.map(({ value, label }) => (
           <Pressable
             key={value}

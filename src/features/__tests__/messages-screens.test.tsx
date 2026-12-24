@@ -153,7 +153,7 @@ describe('a chat', () => {
     await render(wrap(<ChatScreen />));
     expect(await screen.findByText('Yes, for two cars.')).toBeOnTheScreen();
     expect(screen.getByText(/Never send money to a host directly/)).toBeOnTheScreen();
-    await waitFor(() => expect(markRead).toHaveBeenCalledWith('chat-1'));
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith('chat-1', 'm1'));
     await fireEvent.press(await button('Quiet flat in Lekki, Lekki Phase 1'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/stay/[id]', params: { id: 'stay-1' } });
   });
@@ -161,7 +161,7 @@ describe('a chat', () => {
   it('sends a message once, and clears the box', async () => {
     await render(wrap(<ChatScreen />));
     await write('Is there a gym?');
-    expect(await screen.findByLabelText('You said: Is there a gym?. 10:06 am')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('You said: Is there a gym? 10:06 am')).toBeOnTheScreen();
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Message to Ngozi')).toHaveProp('value', '');
   });
@@ -177,6 +177,44 @@ describe('a chat', () => {
     await waitFor(() => expect(markRead).toHaveBeenCalledTimes(2));
   });
 
+  it.each(['during the first load', 'during a later read'])(
+    'a message sent %s is not lost when an older answer lands',
+    async (when) => {
+      let land!: (m: Message[]) => void;
+      const slow = () => new Promise<Message[]>((ok) => (land = ok));
+      if (when === 'during the first load') jest.mocked(fetchMessages).mockImplementation(slow);
+      await render(wrap(<ChatScreen />));
+      await screen.findByLabelText('Message to Ngozi');
+      if (when === 'during a later read') {
+        await screen.findByText('Yes, for two cars.');
+        jest.mocked(fetchMessages).mockImplementation(slow);
+        await act(async () => void client.invalidateQueries());
+      }
+      await write('Still here');
+      expect(await screen.findByText('Still here')).toBeOnTheScreen();
+      await act(async () => land([message()]));
+      expect(await screen.findByText('Yes, for two cars.')).toBeOnTheScreen();
+      expect(screen.getAllByText('Still here')).toHaveLength(1);
+    },
+  );
+
+  it('keeps what was typed when the person leaves and comes back', async () => {
+    const view = await render(wrap(<ChatScreen />));
+    await fireEvent.changeText(await screen.findByLabelText('Message to Ngozi'), 'Half a thou');
+    await view.unmount();
+    await render(wrap(<ChatScreen />));
+    expect(await screen.findByLabelText('Message to Ngozi')).toHaveProp('value', 'Half a thou');
+  });
+
+  it('while there is no answer it says it keeps trying', async () => {
+    jest.mocked(sendMessage).mockResolvedValue({ later: true });
+    await render(wrap(<ChatScreen />));
+    await write('Hello');
+    expect(
+      await screen.findByLabelText("You said: Hello. Not sent yet. We'll keep trying."),
+    ).toBeOnTheScreen();
+  });
+
   it('with no network it keeps the message and says when it will go', async () => {
     jest.mocked(sendMessage).mockResolvedValue({ later: true });
     await render(wrap(<ChatScreen />));
@@ -189,12 +227,13 @@ describe('a chat', () => {
   });
 
   it('a refused message stays with Try again, and can be deleted', async () => {
-    jest.mocked(sendMessage).mockResolvedValue({ problem: 'too_many' });
+    jest.mocked(sendMessage).mockResolvedValue({ problem: 'unavailable' });
     await render(wrap(<ChatScreen />));
     await write('Hello');
-    expect(await screen.findByText(/You sent many messages/)).toBeOnTheScreen();
+    expect(await screen.findByText(/We couldn't send this message/)).toBeOnTheScreen();
     await fireEvent.press(await button('Try again'));
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    answer('Delete');
     await fireEvent.press(await button('Delete'));
     await waitFor(() => expect(screen.queryByText('Hello')).toBeNull());
   });
@@ -218,7 +257,7 @@ describe('a chat', () => {
     await screen.findByText('Yes, for two cars.');
     answer('Block Ngozi', 'Block Ngozi');
     jest.mocked(fetchConversation).mockResolvedValue(chat({ i_blocked: true, can_send: false }));
-    await fireEvent.press(await button('Report or block'));
+    await fireEvent.press(await button('More options'));
     expect(Alert.alert).toHaveBeenLastCalledWith(
       'Block Ngozi?',
       expect.stringContaining("doesn't cancel a booking"),
@@ -247,7 +286,7 @@ describe('a chat', () => {
     await render(wrap(<ChatScreen />));
     await screen.findByText('Yes, for two cars.');
     answer('Report this chat');
-    await fireEvent.press(await button('Report or block'));
+    await fireEvent.press(await button('More options'));
     expect(await button('Send report')).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: 'Asked me to pay outside Homely' }));
     await fireEvent.changeText(screen.getByLabelText('Details (optional)'), 'Bank transfer');
