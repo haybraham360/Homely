@@ -27,12 +27,21 @@ function log(event: string) {
   console.error(JSON.stringify({ event }));
 }
 
-/** Kept events never hold the reusable card token or the customer's details (docs/13). */
-function withoutCardOrCustomer(body: Record<string, unknown>): Record<string, unknown> {
-  const data = body.data;
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) return body;
-  const { authorization: _card, customer: _customer, ...rest } = data as Record<string, unknown>;
-  return { ...body, data: rest };
+// Kept events hold only what settling and refunds need (docs/10 "Collect only", docs/13):
+// never the card token, customer details, IP address, page log, metadata or bank details.
+const CHARGE_FIELDS = ['id', 'reference', 'status', 'amount', 'currency', 'paid_at', 'channel', 'domain'];
+const REFUND_FIELDS = ['id', 'status', 'transaction_reference', 'refund_reference', 'amount', 'currency', 'domain'];
+
+function pick(data: Record<string, unknown>, fields: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) if (f in data) out[f] = data[f];
+  return out;
+}
+
+function keptPart(event: string, data: unknown): Record<string, unknown> {
+  const fields = event.startsWith('charge.') ? CHARGE_FIELDS : event.startsWith('refund.') ? REFUND_FIELDS : null;
+  if (!fields || data === null || typeof data !== 'object' || Array.isArray(data)) return { event };
+  return { event, data: pick(data as Record<string, unknown>, fields) };
 }
 
 async function sha256Hex(text: string): Promise<string> {
@@ -40,11 +49,30 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Reads the body in pieces and stops as soon as it passes the limit, with or without a length header. */
 async function readLimited(req: Request): Promise<string | null> {
   const declared = Number(req.headers.get('content-length') ?? '0');
   if (declared > MAX_BODY_BYTES) return null;
-  const bytes = new Uint8Array(await req.arrayBuffer());
-  if (bytes.length > MAX_BODY_BYTES) return null;
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    bytes.set(p, at);
+    at += p.length;
+  }
   return new TextDecoder().decode(bytes);
 }
 
@@ -73,7 +101,7 @@ export function createHandler(deps: WebhookDeps) {
       const event = body.event;
 
       const sha = await sha256Hex(raw);
-      if ((await deps.saveEvent(sha, event, withoutCardOrCustomer(body))) === 'processed') return status(200);
+      if ((await deps.saveEvent(sha, event, keptPart(event, body.data))) === 'processed') return status(200);
 
       if (event === 'charge.success') {
         const data = body.data as Record<string, unknown> | null | undefined;

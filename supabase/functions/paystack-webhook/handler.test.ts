@@ -184,3 +184,61 @@ Deno.test('the card token and customer details are not kept with the event', asy
   await send(createHandler(deps), body);
   assertEquals(kept, { event: 'charge.success', data: { reference: 'homely-1', amount: 100 } });
 });
+
+Deno.test('only the listed payment fields are kept: no IP address, page log or metadata', async () => {
+  let kept: unknown = null;
+  const { deps } = fake({ saveEvent: (_sha, _event, payload) => { kept = payload; return Promise.resolve('new'); } });
+  const body = JSON.stringify({
+    event: 'charge.success',
+    data: {
+      id: 7, reference: 'homely-1', status: 'success', amount: 100, currency: 'NGN', paid_at: '2026-12-24T10:00:00Z',
+      channel: 'card', domain: 'test', ip_address: '1.2.3.4', log: { history: [] }, metadata: { x: 1 }, fees: 5,
+    },
+  });
+  await send(createHandler(deps), body);
+  assertEquals(kept, {
+    event: 'charge.success',
+    data: { id: 7, reference: 'homely-1', status: 'success', amount: 100, currency: 'NGN', paid_at: '2026-12-24T10:00:00Z', channel: 'card', domain: 'test' },
+  });
+});
+
+Deno.test('refund events keep the fields the refund job needs and nothing else', async () => {
+  let kept: unknown = null;
+  const { deps } = fake({ saveEvent: (_sha, _event, payload) => { kept = payload; return Promise.resolve('new'); } });
+  const body = JSON.stringify({
+    event: 'refund.processed',
+    data: { status: 'processed', transaction_reference: 'homely-1', refund_reference: 'r1', amount: 100, currency: 'NGN', customer: { email: 'a@b.test' } },
+  });
+  await send(createHandler(deps), body);
+  assertEquals(kept, {
+    event: 'refund.processed',
+    data: { status: 'processed', transaction_reference: 'homely-1', refund_reference: 'r1', amount: 100, currency: 'NGN' },
+  });
+});
+
+Deno.test('other events are kept with their name only, never bank or account details', async () => {
+  let kept: unknown = null;
+  const { deps } = fake({ saveEvent: (_sha, _event, payload) => { kept = payload; return Promise.resolve('new'); } });
+  const body = JSON.stringify({ event: 'transfer.success', data: { recipient: { details: { account_number: '0123456789' } } } });
+  await send(createHandler(deps), body);
+  assertEquals(kept, { event: 'transfer.success' });
+});
+
+Deno.test('a large body sent without a length is refused before it is all read', async () => {
+  const { deps, calls } = fake();
+  let pulled = 0;
+  const chunk = new Uint8Array(64 * 1024).fill(120);
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulled += 1;
+      if (pulled > 320) controller.close(); // about 20 MB if read to the end
+      else controller.enqueue(chunk);
+    },
+  });
+  const res = await createHandler(deps)(
+    new Request('http://localhost/functions/v1/paystack-webhook', { method: 'POST', body: stream }),
+  );
+  assertEquals(res.status, 413);
+  assertEquals(calls, []);
+  assertEquals(pulled < 10, true);
+});
