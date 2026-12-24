@@ -154,7 +154,7 @@ The database log gets this every 15 minutes while something is wrong. It holds c
 | `payouts_not_recorded` | A payout was started over a day ago and never recorded | See `payout_already_started` above |
 | `payouts_to_decide` | A guest cancelled late, or a payout is held, and nobody has decided the host's share | See "A guest cancelled late" |
 | `payments_stuck` | **Someone may have paid and have no booking.** Paystack told us about a payment over 30 minutes ago, and we have no paid record of it | The same day: see "A stuck payment" below |
-| `payments_not_checked` | The job that reads payments back from Paystack isn't running | Check that the scheduled jobs run and Paystack works |
+| `payments_not_checked` | The job that reads payments back from Paystack isn't running | Check that the scheduled jobs run and Paystack works. In the Edge Function logs, look for the `paystack_...` names under "A stuck payment" |
 | `jobs_not_set_up` | The database doesn't know our server's address or key, so no refund is sent and no payment is checked | Add `jobs_url` and `jobs_secret` to Supabase Vault |
 
 New kinds of crash are reported on their own, once a day at 08:00, as `app_crashes`: run `select * from app_crashes order by last_seen desc;` and pass it to whoever looks after the code.
@@ -187,6 +187,8 @@ Look in the Edge Function logs. The first two names below come with the referenc
 | `webhook_charge_without_reference` | Paystack's message didn't name the payment | Look in Paystack for a payment at that time. If it isn't ours, only do step 1 below |
 | `webhook_charge_not_yet_verified`, `webhook_failed`, `webhook_bad_signature` | We couldn't check or record the payment | **Don't refund.** Fix the cause. Our server then books the stay or sends the refund by itself |
 | `paystack_not_set_up`, `paystack_test_key_refused`, `paystack_live_key_refused` | The Paystack key is missing or is the wrong kind | **Don't refund.** Correct the key, and the same happens |
+
+If a payment is still listed an hour after the fix, or is over 3 days old, our server has stopped trying: give it back by hand. If Paystack shows it as reversed, the guest already has their money: do only step 1.
 
 To give a payment back by hand, **in this order**:
 
