@@ -206,11 +206,14 @@ function Details({
       {arrival ? (
         <Arriving arrival={arrival} host={stay?.host_first_name ?? 'your host'} />
       ) : trip.status === 'confirmed' ? (
-        <Notice
-          tone="warning"
-          title="The address is missing"
-          messages="Contact support before you travel, and give your booking code."
-        />
+        <>
+          <Notice
+            tone="warning"
+            title="The address is missing"
+            messages="Contact support before you travel, and give your booking code."
+          />
+          <SupportButton bookingCode={trip.code} />
+        </>
       ) : null}
 
       {arrival || trip.status === 'confirmed' ? (
@@ -259,7 +262,7 @@ function Details({
           {TOO_LATE}
         </Text>
       ) : null}
-      <SupportButton bookingCode={trip.code} />
+      {arrival || trip.status !== 'confirmed' ? <SupportButton bookingCode={trip.code} /> : null}
     </Screen>
   );
 }

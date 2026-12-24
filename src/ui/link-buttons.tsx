@@ -37,7 +37,7 @@ export function SupportButton({ bookingCode }: { bookingCode?: string }) {
           )
         }
       />
-      {problem ? <Notice tone="error" messages={problem} /> : null}
+      {problem ? <Notice tone="error" messages={problem} selectable /> : null}
     </View>
   );
 }
@@ -62,7 +62,7 @@ export function LegalLinks({ only }: { only?: 'terms' }) {
           onPress={() => open(p.url, `We couldn't open your browser. The page is ${p.url}`)}
         />
       ))}
-      {problem ? <Notice tone="error" messages={problem} /> : null}
+      {problem ? <Notice tone="error" messages={problem} selectable /> : null}
     </View>
   );
 }

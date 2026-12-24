@@ -129,6 +129,23 @@ it('paid but the dates were taken: says how much is being refunded', async () =>
   ).toBeOnTheScreen();
 });
 
+it('someone being refunded can reach support, once a number is set', async () => {
+  jest.mocked(fetchBooking).mockResolvedValue(
+    booking({
+      status: 'expired',
+      payments: [{ status: 'succeeded' }],
+      refunds: [{ amount_kobo: 31_350_000 }],
+    }),
+  );
+  process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP = '+234 801 234 5678';
+  try {
+    await render(wrap(<PaymentStatusScreen />));
+    expect(await screen.findByRole('button', { name: 'Contact support' })).toBeOnTheScreen();
+  } finally {
+    delete process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP;
+  }
+});
+
 it('hold ended with no payment started: says nothing was charged and goes back to the stay', async () => {
   jest.mocked(fetchBooking).mockResolvedValue(booking({ status: 'expired', payments: [] }));
   await render(wrap(<PaymentStatusScreen />));

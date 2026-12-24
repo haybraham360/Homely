@@ -4,16 +4,16 @@
 
 Between [registered company name] ("Homely") and:
 
-| | |
-|---|---|
-| Host's full name | |
-| Email used to sign in to Homely | |
-| Phone | |
-| Bank account name, bank and number | *Write this on the signed paper copy only. Never in the app, a chat or a spreadsheet for the import* |
-| Address of the place | |
-| Price for one night | ₦ |
-| Cleaning fee for each stay | ₦ |
-| Shortest and longest stay | |
+|                                    |                                                                                                      |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Host's full name                   |                                                                                                      |
+| Email used to sign in to Homely    |                                                                                                      |
+| Phone                              |                                                                                                      |
+| Bank account name, bank and number | _Write this on the signed paper copy only. Never in the app, a chat or a spreadsheet for the import_ |
+| Address of the place               |                                                                                                      |
+| Price for one night                | ₦                                                                                                    |
+| Cleaning fee for each stay         | ₦                                                                                                    |
+| Shortest and longest stay          |                                                                                                      |
 
 ## What the host confirms
 
@@ -47,8 +47,8 @@ Either side can end this with [14 days'] notice in writing. Bookings already con
 
 ## Signed
 
-| | Host | Homely |
-|---|---|---|
-| Name | | |
-| Signature | | |
-| Date | | |
+|           | Host | Homely |
+| --------- | ---- | ------ |
+| Name      |      |        |
+| Signature |      |        |
+| Date      |      |        |

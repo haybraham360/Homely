@@ -7,6 +7,7 @@ Words and answers for Google Play and the App Store. The limits are from memory 
 **Name** (30 characters at most): `Homely: stays in Nigeria`
 
 **Short line** (Play, 80 at most; for Apple's subtitle, 30 at most, use the second)
+
 - `Say what you want. Find a short stay in Nigeria, with the full price up front.`
 - `Say it. Find it. Book it.`
 
@@ -45,17 +46,20 @@ Real screens from the release build, with real stays whose hosts agreed. Never t
 
 The same facts as [the privacy policy](privacy-policy.md). If one changes, change both.
 
-| Data | Collected | Linked to the person | Used for |
-|---|---|---|---|
-| Name, email, phone | Yes | Yes | Running the app, contacting them |
-| Messages | Yes | Yes | Running the app, safety |
-| Purchases (bookings) | Yes | Yes | Running the app |
-| Card details | By Paystack, never by us | | |
-| Search text | Yes | No | Running the app, improving search |
-| Crash reports | Yes | No | Fixing the app |
-| Notification address | Yes | Yes | Notifications |
-| Location | No | | |
-| Adverts or tracking | None | | |
+| Data                                           | Collected                | Linked to the person | Used for                                          |
+| ---------------------------------------------- | ------------------------ | -------------------- | ------------------------------------------------- |
+| Name, email, phone                             | Yes                      | Yes                  | Running the app, contacting them                  |
+| Messages                                       | Yes                      | Yes                  | Running the app, safety                           |
+| Saved stays                                    | Yes                      | Yes                  | Running the app                                   |
+| Reports, and people you block                  | Yes                      | Yes                  | Safety                                            |
+| Internet address and kind of phone, at sign-in | Yes                      | Yes                  | Security. Check how each form wants this declared |
+| Purchases (bookings)                           | Yes                      | Yes                  | Running the app                                   |
+| Card details                                   | By Paystack, never by us |                      |                                                   |
+| Search text                                    | Yes                      | No                   | Running the app, improving search                 |
+| Crash reports                                  | Yes                      | No                   | Fixing the app                                    |
+| Notification address                           | Yes                      | Yes                  | Notifications                                     |
+| Location                                       | No                       |                      |                                                   |
+| Adverts or tracking                            | None                     |                      |                                                   |
 
 - **Encrypted on the way:** yes.
 - **People can ask for deletion:** yes, in the app under Account. Google also wants a web page that explains it: [address].

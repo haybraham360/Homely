@@ -20,6 +20,7 @@ import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';
 import { IconButton } from '@/ui/icon-button';
+import { SupportButton } from '@/ui/link-buttons';
 import { Notice } from '@/ui/notice';
 import { NoConnection } from '@/ui/no-connection';
 import { Screen } from '@/ui/screen';
@@ -299,6 +300,10 @@ function Status({ id, userId }: { id: string; userId: string }) {
             onPress={() => router.replace({ pathname: '/stay/[id]', params: { id: b.listing_id } })}
             fullWidth
           />
+        ) : null}
+        {/* Someone who may have paid and has no booking needs a person, not another button. */}
+        {state === 'refunding' || (!checking && asking && pending) ? (
+          <SupportButton bookingCode={b.code} />
         ) : null}
       </View>
     </Screen>

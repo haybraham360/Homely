@@ -15,6 +15,8 @@ type Props = {
   /** One message, or several lines (one Notice holds every note for a search). */
   messages: string | string[];
   action?: { label: string; onPress: () => void };
+  /** For a number or address the person may need to copy. */
+  selectable?: boolean;
 };
 
 const toneLook: Record<NoticeTone, { icon: IconName; background: string; border: string }> = {
@@ -24,7 +26,7 @@ const toneLook: Record<NoticeTone, { icon: IconName; background: string; border:
 };
 
 /** Says what happened and what to do next. Tone is shown with an icon and words, never colour alone. */
-export function Notice({ tone = 'info', title, messages, action }: Props) {
+export function Notice({ tone = 'info', title, messages, action, selectable }: Props) {
   const lines = Array.isArray(messages) ? messages : [messages];
   const look = toneLook[tone];
   useAnnounce(tone === 'error' ? [title, ...lines].filter(Boolean).join('. ') : undefined);
@@ -39,7 +41,7 @@ export function Notice({ tone = 'info', title, messages, action }: Props) {
             </Text>
           ) : null}
           {lines.map((line, i) => (
-            <Text key={i} variant="small">
+            <Text key={i} variant="small" selectable={selectable}>
               {line}
             </Text>
           ))}

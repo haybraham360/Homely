@@ -265,9 +265,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
           {refundLines(checkIn, today, rules.data).map((line) => (
             <Text key={line}>{line}</Text>
           ))}
-          <Text color="soft">
-            By paying you agree to Homely&apos;s terms. You can read them in Account.
-          </Text>
+          <Text color="soft">By paying you agree to Homely&apos;s terms.</Text>
           <LegalLinks only="terms" />
         </View>
 

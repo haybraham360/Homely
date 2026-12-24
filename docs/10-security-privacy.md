@@ -45,7 +45,7 @@ At import, move the public pin 200 to 400 metres in a random direction, once, an
 1. Refuse if there is an upcoming confirmed booking, and say to cancel or finish it first. Hosts contact support.
 2. Remove name, phone, photo, saved stays, push tokens and blocks. Set `deleted_at`.
 3. Keep booking and payment records without the name. Show "Deleted user" in old chats.
-4. Soft-delete the sign-in with Supabase's admin method and end all sessions. A hard delete would fail because bookings point to the profile. Check that the email is no longer readable and that the person can sign up again.
+4. Soft-delete the sign-in with Supabase's admin method and end all sessions. A hard delete would fail because bookings point to the profile. Check that the email is no longer readable and that the person can sign up again. Supabase's own sign-in log (`auth.audit_log_entries`) holds emails too: `forget_sign_ins()` clears that person's lines, and `clean_up()` everyone's after 90 days.
 5. Revoke Apple tokens if they used Sign in with Apple.
 
 Apple requires apps with accounts to let people start deletion inside the app: https://developer.apple.com/support/offering-account-deletion-in-your-app

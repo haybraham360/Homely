@@ -1,7 +1,7 @@
 // delete-account: deletes the signed-in person's account (docs/10, Deleting an account).
 // The person comes only from their session token. Nothing about them is logged.
 // Order: database data first (it refuses with an upcoming booking), then every session,
-// then the sign-in itself. Each step is safe to repeat, so a failed attempt can be retried.
+// then the sign-in itself, then its lines in Supabase's sign-in log. Each step is safe to repeat, so a failed attempt can be retried.
 
 export type RefusalCode = 'has_upcoming_booking' | 'host_contact_support';
 
@@ -16,6 +16,8 @@ export type DeleteDeps = {
   signOutEverywhere: (token: string) => Promise<boolean>;
   /** Soft-deletes the sign-in with Supabase's admin method. */
   softDeleteSignIn: (userId: string) => Promise<boolean>;
+  /** Removes their email from Supabase's own sign-in log. */
+  forgetSignIns: (userId: string) => Promise<boolean>;
 };
 
 function reply(status: number, body: unknown): Response {
@@ -49,6 +51,10 @@ export function createHandler(deps: DeleteDeps) {
       // Sessions end first: once the sign-in is gone the token can no longer be used to do it.
       await deps.signOutEverywhere(token);
       if (!(await deps.softDeleteSignIn(userId))) return error(500, 'unavailable');
+      // The account is gone either way: the daily clean-up does this again.
+      if (!(await deps.forgetSignIns(userId).catch(() => false))) {
+        console.error(JSON.stringify({ event: 'sign_in_log_not_cleared' }));
+      }
       return reply(200, { deleted: true });
     } catch {
       console.error(JSON.stringify({ event: 'delete_account_failed' }));

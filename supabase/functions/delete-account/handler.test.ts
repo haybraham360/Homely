@@ -21,6 +21,10 @@ function fake(over: Partial<DeleteDeps> = {}) {
       calls.push(`auth:${id}`);
       return Promise.resolve(true);
     },
+    forgetSignIns: (id) => {
+      calls.push(`log:${id}`);
+      return Promise.resolve(true);
+    },
     ...over,
   };
   return { deps, calls };
@@ -37,19 +41,36 @@ async function code(res: Response) {
   return ((await res.json()) as { error?: { code: string } }).error?.code;
 }
 
-Deno.test('deletes the signed-in person: data first, then sessions, then the sign-in', async () => {
-  const f = fake();
-  const res = await createHandler(f.deps)(post());
-  assertEquals(res.status, 200);
-  assertEquals(await res.json(), { deleted: true });
-  assertEquals(f.calls, ['data:user-1', 'signout:true', 'auth:user-1']);
+Deno.test(
+  'deletes the signed-in person: data first, then sessions, then the sign-in and its log',
+  async () => {
+    const f = fake();
+    const res = await createHandler(f.deps)(post());
+    assertEquals(res.status, 200);
+    assertEquals(await res.json(), { deleted: true });
+    assertEquals(f.calls, ['data:user-1', 'signout:true', 'auth:user-1', 'log:user-1']);
+  },
+);
+
+Deno.test('the account is deleted even if its sign-in log could not be cleared yet', async () => {
+  for (const forgetSignIns of [
+    () => Promise.resolve(false),
+    () => Promise.reject(new Error('down')),
+  ]) {
+    const res = await createHandler(fake({ forgetSignIns }).deps)(post());
+    assertEquals(res.status, 200);
+  }
 });
 
 Deno.test('the person comes only from the session token, never from the request', async () => {
   const f = fake();
   const req = new Request('http://localhost/functions/v1/delete-account', {
     method: 'POST',
-    headers: { apikey: KEY, authorization: 'Bearer good-token', 'content-type': 'application/json' },
+    headers: {
+      apikey: KEY,
+      authorization: 'Bearer good-token',
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({ user_id: 'someone-else' }),
   });
   await createHandler(f.deps)(req);

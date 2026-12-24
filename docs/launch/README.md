@@ -8,14 +8,14 @@ Never paste a key or password into a chat, a ticket or this repository, which is
 
 Prices change, so check each one before you decide.
 
-| What | Needed for |
-|---|---|
-| Apple Developer account (paid, yearly) | iPhone app, Apple sign-in, iPhone notifications |
-| Google Play developer account (paid once) | Android app |
-| Supabase plan with daily backups (paid, monthly) | docs/12 asks for backups before real money |
-| A web domain (paid, yearly) | Terms and privacy pages, booking emails |
-| Lawyer and accountant | The law and money lines in docs/12 |
-| Claude API with a spending limit (optional) | Better search. Without it the simple search runs, at no cost |
+| What                                             | Needed for                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------ |
+| Apple Developer account (paid, yearly)           | iPhone app, Apple sign-in, iPhone notifications              |
+| Google Play developer account (paid once)        | Android app                                                  |
+| Supabase plan with daily backups (paid, monthly) | docs/12 asks for backups before real money                   |
+| A web domain (paid, yearly)                      | Terms and privacy pages, booking emails                      |
+| Lawyer and accountant                            | The law and money lines in docs/12                           |
+| Claude API with a spending limit (optional)      | Better search. Without it the simple search runs, at no cost |
 
 Free to start: Paystack test account, Expo account, Firebase project (Android notifications), Resend, Supabase's free plan for testing.
 
@@ -39,7 +39,7 @@ Free to start: Paystack test account, Expo account, Firebase project (Android no
 Claude Code can do most of this with you, but only when you ask for each step.
 
 - [ ] Create a Supabase project used for nothing else, on a plan with backups
-- [ ] Apply the database migrations and deploy the server functions
+- [ ] Deploy the server functions **first**, then apply the database migrations. Keep that order for every later update too
 - [ ] Set the functions' secrets. `.env.example` lists them. `ALLOW_LIVE_PAYMENTS` stays unset until step 5
 - [ ] Put `jobs_url` and `jobs_secret` in Supabase Vault. Without them no refund is sent
 - [ ] Follow "hosted project" in PROGRESS.md: email code time, email sender, exposed schemas, the address header for search limits

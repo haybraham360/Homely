@@ -100,6 +100,9 @@ export function pushWords(n: Notification): { title: string; body: string } {
       return n.to_host
         ? { title: 'Check-in tomorrow', body: `${nameOf(n, 'A guest')} arrives tomorrow.` }
         : { title: 'Check-in tomorrow', body: 'Your stay starts tomorrow. Open the app for how to get in.' };
+    // A kind the database learned before this code did must not stop everyone else's.
+    default:
+      return { title: 'Homely', body: 'Open the app to see what changed.' };
   }
 }
 

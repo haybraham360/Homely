@@ -1,6 +1,6 @@
 -- Notifications (docs/09): who is told what, once, and never at a booking's expense.
 begin;
-select plan(56);
+select plan(59);
 create temp table t as
 select tests.create_user('host-n@test.homely', 'Ngozi') as host, tests.create_user('guest-n@test.homely', 'Ada') as guest,
        tests.create_user('other-n@test.homely', 'Bola') as other;
@@ -145,6 +145,9 @@ delete from notifications;
 select tell_operators('{"payments_stuck": 1, "refunds_failed": 2}');
 select is(pg_temp.alerts(), null, 'the same again a quarter of an hour later is not repeated');
 select tell_operators('{"payments_stuck": 2, "refunds_failed": 1}');
+select is(pg_temp.alerts(), null, 'more of it within the hour waits');
+update operator_alerts set told_at = now() - interval '61 minutes';
+select tell_operators('{"payments_stuck": 2, "refunds_failed": 1}');
 select is(pg_temp.alerts(), 'payments_stuck:push payments_stuck:email', 'more of it is told, less of it is not');
 delete from notifications;
 select tell_operators('{"payments_stuck": 2, "refunds_failed": 2}');
@@ -162,10 +165,13 @@ select is((select string_agg(channel || ':' || alert || ':' || coalesce(email, '
 delete from notifications;
 select queue_operator_alert('app_crashes');
 delete from user_roles where user_id = (select op from ops);
+select tell_operators('{"refunds_unfinished": 1}');
+select ok(not exists (select 1 from operator_alerts where name = 'refunds_unfinished'), 'with nobody to tell, it is not marked as told');
 select is((select count(*)::int from claim_notifications(10)), 0, 'someone who stopped being an operator is not told');
 select ok(not has_function_privilege('authenticated', 'tell_operators(jsonb)', 'execute')
       and not has_function_privilege('anon', 'queue_operator_alert(text)', 'execute')
       and not has_function_privilege('authenticated', 'queue_operator_alert(text)', 'execute'), 'the app cannot send alerts');
+select lives_ok($$ select tell_operators('{"payments_stuck": "many"}') $$, 'a fault in telling never stops the check itself');
 select tests.as_user((select guest from t));
 select throws_ok('select * from operator_alerts', '42501', null, 'nor read what is wrong');
 select tests.as_anon();

@@ -6,8 +6,16 @@ import { keys } from '../_shared/supabase-keys.ts';
 import { createHandler, type RefusalCode } from './handler.ts';
 
 const url = Deno.env.get('SUPABASE_URL');
-const secretKey = keys('SUPABASE_SECRET_KEYS', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY')[0];
-const publishableKeys = keys('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY');
+const secretKey = keys(
+  'SUPABASE_SECRET_KEYS',
+  'SUPABASE_SECRET_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY',
+)[0];
+const publishableKeys = keys(
+  'SUPABASE_PUBLISHABLE_KEYS',
+  'SUPABASE_PUBLISHABLE_KEY',
+  'SUPABASE_ANON_KEY',
+);
 if (!url || !secretKey || publishableKeys.length === 0) {
   throw new Error('delete-account: Supabase URL and keys are missing');
 }
@@ -44,6 +52,10 @@ Deno.serve(
     },
     softDeleteSignIn: async (userId) => {
       const { error } = await admin.auth.admin.deleteUser(userId, true);
+      return !error;
+    },
+    forgetSignIns: async (userId) => {
+      const { error } = await admin.rpc('forget_sign_ins', { p_user: userId });
       return !error;
     },
   }),

@@ -1,7 +1,7 @@
 -- Phase 6: saving stays and deleting an account (docs/10, Deleting an account).
 -- delete_account_data() is run only by the delete-account Edge Function, with the secret key.
 begin;
-select plan(31);
+select plan(36);
 
 create temp table t as
 select tests.create_user('host-a@test.homely', 'Host') as host,
@@ -113,6 +113,27 @@ select throws_ok($$ select create_booking((select guest from t), (select listing
 select is((select confirm_payment('test_lapsed', total_kobo, 'NGN', 'tx_lapsed', 'card') from bookings where id = (select lapsed from t)),
   'needs_refund', 'a payment that lands after deletion is refunded, not confirmed');
 select is((select status::text from bookings where id = (select lapsed from t)), 'expired', 'and the stay is not booked');
+
+-- Supabase's own sign-in log holds emails.
+create function pg_temp.lines(p_who uuid) returns int language sql as $$
+  select count(*)::int from auth.audit_log_entries where payload::text like '%' || p_who || '%' $$;
+create temp table stays_on as select tests.create_user('stays@test.homely', 'Bola') as id;
+insert into auth.audit_log_entries (id, payload, created_at)
+  select gen_random_uuid(), json_build_object('action', 'login', 'actor_id', guest, 'actor_username', 'gone@test.homely'), now() from t
+  union all select gen_random_uuid(), json_build_object('action', 'user_deleted', 'actor_id', gen_random_uuid(), 'traits', json_build_object('user_id', guest, 'user_email', 'gone@test.homely')), now() from t
+  union all select gen_random_uuid(), json_build_object('action', 'login', 'actor_id', id), now() from stays_on
+  union all select gen_random_uuid(), json_build_object('action', 'logout', 'actor_id', id), now() - interval '91 days' from stays_on;
+select forget_sign_ins((select id from stays_on));
+select is(pg_temp.lines((select id from stays_on)), 2, 'nobody with an account loses theirs early');
+select forget_sign_ins((select guest from t));
+select is(pg_temp.lines((select guest from t)), 0, 'a deleted person''s email is gone from the sign-in log');
+insert into auth.audit_log_entries (id, payload, created_at) select gen_random_uuid(), json_build_object('actor_id', guest), now() from t;
+update profiles set deleted_at = now() where id = (select guest from t);
+select clean_up();
+select is(pg_temp.lines((select guest from t)), 0, 'the daily clean-up does it again, in case that failed');
+select is(pg_temp.lines((select id from stays_on)), 1, 'and drops everyone''s after 90 days');
+select ok(not has_function_privilege('authenticated', 'forget_sign_ins(uuid)', 'execute')
+      and not has_function_privilege('anon', 'forget_sign_ins(uuid)', 'execute'), 'the app cannot call it');
 
 select * from finish();
 rollback;

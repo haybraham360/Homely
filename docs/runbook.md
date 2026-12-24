@@ -142,7 +142,7 @@ This works once for each booking. If you held the payout, then release what the 
 
 ## When a warning says `operator_needed`
 
-Every operator is told by push and by email (once emails are on): when something starts, when there is more of it, and every 6 hours until it is put right. To get the push, sign in on a phone as an operator and turn notifications on. The alert names the problem and nothing else.
+Every operator is told by push and by email (once emails are on): when something starts, at most once an hour while there is more of it, and every 6 hours until it is put right. To get the push, sign in on a phone as an operator and turn notifications on. The alert names the problem and nothing else.
 
 To see everything at once, run `select warn_operator();`. **Do this every day, even with no alert:** if our server is down or the jobs aren't set up, no alert can be sent. The database log also gets it every 15 minutes, with counts only.
 

@@ -8,19 +8,20 @@ Homely helps you find and book short stays in Nigeria. It is run by [registered 
 
 ## What we collect
 
-| What | When | Why |
-|---|---|---|
-| Email address | When you sign in | To send your sign-in code, and to contact you about bookings |
-| First name, and last name if you add it | When you sign in | So hosts and guests know who they are talking to |
-| Phone number | At your first booking | So we can reach you about your stay. [Owner to decide whether the host sees it too: the app says so today, but no host can see it yet] |
-| Bookings, payments and refunds | When you book | To run your booking and keep our accounts |
-| Messages between guests and hosts | When you send them | To deliver them, and to look into reports |
-| Reports you make and people you block | When you do so | To keep people safe |
-| Saved stays | When you save one | To show them to you |
-| What you type in search | When you search | To find stays, and to improve search. We keep it without your name or account, and remove what looks like an email address or phone number |
-| A scrambled form of your internet address | When you search signed out | To limit misuse. Deleted after about a day |
-| Your phone's notification address | If you turn notifications on | To send them |
-| Crash reports | If the app breaks | To fix it. They hold the kind of error, the screen, the app version, and iPhone or Android. Never who you are or what you typed |
+| What                                      | When                         | Why                                                                                                                                        |
+| ----------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Email address                             | When you sign in             | To send your sign-in code, and to contact you about bookings                                                                               |
+| First name, and last name if you add it   | When you sign in             | So hosts and guests know who they are talking to                                                                                           |
+| Phone number                              | At your first booking        | So we can reach you about your stay. [Owner to decide whether the host sees it too: the app says so today, but no host can see it yet]     |
+| Bookings, payments and refunds            | When you book                | To run your booking and keep our accounts                                                                                                  |
+| Messages between guests and hosts         | When you send them           | To deliver them, and to look into reports                                                                                                  |
+| Reports you make and people you block     | When you do so               | To keep people safe                                                                                                                        |
+| Saved stays                               | When you save one            | To show them to you                                                                                                                        |
+| What you type in search                   | When you search              | To find stays, and to improve search. We keep it without your name or account, and remove what looks like an email address or phone number |
+| A scrambled form of your internet address | When you search signed out   | To limit misuse. Deleted after about a day                                                                                                 |
+| Your internet address and kind of phone   | Each time you sign in        | To keep accounts safe. Kept by our sign-in system                                                                                          |
+| Your phone's notification address         | If you turn notifications on | To send them                                                                                                                               |
+| Crash reports                             | If the app breaks            | To fix it. They hold the kind of error, the screen, the app version, and iPhone or Android. Never who you are or what you typed            |
 
 We don't see or keep your card details: Paystack takes your payment. We don't ask for your phone's location. We don't show adverts, and we don't sell your data.
 
@@ -28,19 +29,20 @@ We don't see or keep your card details: Paystack takes your payment. We don't as
 
 ## Who sees it
 
-- **Your host or guest** sees your first name and your messages. Your host does not see your phone number [change this if the owner decides they should].
+- **Your host or guest** sees your first name and your messages. **If you are a host, anyone looking at your stay sees your first name.** Your host does not see your phone number [change this if the owner decides they should].
 - **A stay's exact address and the host's phone** are shown only to guests with a confirmed booking, the host and our team. The map shows an approximate place.
 - **Our team**, when they need to run a booking, pay a host or handle a report.
 - **Companies that work for us**, only for their part:
 
-| Company | Part |
-|---|---|
-| Supabase | Stores our data and runs our server |
-| Paystack | Takes payments and sends refunds |
-| Anthropic | Reads the words you type in search, and nothing about who you are. [Leave out if search runs without it] |
-| Google and Apple | Maps and notifications |
-| Expo | Delivers notifications |
-| [Resend] | [Sends emails] |
+| Company          | Part                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| Supabase         | Stores our data and runs our server                                                                      |
+| Paystack         | Takes payments and sends refunds. It gets your email address, the amount and a booking number            |
+| Anthropic        | Reads the words you type in search, and nothing about who you are. [Leave out if search runs without it] |
+| Google and Apple | Maps and notifications                                                                                   |
+| Expo             | Delivers notifications                                                                                   |
+| WhatsApp         | Our support chat, if you choose to contact us there. It sees your number and what you write              |
+| [Resend]         | [Sends emails]                                                                                           |
 
 Please don't type personal details in the search box.
 
@@ -50,15 +52,17 @@ Some of these companies keep data outside Nigeria. [Lawyer: the basis for these 
 
 ## How long we keep it
 
-| What | How long |
-|---|---|
-| Searches | 90 days |
-| Crash reports | Until 90 days after the last one of its kind |
-| Notification records | 30 days |
-| Your phone's notification address | Until you sign out, or 90 days without use |
-| Booking and payment records | [as long as tax and accounting rules require: ask the accountant] |
-| Messages and reports | [period] |
-| Your account | Until you delete it |
+| What                                             | How long                                                          |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| Searches                                         | 90 days                                                           |
+| Crash reports                                    | Until 90 days after the last one of its kind                      |
+| The record of sign-ins                           | 90 days, or straight away when you delete your account            |
+| Your current sign-in, with your internet address | Until you sign out or delete your account                         |
+| Notification records                             | 30 days                                                           |
+| Your phone's notification address                | Until you sign out, or 90 days without use                        |
+| Booking and payment records                      | [as long as tax and accounting rules require: ask the accountant] |
+| Messages and reports                             | [period]                                                          |
+| Your account                                     | Until you delete it                                               |
 
 ## Your choices
 

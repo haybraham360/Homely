@@ -423,8 +423,8 @@ function Results({
             run({ text: null, filters: searchThisArea(filters, bounds) }, 'place', true)
           }
           onOpenStay={onOpenStayFromMap}
-          moreLine={moreFailed ? MORE_FAILED : moreWaiting ? MORE_WAITING : null}
-          onRetryMore={moreFailed ? loadMore : undefined}
+          moreLine={moreWaiting ? MORE_WAITING : moreFailed ? MORE_FAILED : null}
+          onRetryMore={moreFailed && !moreWaiting ? loadMore : undefined}
           onEndReached={moreFailed ? noop : loadMore}
         />
       ) : (
@@ -446,6 +446,10 @@ function Results({
                   color={colors.indigo}
                   style={styles.more}
                 />
+              ) : moreWaiting ? (
+                <View style={styles.header}>
+                  <Notice messages={MORE_WAITING} />
+                </View>
               ) : moreFailed ? (
                 <View style={styles.header}>
                   <Notice
@@ -453,10 +457,6 @@ function Results({
                     messages={MORE_FAILED}
                     action={{ label: 'Try again', onPress: loadMore }}
                   />
-                </View>
-              ) : moreWaiting ? (
-                <View style={styles.header}>
-                  <Notice messages={MORE_WAITING} />
                 </View>
               ) : undefined
             }

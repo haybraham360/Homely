@@ -1398,6 +1398,7 @@ export type Database = {
         Args: { p_id: string; p_status: Database['public']['Enums']['notification_status'] };
         Returns: undefined;
       };
+      forget_sign_ins: { Args: { p_user: string }; Returns: undefined };
       hit_rate_limit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
@@ -1508,7 +1509,7 @@ export type Database = {
         };
         Returns: undefined;
       };
-      queue_operator_alert: { Args: { p_alert: string }; Returns: undefined };
+      queue_operator_alert: { Args: { p_alert: string }; Returns: number };
       quote_booking: {
         Args: { p_guests: number; p_in: string; p_listing: string; p_out: string };
         Returns: {

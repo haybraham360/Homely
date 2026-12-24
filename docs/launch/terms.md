@@ -22,13 +22,13 @@ You must be 18 or over and give correct details.
 
 ## Cancelling
 
-| When you cancel | What you get back |
-|---|---|
-| 5 or more days before check-in | Everything |
-| 2 to 4 days before | Half of the total |
-| 1 day before | Nothing |
-| On check-in day or later | You can't cancel in the app. Contact support |
-| The host or Homely cancels, at any time | Everything |
+| When you cancel                         | What you get back                            |
+| --------------------------------------- | -------------------------------------------- |
+| 5 or more days before check-in          | Everything                                   |
+| 2 to 4 days before                      | Half of the total                            |
+| 1 day before                            | Nothing                                      |
+| On check-in day or later                | You can't cancel in the app. Contact support |
+| The host or Homely cancels, at any time | Everything                                   |
 
 Days are counted in Lagos time. The app shows the exact amount before you confirm. Refunds go back the way you paid, and can take up to 10 business days to arrive.
 
