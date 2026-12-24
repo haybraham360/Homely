@@ -13,12 +13,16 @@ const env = getEnv();
 // session is kept there. Phones and browsers keep the session in AsyncStorage as usual.
 const onServer = Platform.OS === 'web' && typeof window === 'undefined';
 
+/** Where the sign-in is kept on this phone. The same name Supabase picks by default. */
+export const AUTH_STORAGE_KEY = `sb-${new URL(env.EXPO_PUBLIC_SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+
 export const supabase = createClient<Database>(
   env.EXPO_PUBLIC_SUPABASE_URL,
   env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   {
     auth: {
       ...(onServer ? {} : { storage: AsyncStorage }),
+      storageKey: AUTH_STORAGE_KEY,
       autoRefreshToken: !onServer,
       persistSession: !onServer,
       detectSessionInUrl: false,

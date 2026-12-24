@@ -1,12 +1,12 @@
 // Trips (docs/07): upcoming, past and cancelled. Confirmed trips also open with no network.
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
 import { formatDateRange, todayInLagos, type IsoDate } from '@/lib/dates';
-import { colors, hairline, radius, space } from '@/theme';
+import { colors, hairline, space } from '@/theme';
 import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';
 import { Notice } from '@/ui/notice';
@@ -15,17 +15,18 @@ import { Segmented } from '@/ui/segmented';
 import { Skeleton } from '@/ui/skeleton';
 import { Text } from '@/ui/text';
 
-import { useTrips } from './hooks';
-import { guestsWords, tripsIn, type Trip, type TripTab } from './present';
+import { useTrips, viewerOf, type Viewer } from './hooks';
+import { guestsWords, rowNote, tripsIn, type Trip, type TripTab } from './present';
 
 export function TripsScreen() {
-  const { ready, session } = useSession();
+  const state = useSession();
+  const viewer = viewerOf(state);
   return (
     <Screen title="Trips" scroll={false}>
-      {!ready ? (
-        <Skeleton height={96} />
-      ) : session ? (
-        <TripList userId={session.user.id} />
+      {viewer ? (
+        <TripList key={viewer.userId} viewer={viewer} />
+      ) : !state.ready ? (
+        <Loading />
       ) : (
         <EmptyState
           icon="briefcase"
@@ -35,6 +36,14 @@ export function TripsScreen() {
         />
       )}
     </Screen>
+  );
+}
+
+function Loading() {
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your trips">
+      <Skeleton height={96} />
+    </View>
   );
 }
 
@@ -52,19 +61,39 @@ const EMPTY: Record<TripTab, { title: string; message: string }> = {
   },
 };
 
-function TripList({ userId }: { userId: string }) {
+// The phone keeps only confirmed trips still to come, so it can't say the others don't exist.
+const NOT_KEPT: Record<TripTab, { title: string; message: string }> = {
+  upcoming: {
+    title: 'No trips saved on this phone',
+    message: 'Connect to the internet to see all your trips.',
+  },
+  past: { title: 'No connection', message: 'Connect to the internet to see your past trips.' },
+  cancelled: {
+    title: 'No connection',
+    message: 'Connect to the internet to see your cancelled trips and refunds.',
+  },
+};
+
+function TripList({ viewer }: { viewer: Viewer }) {
   const [tab, setTab] = useState<TripTab>('upcoming');
-  const [openedAt] = useState(() => Date.now());
-  const { trips, fromPhone, looking, offline, failed, refreshing, refetch } = useTrips(userId);
+  const [openedAt, setOpenedAt] = useState(() => Date.now());
+  const [pulled, setPulled] = useState(false);
+  const { trips, fromPhone, loading, offline, failed, refreshing, refetch } = useTrips(viewer);
+
+  // Each time the tab opens: drop holds that have ended, and read how refunds are going.
+  const latest = useRef(refetch);
+  useEffect(() => {
+    latest.current = refetch;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      setOpenedAt(Date.now());
+      void latest.current();
+    }, []),
+  );
 
   if (!trips) {
-    if (looking || !(offline || failed)) {
-      return (
-        <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your trips">
-          <Skeleton height={96} />
-        </View>
-      );
-    }
+    if (loading || !(offline || failed)) return <Loading />;
     return offline ? (
       <EmptyState
         icon="wifi-off"
@@ -87,8 +116,11 @@ function TripList({ userId }: { userId: string }) {
       data={tripsIn(trips, tab, today, openedAt)}
       keyExtractor={(t) => t.id}
       contentContainerStyle={styles.list}
-      onRefresh={() => void refetch()}
-      refreshing={refreshing}
+      onRefresh={() => {
+        setPulled(true);
+        void refetch().finally(() => setPulled(false));
+      }}
+      refreshing={pulled && refreshing}
       ListHeaderComponent={
         <View style={styles.header}>
           <Segmented label="Which trips" options={TABS} value={tab} onChange={setTab} />
@@ -105,7 +137,15 @@ function TripList({ userId }: { userId: string }) {
           ) : null}
         </View>
       }
-      ListEmptyComponent={<EmptyState icon="briefcase" {...EMPTY[tab]} />}
+      ListEmptyComponent={
+        loading ? (
+          <Loading />
+        ) : fromPhone ? (
+          <EmptyState icon="wifi-off" {...NOT_KEPT[tab]} />
+        ) : (
+          <EmptyState icon="briefcase" {...EMPTY[tab]} />
+        )
+      }
       renderItem={({ item }) => <TripRow trip={item} today={today} />}
     />
   );
@@ -114,7 +154,7 @@ function TripList({ userId }: { userId: string }) {
 function TripRow({ trip, today }: { trip: Trip; today: IsoDate }) {
   const title = trip.stay?.title ?? 'Your stay';
   const dates = `${formatDateRange(trip.check_in, trip.check_out, today)} · ${guestsWords(trip.guests)}`;
-  const note = trip.status === 'held' ? 'Not paid yet' : null;
+  const note = rowNote(trip);
   return (
     <Pressable
       accessibilityRole="button"
@@ -140,10 +180,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
-    padding: space.l,
-    borderWidth: hairline,
-    borderColor: colors.line,
-    borderRadius: radius.button,
+    paddingVertical: space.l,
+    borderBottomWidth: hairline,
+    borderBottomColor: colors.pale,
   },
   pressed: { backgroundColor: colors.mist },
   words: { flex: 1, gap: space.xs },

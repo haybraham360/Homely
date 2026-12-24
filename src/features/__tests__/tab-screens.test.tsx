@@ -21,7 +21,7 @@ const session = jest.mocked(useSession);
 function withQueries(children: React.ReactNode) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 }
-const signedOut = { ready: true, session: null };
+const signedOut = { ready: true, session: null, keptUserId: null };
 const signedIn = {
   ready: true,
   session: { user: { id: 'user-1', email: 'ada@example.com' } },

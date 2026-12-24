@@ -3,8 +3,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, StyleSheet, View, type ScrollView } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
@@ -25,8 +25,7 @@ import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
 import { cancelBooking, CancelError, previewCancel } from './api';
-import { useTrips } from './hooks';
-import { tripKeys } from './keys';
+import { showCancelled, useTrips, viewerOf, type Viewer } from './hooks';
 import {
   canCancel,
   cancelErrorWords,
@@ -48,16 +47,17 @@ const back = <IconButton icon="arrow-left" label="Back" onPress={goBack} />;
 
 export function TripScreen() {
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
-  const { ready, session } = useSession();
+  const state = useSession();
+  const viewer = viewerOf(state);
   if (from === 'payment') return <PaymentStatusScreen />;
-  if (!ready) {
+  if (!viewer && !state.ready) {
     return (
-      <Screen header={back}>
-        <Skeleton height={160} />
+      <Screen title="Your trip" header={back}>
+        <Loading />
       </Screen>
     );
   }
-  if (!session) {
+  if (!viewer) {
     return (
       <Screen title="Your trip" header={back}>
         <EmptyState
@@ -69,24 +69,43 @@ export function TripScreen() {
       </Screen>
     );
   }
-  return <LoadedTrip id={id ?? ''} userId={session.user.id} />;
+  return <LoadedTrip key={`${viewer.userId} ${id}`} id={id ?? ''} viewer={viewer} />;
 }
 
-function LoadedTrip({ id, userId }: { id: string; userId: string }) {
-  const { trips, looking, offline, failed, refreshing, refetch } = useTrips(userId);
+function Loading() {
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your trip">
+      <Skeleton height={160} />
+    </View>
+  );
+}
+
+function LoadedTrip({ id, viewer }: { id: string; viewer: Viewer }) {
+  const { trips, fromPhone, loading, offline, failed, refreshing, refetch } = useTrips(viewer);
   const trip = trips?.find((t) => t.id === id);
 
-  if (trip?.status === 'held') return <PaymentStatusScreen />;
-  if (trip)
-    return <Details trip={trip} stale={offline || failed} onRefetch={() => void refetch()} />;
+  // Once here to pay, stay here: that screen says the payment arrived.
+  const [paying, setPaying] = useState(false);
+  if (trip?.status === 'held' && !paying) setPaying(true);
+  if (paying || trip?.status === 'held') return <PaymentStatusScreen />;
+  if (trip) {
+    return (
+      <Details
+        trip={trip}
+        userId={viewer.userId}
+        fromPhone={fromPhone}
+        offline={offline}
+        failed={failed}
+        refetch={refetch}
+      />
+    );
+  }
 
-  const waiting = looking || refreshing || (!trips && !offline && !failed);
+  const waiting = loading || refreshing || (!trips && !offline && !failed);
   return (
     <Screen title="Your trip" header={back}>
       {waiting ? (
-        <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your trip">
-          <Skeleton height={160} />
-        </View>
+        <Loading />
       ) : offline ? (
         <EmptyState
           icon="wifi-off"
@@ -112,35 +131,58 @@ function LoadedTrip({ id, userId }: { id: string; userId: string }) {
   );
 }
 
+type Problem = { code: CancelErrorCode; cancelling: boolean };
+
 function Details({
   trip,
-  stale,
-  onRefetch,
+  userId,
+  fromPhone,
+  offline,
+  failed,
+  refetch,
 }: {
   trip: Trip;
-  stale: boolean;
-  onRefetch: () => void;
+  userId: string;
+  fromPhone: boolean;
+  offline: boolean;
+  failed: boolean;
+  refetch: () => Promise<boolean>;
 }) {
   const today = todayInLagos();
+  const stale = offline || failed;
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
   const { stay, arrival } = trip;
   const refund = refundWords(trip);
   const off = trip.status === 'cancelled' || trip.status === 'expired';
+  const offTitle = trip.status === 'cancelled' ? 'Booking cancelled' : 'Not booked';
+  const offWords = refund ?? 'This booking is no longer active.';
+  // Read aloud only when it changes while the page is open, not on opening a cancelled trip.
+  const [wasOff] = useState(off);
+  useAnnounce(off && !wasOff ? `${offTitle}. ${offWords}` : undefined);
+
+  async function checkAgain() {
+    if (await refetch()) setProblem(null);
+  }
+
+  const lost =
+    problem?.cancelling && (problem.code === 'offline' || problem.code === 'unavailable');
+  const cancellable = canCancel(trip, today);
   return (
-    <Screen title={stay?.title ?? 'Your trip'} header={back}>
+    <Screen title={stay?.title ?? 'Your trip'} header={back} scrollRef={page}>
       {stale ? (
         <Notice
           tone="warning"
           messages="We couldn't refresh this trip. These are the details saved on this phone."
+          action={offline ? undefined : { label: 'Try again', onPress: () => void refetch() }}
         />
       ) : null}
-      {off ? (
-        <Notice
-          title={trip.status === 'cancelled' ? 'Booking cancelled' : 'Not booked'}
-          messages={refund ?? 'This booking is no longer active.'}
-        />
-      ) : null}
+      {off ? <Notice title={offTitle} messages={offWords} /> : null}
 
       <View>
+        {trip.status === 'confirmed' ? (
+          <FeatureRow icon="check-circle" tone="success" title="Booked" />
+        ) : null}
         <FeatureRow
           icon="calendar"
           title={formatDateRange(trip.check_in, trip.check_out, today)}
@@ -154,7 +196,15 @@ function Details({
         <FeatureRow icon="hash" title={`Booking code ${trip.code}`} />
       </View>
 
-      {arrival ? <Arriving arrival={arrival} host={stay?.host_first_name ?? 'your host'} /> : null}
+      {arrival ? (
+        <Arriving arrival={arrival} host={stay?.host_first_name ?? 'your host'} />
+      ) : trip.status === 'confirmed' ? (
+        <Notice
+          tone="warning"
+          title="The address is missing"
+          messages="Contact support before you travel, and give your booking code."
+        />
+      ) : null}
 
       <View style={styles.section}>
         <Text variant="heading" accessibilityRole="header">
@@ -166,8 +216,34 @@ function Details({
         />
       </View>
 
-      {canCancel(trip, today) && !stale ? <Cancel trip={trip} onRefetch={onRefetch} /> : null}
-      {trip.status === 'confirmed' && !canCancel(trip, today) ? (
+      {problem && !off ? (
+        <Notice
+          tone="error"
+          messages={cancelErrorWords(problem.code, problem.cancelling)}
+          action={
+            lost
+              ? { label: 'Check again', onPress: () => void checkAgain() }
+              : problem.code === 'not_signed_in'
+                ? { label: 'Sign in', onPress: () => askToSignIn() }
+                : undefined
+          }
+        />
+      ) : null}
+      {cancellable && !stale && !fromPhone ? (
+        <Cancel
+          trip={trip}
+          userId={userId}
+          onProblem={setProblem}
+          onRefetch={() => void refetch()}
+          onOpened={() => page.current?.scrollToEnd({ animated: true })}
+        />
+      ) : null}
+      {cancellable && stale ? (
+        <Text variant="small" color="soft">
+          To cancel this booking, connect to the internet.
+        </Text>
+      ) : null}
+      {trip.status === 'confirmed' && !cancellable ? (
         <Text variant="small" color="soft">
           {TOO_LATE}
         </Text>
@@ -189,7 +265,12 @@ function Arriving({ arrival, host }: { arrival: Arrival; host: string }) {
       </Text>
       {/* Selectable, so it can be copied into a taxi app. */}
       <Text selectable>{arrival.address}</Text>
-      {arrival.access_instructions ? <Text selectable>{arrival.access_instructions}</Text> : null}
+      {arrival.access_instructions ? (
+        <View style={styles.words}>
+          <Text variant="bodyStrong">Getting in</Text>
+          <Text selectable>{arrival.access_instructions}</Text>
+        </View>
+      ) : null}
       {problem ? <Notice tone="error" messages={problem} /> : null}
       <Button
         label="Open in Maps"
@@ -216,22 +297,41 @@ function Arriving({ arrival, host }: { arrival: Arrival; host: string }) {
 
 const codeOf = (e: unknown): CancelErrorCode => (e instanceof CancelError ? e.code : 'unavailable');
 
-/** Shows the exact refund first, then asks (docs/07). The server works the refund out. */
-function Cancel({ trip, onRefetch }: { trip: Trip; onRefetch: () => void }) {
+/**
+ * Shows the exact refund first, then asks (docs/07). The server works the refund out.
+ * What went wrong is kept by the page: this part goes away when the trip can't be refreshed.
+ */
+function Cancel({
+  trip,
+  userId,
+  onProblem,
+  onRefetch,
+  onOpened,
+}: {
+  trip: Trip;
+  userId: string;
+  onProblem: (problem: Problem | null) => void;
+  onRefetch: () => void;
+  onOpened: () => void;
+}) {
   const queryClient = useQueryClient();
-  const [problem, setProblem] = useState<CancelErrorCode | null>(null);
   const preview = useMutation({
     networkMode: 'always',
     mutationFn: () => previewCancel(trip.id),
-    onError: (e) => setProblem(codeOf(e)),
+    onError: (e) => {
+      const code = codeOf(e);
+      onProblem({ code, cancelling: false });
+      // It may have been cancelled somewhere else.
+      if (code === 'cannot_cancel' || code === 'booking_not_found') onRefetch();
+    },
   });
   const cancel = useMutation({
     networkMode: 'always',
     mutationFn: (shownKobo: number) => cancelBooking(trip.id, shownKobo),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tripKeys.all }),
+    onSuccess: (refundKobo) => showCancelled(queryClient, userId, trip.id, refundKobo),
     onError: (e) => {
       const code = codeOf(e);
-      setProblem(code);
+      onProblem({ code, cancelling: true });
       if (code === 'refund_changed') return preview.mutate();
       preview.reset();
       // The answer may have been lost after cancelling: show what the server has now.
@@ -239,54 +339,67 @@ function Cancel({ trip, onRefetch }: { trip: Trip; onRefetch: () => void }) {
     },
   });
   const offer = preview.data === undefined ? null : cancelOffer(preview.data, trip.total_kobo);
-  useAnnounce(offer?.body);
 
+  // The button that was tapped is gone, so screen readers are taken to the refund, which is
+  // read out from there.
+  const question = useRef<ComponentRef<typeof View>>(null);
+  const body = offer?.body;
+  useEffect(() => {
+    if (body && question.current) {
+      AccessibilityInfo.sendAccessibilityEvent(question.current, 'focus');
+    }
+  }, [body]);
+
+  if (!offer) {
+    return (
+      <Button
+        label="Cancel booking"
+        variant="quiet"
+        fullWidth
+        loading={preview.isPending}
+        hint="Shows your refund first"
+        onPress={() => {
+          onProblem(null);
+          preview.mutate();
+        }}
+      />
+    );
+  }
   return (
-    <View style={styles.section}>
-      {problem ? <Notice tone="error" messages={cancelErrorWords(problem)} /> : null}
-      {offer ? (
-        <>
-          <Text variant="heading" accessibilityRole="header">
-            Cancel this booking?
-          </Text>
-          <Text>{offer.body}</Text>
-          <Button
-            label={offer.button}
-            variant="danger"
-            fullWidth
-            loading={cancel.isPending || preview.isPending}
-            onPress={() => {
-              if (cancel.isPending || preview.data === undefined) return;
-              setProblem(null);
-              cancel.mutate(preview.data);
-            }}
-          />
-          <Button
-            label="Keep my booking"
-            variant="quiet"
-            fullWidth
-            disabled={cancel.isPending}
-            onPress={() => {
-              setProblem(null);
-              preview.reset();
-            }}
-          />
-        </>
-      ) : (
-        <Button
-          label="Cancel booking"
-          variant="quiet"
-          fullWidth
-          loading={preview.isPending}
-          hint="Shows your refund first"
-          onPress={() => {
-            setProblem(null);
-            preview.mutate();
-          }}
-        />
-      )}
+    <View style={styles.section} onLayout={onOpened}>
+      <View
+        ref={question}
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={`Cancel this booking? ${offer.body}`}
+        style={styles.section}
+      >
+        <Text variant="heading">Cancel this booking?</Text>
+        <Text>{offer.body}</Text>
+      </View>
+      <Button
+        label={offer.button}
+        variant="danger"
+        fullWidth
+        loading={cancel.isPending || preview.isPending}
+        onPress={() => {
+          if (cancel.isPending || preview.data === undefined) return;
+          onProblem(null);
+          cancel.mutate(preview.data);
+        }}
+      />
+      <Button
+        label="Keep my booking"
+        variant="quiet"
+        fullWidth
+        disabled={cancel.isPending}
+        onPress={() => {
+          onProblem(null);
+          preview.reset();
+        }}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ section: { gap: space.m } });
+const styles = StyleSheet.create({ section: { gap: space.m }, words: { gap: space.xs } });

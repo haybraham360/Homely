@@ -1,24 +1,45 @@
 // The person's trips, with the copy kept on this phone when they can't be loaded.
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 
+import type { SessionState } from '@/features/account/session';
 import { supabase } from '@/lib/supabase';
 
 import { fetchTrips } from './api';
 import { tripKeys } from './keys';
+import { asCancelled, type Trip } from './present';
 import { keepTrips, keptTrips } from './stored';
 
-async function loadAndKeep(userId: string) {
-  const trips = await fetchTrips(userId);
-  // Signed out while it loaded: leave nothing behind on this phone.
+async function isSignedIn(userId: string) {
   const { data } = await supabase.auth.getSession();
-  if (data.session?.user.id === userId) await keepTrips(userId, trips);
+  return data.session?.user.id === userId;
+}
+
+async function loadAndKeep(userId: string, client: QueryClient) {
+  const startedAt = Date.now();
+  // Without a session the server would answer as if to a stranger.
+  if (!(await isSignedIn(userId))) throw new Error('trips_unavailable');
+  const trips = await fetchTrips(userId);
+  // Cancelled here while this loaded: what came back may be older than that.
+  const changedAt = client.getQueryState(tripKeys.list(userId))?.dataUpdatedAt ?? 0;
+  // Signed out while it loaded: leave nothing behind on this phone.
+  if (changedAt <= startedAt && (await isSignedIn(userId))) await keepTrips(userId, trips);
   return trips;
 }
 
-export function useTrips(userId: string) {
+/** Whose trips to show, and whether the server can be asked. Null when nobody is signed in. */
+export type Viewer = { userId: string; access: 'signed-in' | 'checking' | 'phone-only' };
+
+export function viewerOf({ ready, session, keptUserId }: SessionState): Viewer | null {
+  if (session) return { userId: session.user.id, access: 'signed-in' };
+  if (!keptUserId) return null;
+  return { userId: keptUserId, access: ready ? 'phone-only' : 'checking' };
+}
+
+export function useTrips({ userId, access }: Viewer) {
   const live = useQuery({
     queryKey: tripKeys.list(userId),
-    queryFn: () => loadAndKeep(userId),
+    queryFn: ({ client }) => loadAndKeep(userId, client),
+    enabled: access === 'signed-in',
   });
   const kept = useQuery({
     queryKey: tripKeys.onPhone(userId),
@@ -32,10 +53,36 @@ export function useTrips(userId: string) {
     trips: live.data ?? kept.data ?? undefined,
     /** Showing the copy kept on this phone, not what the server says now. */
     fromPhone: live.data === undefined && kept.data != null,
-    looking: kept.isPending,
-    offline: live.fetchStatus === 'paused',
+    /** An answer is still on its way: don't say something isn't there yet. */
+    loading:
+      kept.isPending ||
+      access === 'checking' ||
+      (access === 'signed-in' && live.isPending && live.fetchStatus === 'fetching'),
+    offline: live.fetchStatus === 'paused' || access === 'phone-only',
     failed: live.isError,
     refreshing: live.isRefetching,
-    refetch: live.refetch,
+    /** True when the server answered. Joins a load already under way. */
+    refetch: async () =>
+      access === 'signed-in' && (await live.refetch({ cancelRefetch: false })).isSuccess,
   };
+}
+
+/**
+ * The server said this trip is cancelled: show that at once, here and in the phone's copy, so
+ * a failed refresh can't leave it looking booked. Then reads the server's own version.
+ */
+export async function showCancelled(
+  client: QueryClient,
+  userId: string,
+  tripId: string,
+  refundKobo: number,
+) {
+  // A load already under way may carry the trip as it was before.
+  await client.cancelQueries({ queryKey: tripKeys.all });
+  const change = (trips: Trip[] | null | undefined) =>
+    trips?.map((t) => (t.id === tripId ? asCancelled(t, refundKobo) : t));
+  const now = client.setQueryData<Trip[]>(tripKeys.list(userId), change);
+  client.setQueryData<Trip[] | null>(tripKeys.onPhone(userId), change);
+  if (now) await keepTrips(userId, now);
+  void client.invalidateQueries({ queryKey: tripKeys.list(userId) });
 }

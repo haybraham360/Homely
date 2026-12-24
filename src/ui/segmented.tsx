@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { colors, minTouch, radius, space } from '@/theme';
 
@@ -14,10 +14,19 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
 };
 
-/** Two or three choices side by side. Exactly one is chosen. */
+// Three labels stop fitting side by side on a narrow phone at about 1.15 times text size.
+const FITS = 3.4;
+
+/** Two or three choices side by side, or stacked when the text is large. Exactly one is chosen. */
 export function Segmented<T extends string>({ label, options, value, onChange }: Props<T>) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale * options.length > FITS;
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.track}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      style={[styles.track, stacked && styles.trackStacked]}
+    >
       {options.map((option) => {
         const chosen = option.value === value;
         return (
@@ -27,7 +36,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
             accessibilityLabel={option.label}
             accessibilityState={{ checked: chosen }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, chosen && styles.chosen]}
+            style={[styles.segment, !stacked && styles.share, chosen && styles.chosen]}
           >
             <Text variant="heading" color={chosen ? 'white' : 'ink'} align="center">
               {option.label}
@@ -47,8 +56,9 @@ const styles = StyleSheet.create({
     padding: space.xs,
     gap: space.xs,
   },
+  trackStacked: { flexDirection: 'column' },
+  share: { flex: 1 },
   segment: {
-    flex: 1,
     minHeight: minTouch,
     paddingHorizontal: space.s,
     borderRadius: radius.button - 2,

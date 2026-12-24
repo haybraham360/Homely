@@ -7,8 +7,6 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
-import { clearRecent } from '@/features/search/recent';
-
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
@@ -28,9 +26,8 @@ import {
   NO_PHONE,
 } from './account';
 import { askToSignIn } from './after-sign-in';
-import { forgetTrips } from '@/features/trips/stored';
-
 import { AccountError, deleteAccount, fetchProfile, saveName, signOut, type Profile } from './api';
+import { forgetThisPhone } from './forget';
 import { accountKeys } from './keys';
 import { useSession } from './session';
 import { checkFirstName, FIRST_NAME_MAX, signInErrorCode, signOutWords } from './sign-in';
@@ -83,16 +80,10 @@ function SignedIn({ session }: { session: Session }) {
     queryFn: () => fetchProfile(userId),
   });
 
-  // Nothing one person saw or typed is kept for the next person on this phone.
-  async function forgetThisPhone() {
-    queryClient.clear();
-    await clearRecent().catch(() => {});
-    await forgetTrips();
-  }
   const leave = useMutation({
     mutationFn: signOut,
     networkMode: 'always',
-    onSuccess: forgetThisPhone,
+    onSuccess: () => forgetThisPhone(queryClient),
   });
   const remove = useMutation({
     mutationFn: () => deleteAccount(),
@@ -100,7 +91,7 @@ function SignedIn({ session }: { session: Session }) {
     onSuccess: async () => {
       // The server has already ended every session; this clears the one kept on this phone.
       await signOut().catch(() => {});
-      await forgetThisPhone();
+      await forgetThisPhone(queryClient);
       Alert.alert('Account deleted', 'Your account and personal details have been removed.');
     },
     onError: async (error) => {
@@ -108,7 +99,7 @@ function SignedIn({ session }: { session: Session }) {
       // screen so signing in again is one tap away.
       if (error instanceof AccountError && error.code === 'not_signed_in') {
         await signOut().catch(() => {});
-        await forgetThisPhone();
+        await forgetThisPhone(queryClient);
         Alert.alert('Signed out', deleteWords('not_signed_in'));
       }
     },

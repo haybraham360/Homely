@@ -1,7 +1,7 @@
 -- my_booked_stays(): a guest keeps seeing the stay they booked after the host pauses it.
 -- cancel_booking() with the refund the guest was shown (docs/07: "shows the exact refund first").
 begin;
-select plan(12);
+select plan(15);
 
 create temp table t as
 select tests.create_user('host-tr@test.homely', 'Ngozi') as host,
@@ -38,6 +38,24 @@ select is((select count(*)::int from refunds r join payments p on p.id = r.payme
   'and no refund is made');
 select is(cancel_booking((select booking from t), (select guest from t), 3300000), 3300000::bigint, 'with the right amount it is cancelled');
 select is((select status::text from bookings where id = (select booking from t)), 'cancelled', 'and recorded');
+
+-- Still theirs after cancelling, because they paid.
+select tests.as_user((select guest from t));
+select is((select count(*)::int from my_booked_stays()), 1, 'a cancelled booking that was paid for still shows its stay');
+select tests.as_admin();
+-- A hold shows the stay only while it runs.
+insert into bookings (listing_id, guest_id, host_id, check_in, check_out, guests, status, hold_expires_at, nightly_price_kobo,
+                      subtotal_kobo, cleaning_fee_kobo, service_fee_kobo, tax_kobo, total_kobo)
+select listing, other, host, tests.today() + 10, tests.today() + 11, 1, 'held', now() + interval '10 minutes', b.nightly_price_kobo,
+       b.subtotal_kobo, b.cleaning_fee_kobo, b.service_fee_kobo, b.tax_kobo, b.total_kobo
+  from t join bookings b on b.id = t.booking;
+select tests.as_user((select other from t));
+select is((select count(*)::int from my_booked_stays()), 1, 'a running hold shows its stay');
+select tests.as_admin();
+update bookings set status = 'expired', hold_expires_at = now() - interval '1 minute' where guest_id = (select other from t);
+select tests.as_user((select other from t));
+select is((select count(*)::int from my_booked_stays()), 0, 'a hold that ended unpaid does not');
+select tests.as_admin();
 
 select * from finish();
 rollback;

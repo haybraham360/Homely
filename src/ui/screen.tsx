@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,10 +13,12 @@ type Props = {
   scroll?: boolean;
   /** Shown above the title, such as a back button. */
   header?: ReactNode;
+  /** To move the page, such as to something that just opened below. */
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 };
 
 /** White page with the screen margin and safe areas. */
-export function Screen({ title, children, scroll = true, header }: Props) {
+export function Screen({ title, children, scroll = true, header, scrollRef }: Props) {
   const body = (
     <>
       {header}
@@ -31,7 +33,11 @@ export function Screen({ title, children, scroll = true, header }: Props) {
   return (
     <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           {body}
         </ScrollView>
       ) : (

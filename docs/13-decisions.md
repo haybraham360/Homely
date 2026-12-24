@@ -83,6 +83,14 @@ The owner can change any of these. Cheapest to change before the phase shown.
   - A refund that needs attention is read back once a day, so it finishes here when an operator finishes it in the dashboard.
 - **24 December 2026 (Phase 8 payments review): a declined card doesn't close a payment.** The guest can try another card on the same Paystack page, so only `reversed` is final (changes the 23 December rule for `failed`). Unpaid payments are checked for 3 days.
 - **24 December 2026 (Phase 8 payments review): warnings for an operator** run every hour inside the database (`warn_operator()`, counts only, in the database log), so they work even if the jobs function is set up wrongly. Someone still has to see them: alerts by email or phone come with Phase 11.
+- **24 December 2026 (Phase 8 design and security reviews): trips on a bad network, and clearing the phone.**
+  - A sign-in lasts an hour before it must be renewed. With no network it can't be, and Supabase then says nobody is signed in, though it keeps the sign-in on the phone. The app reads whose it is (`keptUserId`) only to open that person's saved trips. It gives no access to the server.
+  - The phone is cleared (saved trips, recent searches, everything loaded) whenever a sign-in ends, not only after a sign-out the server heard about. While a sign-in can't be renewed for want of a network, the Account tab can't sign out; that needs a connection.
+  - When the server says a cancel worked, the trip shows as cancelled at once. If its answer is lost, the app says it doesn't know yet and offers "Check again".
+  - Android's own backup is off (`allowBackup`), so an address or sign-in is never copied to a backup.
+  - `my_booked_stays()` no longer shows a stay for a hold that ended unpaid.
+  - A wrong key sent to the jobs function is logged but raises no alert, since anyone could send one. `warn_operator()` notices refunds that stop going out.
+  - Trip rows have no photo yet, though docs/06 shows stays as photos: `my_booked_stays()` would have to return one. Rows use a thin divider, not a box, until then.
 - **24 December 2026 (Phase 8): Trips.**
   - Confirmed trips that haven't ended are kept on the phone, with the address, check-in details and host's phone, so they open with no network (docs/07). Only for the person signed in, replaced at every load, removed at sign-out.
   - `my_booked_stays()` lets a guest keep seeing the name, area and times of a stay they booked after the host pauses it.

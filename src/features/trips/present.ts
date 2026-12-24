@@ -72,18 +72,51 @@ export function guestsWords(guests: number): string {
   return guests === 1 ? '1 guest' : `${guests} guests`;
 }
 
+function refundTotal(t: Trip): string {
+  return formatNaira(t.refunds.reduce((sum, r) => sum + r.amount_kobo, 0));
+}
+
+function refundIsLate(t: Trip): boolean {
+  return t.refunds.some((r) => r.status === 'needs_attention' || r.status === 'failed');
+}
+
+/** One short line in the list. Null when the dates say enough. */
+export function rowNote(t: Trip): string | null {
+  if (t.status === 'held') return t.paid ? "We're sorting out your payment" : 'Not paid yet';
+  if (!t.paid || (t.status !== 'cancelled' && t.status !== 'expired')) return null;
+  const start = t.status === 'expired' ? 'Not booked. ' : '';
+  if (t.refunds.length === 0) {
+    return t.status === 'expired' ? `${start}We're sorting out your payment` : 'No refund';
+  }
+  const amount = refundTotal(t);
+  if (refundIsLate(t)) return `${start}Refund of ${amount} is taking longer`;
+  const done = t.refunds.every((r) => r.status === 'processed');
+  return `${start}${done ? 'Refunded' : 'Refunding'} ${amount}`;
+}
+
+/** The trip once the server says it is cancelled, until the server's own version is read. */
+export function asCancelled(t: Trip, refundKobo: number): Trip {
+  return {
+    ...t,
+    status: 'cancelled',
+    arrival: null,
+    refunds: refundKobo > 0 ? [{ amount_kobo: refundKobo, status: 'requested' }] : [],
+  };
+}
+
 const TAKES = 'It can take up to 10 business days to reach you.';
 
 /** How a refund is going, or why there is none. Null when there is nothing to say. */
 export function refundWords(t: Trip): string | null {
   if (!t.paid || (t.status !== 'cancelled' && t.status !== 'expired')) return null;
   const lost = t.status === 'expired' ? 'These dates were taken before your payment arrived. ' : '';
-  const refund = t.refunds[0];
-  if (!refund) {
-    return t.status === 'cancelled' ? 'There was no refund for this cancellation.' : null;
+  if (t.refunds.length === 0) {
+    return t.status === 'cancelled'
+      ? 'There was no refund for this cancellation.'
+      : "Your payment arrived, but this stay isn't booked. We're sorting it out.";
   }
-  const amount = formatNaira(t.refunds.reduce((sum, r) => sum + r.amount_kobo, 0));
-  if (t.refunds.some((r) => r.status === 'needs_attention' || r.status === 'failed')) {
+  const amount = refundTotal(t);
+  if (refundIsLate(t)) {
     return `${lost}Your refund of ${amount} is taking longer than usual. We're sorting it out.`;
   }
   return t.refunds.every((r) => r.status === 'processed')
@@ -134,7 +167,12 @@ export function cancelOffer(
   };
 }
 
-export function cancelErrorWords(code: CancelErrorCode): string {
+/** `cancelling` is false while only the refund was being looked up, when nothing can be cancelled. */
+export function cancelErrorWords(code: CancelErrorCode, cancelling: boolean): string {
+  // The request may have reached the server, whatever stopped the answer.
+  if (cancelling && (code === 'offline' || code === 'unavailable')) {
+    return "We don't know yet if this was cancelled. Check again when you're connected.";
+  }
   switch (code) {
     case 'cannot_cancel':
       return 'This booking can no longer be cancelled in the app. Contact support for help.';
@@ -149,6 +187,6 @@ export function cancelErrorWords(code: CancelErrorCode): string {
     case 'offline':
       return "You're offline. Connect to the internet to cancel.";
     case 'unavailable':
-      return "We couldn't check with our server. See whether this trip still shows as booked, then try again.";
+      return "We couldn't check your refund. Nothing was cancelled. Try again.";
   }
 }

@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { useSession } from '../account/session';
 import { cancelBooking, CancelError, fetchTrips, previewCancel } from '../trips/api';
@@ -17,6 +18,7 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
+  useFocusEffect: (run: () => void) => jest.requireActual('react').useEffect(run, [run]),
 }));
 jest.mock('expo-linking', () => ({
   openURL: jest.fn(),
@@ -61,6 +63,7 @@ beforeEach(async () => {
   jest.mocked(useSession).mockReturnValue({
     ready: true,
     session: { user: { id: 'user-1' } },
+    keptUserId: 'user-1',
   } as unknown as ReturnType<typeof useSession>);
   jest.mocked(fetchTrips).mockResolvedValue([trip()]);
   jest.mocked(Linking.openURL).mockResolvedValue(true);
@@ -245,4 +248,119 @@ describe('cancelling', () => {
     await fireEvent.press(await button('Cancel and get ₦313,500 back'));
     expect(await screen.findByText('Booking cancelled')).toBeOnTheScreen();
   });
+});
+
+const never = () => new Promise<never>(() => {});
+const noSession = (over: object) =>
+  jest.mocked(useSession).mockReturnValue({
+    ready: true,
+    session: null,
+    keptUserId: null,
+    ...over,
+  } as ReturnType<typeof useSession>);
+
+describe('when the network is bad', () => {
+  async function cancelIt() {
+    await fireEvent.press(await button('Cancel booking'));
+    await fireEvent.press(await button('Cancel and get ₦313,500 back'));
+  }
+
+  it('a cancel that worked shows as cancelled even if the trip cannot be read again', async () => {
+    jest.mocked(previewCancel).mockResolvedValue(31_350_000);
+    jest.mocked(cancelBooking).mockResolvedValue(31_350_000);
+    await render(wrap(<TripScreen />));
+    await button('Cancel booking');
+    jest.mocked(fetchTrips).mockRejectedValue(new Error('down'));
+    await cancelIt();
+    expect(await screen.findByText('Booking cancelled')).toBeOnTheScreen();
+    expect(screen.getByText(/We're refunding ₦313,500/)).toBeOnTheScreen();
+    expect(screen.queryByText('12 Admiralty Way, Lekki')).toBeNull();
+    await waitFor(async () => expect(await keptTrips('user-1')).toEqual([]));
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+      expect.stringMatching(/^Booking cancelled\. We're refunding ₦313,500/),
+    );
+  });
+
+  it('a lost answer never says nothing was cancelled, and can be checked again', async () => {
+    jest.mocked(previewCancel).mockResolvedValue(31_350_000);
+    jest.mocked(cancelBooking).mockRejectedValue(new CancelError('offline'));
+    await render(wrap(<TripScreen />));
+    await button('Cancel booking');
+    jest.mocked(fetchTrips).mockRejectedValue(new Error('down'));
+    await cancelIt();
+    expect(await screen.findByText(/We don't know yet if this was cancelled/)).toBeOnTheScreen();
+    expect(await screen.findByText(/connect to the internet\./)).toBeOnTheScreen();
+    jest.mocked(fetchTrips).mockResolvedValue([trip()]);
+    await fireEvent.press(await button('Check again'));
+    expect(await button('Cancel booking')).toBeOnTheScreen();
+    expect(screen.queryByText(/We don't know yet/)).toBeNull();
+  });
+
+  it('a refund that could not be looked up says nothing was cancelled', async () => {
+    jest.mocked(previewCancel).mockRejectedValue(new CancelError('unavailable'));
+    await render(wrap(<TripScreen />));
+    await fireEvent.press(await button('Cancel booking'));
+    expect(await screen.findByText(/Nothing was cancelled/)).toBeOnTheScreen();
+  });
+
+  it('while trips load, it does not say a trip or the list is missing', async () => {
+    await keepTrips('user-1', []);
+    jest.mocked(fetchTrips).mockImplementation(never);
+    const view = await render(wrap(<TripScreen />));
+    expect(await screen.findByLabelText('Loading your trip')).toBeOnTheScreen();
+    expect(screen.queryByText('Trip not found')).toBeNull();
+    await view.unmount();
+    await render(wrap(<TripsScreen />));
+    expect(await screen.findByLabelText('Loading your trips')).toBeOnTheScreen();
+    expect(screen.queryByText('No trips yet')).toBeNull();
+  });
+
+  it('offline, it does not claim there are no past or cancelled trips', async () => {
+    await keepTrips('user-1', [trip()]);
+    onlineManager.setOnline(false);
+    await render(wrap(<TripsScreen />));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Cancelled' }));
+    expect(await screen.findByText(/see your cancelled trips/)).toBeOnTheScreen();
+    expect(screen.queryByText('No cancelled trips')).toBeNull();
+  });
+});
+
+describe('a sign-in that cannot be renewed with no network', () => {
+  it.each([true, false])('still opens the trips kept on the phone (ready: %s)', async (ready) => {
+    await keepTrips('user-1', [trip()]);
+    noSession({ ready, keptUserId: 'user-1' });
+    await render(wrap(<TripScreen />));
+    expect(await screen.findByText('12 Admiralty Way, Lekki')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
+    expect(fetchTrips).not.toHaveBeenCalled();
+  });
+
+  it('signed out, or signed in as someone else, shows nothing kept', async () => {
+    await keepTrips('user-1', [trip()]);
+    noSession({});
+    const view = await render(wrap(<TripScreen />));
+    expect(await screen.findByText('Sign in to see this trip')).toBeOnTheScreen();
+    await view.unmount();
+    noSession({ keptUserId: 'user-2' });
+    await render(wrap(<TripScreen />));
+    expect(await screen.findByText('No connection')).toBeOnTheScreen();
+    expect(screen.queryByText('12 Admiralty Way, Lekki')).toBeNull();
+  });
+});
+
+it('the list says how a refund is going, and the trip page says it is booked', async () => {
+  jest.mocked(fetchTrips).mockResolvedValue([
+    trip(),
+    trip({
+      id: 'c',
+      status: 'cancelled',
+      refunds: [{ amount_kobo: 100_00, status: 'requested' }],
+    }),
+  ]);
+  const view = await render(wrap(<TripScreen />));
+  expect(await screen.findByLabelText('Booked')).toBeOnTheScreen();
+  await view.unmount();
+  await render(wrap(<TripsScreen />));
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Cancelled' }));
+  expect(await screen.findByText('Refunding ₦100')).toBeOnTheScreen();
 });

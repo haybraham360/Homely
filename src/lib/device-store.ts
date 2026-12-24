@@ -1,5 +1,5 @@
 // Small values kept on this phone only (recent searches, chosen city, last home rows).
-// Never secrets. Anything unreadable is treated as missing.
+// Confirmed trips too, with the address and how to get in (docs/10). Never keys or tokens. Anything unreadable is treated as missing.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { z } from 'zod';
 

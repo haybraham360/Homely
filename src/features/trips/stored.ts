@@ -68,7 +68,11 @@ export async function keepTrips(userId: string, trips: Trip[]): Promise<void> {
 /** Null when nothing is kept for this person. */
 export async function keptTrips(userId: string): Promise<Trip[] | null> {
   const stored = await readStored(KEY, Stored);
-  return stored?.user_id === userId ? worthKeeping(stored.trips) : null;
+  if (stored?.user_id !== userId) return null;
+  const trips = worthKeeping(stored.trips);
+  // A stay that has ended goes from the phone too, not only from the screen.
+  if (trips.length < stored.trips.length) await keepTrips(userId, trips);
+  return trips;
 }
 
 export async function forgetTrips(): Promise<void> {

@@ -28,7 +28,7 @@ jest.mock('../saved/api', () => ({
 }));
 
 const session = jest.mocked(useSession);
-const signedOut = { ready: true, session: null };
+const signedOut = { ready: true, session: null, keptUserId: null };
 const signedIn = {
   ready: true,
   session: { user: { id: 'user-1' } },

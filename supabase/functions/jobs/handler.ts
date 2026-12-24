@@ -36,8 +36,8 @@ export function createHandler(deps: JobsDeps) {
     const secret = deps.secret();
     const given = req.headers.get('x-jobs-key') ?? '';
     if (!secret || secret.length < MIN_SECRET_LENGTH || !same(given, secret)) {
-      // A key that doesn't match JOBS_SECRET would stop refunds silently.
-      if (given) console.error(JSON.stringify({ event: 'jobs_key_refused', alert: true }));
+      // No alert: anyone can send a wrong key. warn_operator() notices refunds that stop going out.
+      if (given) console.error(JSON.stringify({ event: 'jobs_key_refused' }));
       return reply(401, { error: { code: 'invalid_request' } });
     }
     let raw: unknown;

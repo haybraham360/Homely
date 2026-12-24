@@ -1,9 +1,10 @@
 // Calls to Supabase Auth and the person's own profile. Errors are thrown as they come;
 // the screen turns them into words with signInErrorCode().
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
 
 import { getEnv } from '@/lib/env';
-import { supabase } from '@/lib/supabase';
+import { AUTH_STORAGE_KEY, supabase } from '@/lib/supabase';
 
 import type { DeleteErrorCode } from './account';
 
@@ -42,10 +43,13 @@ export async function saveFirstName(userId: string, firstName: string): Promise<
   if (error) throw error;
 }
 
-/** Signs out on this phone only. Other phones stay signed in. */
+/**
+ * Signs out on this phone only. Other phones stay signed in. Supabase removes the sign-in from
+ * the phone first and tells the server second, so with no network it is an error that worked.
+ */
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut({ scope: 'local' });
-  if (error) throw error;
+  if (error && (await AsyncStorage.getItem(AUTH_STORAGE_KEY)) !== null) throw error;
 }
 
 export type Profile = { first_name: string; last_name: string; phone: string | null };
