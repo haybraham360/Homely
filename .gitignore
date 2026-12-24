@@ -50,8 +50,6 @@ supabase/.temp/
 supabase/.branches/
 google-services.json
 GoogleService-Info.plist
-CLAUDE.local.md
-.claude/settings.local.json
 coverage/
 credentials.json
 *.keystore
