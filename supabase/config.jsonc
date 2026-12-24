@@ -482,6 +482,14 @@
     "check-payment": {
       "verify_jwt": false,
       "import_map": "./functions/check-payment/deno.json"
+    },
+    "cancel-booking": {
+      "verify_jwt": false,
+      "import_map": "./functions/cancel-booking/deno.json"
+    },
+    "jobs": {
+      "verify_jwt": false,
+      "import_map": "./functions/jobs/deno.json"
     }
   },
 

@@ -2,7 +2,7 @@
 -- cancel_booking() uses, so the two can't disagree (docs/05 cancel-booking, docs/08).
 -- Each booking is 1 night: ₦66,000 (6,600,000 kobo).
 begin;
-select plan(20);
+select plan(24);
 
 create temp table t as
 select tests.create_user('host-cp@test.homely', 'Host') as host,
@@ -34,6 +34,11 @@ select ok(has_function_privilege('service_role', 'cancel_booking(uuid, uuid)', '
   'the cancel-booking function can call cancel_booking');
 select ok(not has_function_privilege('authenticated', 'cancel_booking(uuid, uuid)', 'execute'),
   'a signed-in person still cannot call cancel_booking directly');
+
+select ok(not has_function_privilege(r, 'cancel_refund(bookings, uuid)', 'execute'), r || ' cannot call cancel_refund')
+  from unnest(array['anon', 'authenticated', 'service_role']) r;
+select is(cancel_preview((select id from b where days = 1), (select operator from t)), 6600000::bigint,
+  'preview for an operator cancelling: everything back');
 
 -- ───────────── The preview matches the cancel ─────────────
 select is(cancel_preview((select id from b where days = 6), (select guest from t)), 6600000::bigint,

@@ -2,7 +2,7 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 7, booking and payment: built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
+**Current phase:** 8, trips, cancellations and jobs. Phase 7, booking and payment, is built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 5 Stay page and map | Built and reviewed; waiting for phone checks and the first development build | 23 Dec 2026 | Stay page in docs/07 order with the `quote_booking()` total, a dates sheet with taken nights (`unavailable_nights()`), cancellation dates from `refund_rules()`, approximate map. Map view with price pins, grouped pins, the same stays in a pull-up sheet, and Search this area. 227 unit tests, incl. no address or phone ever requested. db-reviewer, ui-reviewer (stay page and map) and security-reviewer findings fixed |
 | 6 Accounts and saved stays | Done except Google/Apple sign-in (owner) and phone checks | 23 Dec 2026 | Email-code sign-in sheet that returns you to what you were doing; hearts on results, map, home rows and the stay page, and the Saved tab (saving while signed out asks for sign-in, then finishes the save); Account tab with name editing, sign out and account deletion, checked end to end locally (old sign-in stops working, email unreadable, can sign up again); Trips, Messages and Account invite sign in. `delete-account` function and `delete_account_data()`, safe against a booking or payment at the same moment (two-connection tests). Saving only stays you can see. 327 unit, 336 database, 114 function tests. db-reviewer, payments-reviewer, ui-reviewer (sign-in, saved, account) and security-reviewer findings fixed: a deleted account's old sign-in can no longer write anything back. Google and Apple sign-in wait on the owner |
 | 7 Booking and payment | Built; waiting for Paystack test keys and a phone test | 23 Dec 2026 | Check-and-pay screen (phone at first booking, `quote_booking()` breakdown, refund dates, one pay button) and payment status screen. `create-booking`, `paystack-webhook` (older signature, owner's choice), `payment-return` (a redirect: no HTML on Supabase's default domain) and a new `check-payment`, so a payment is confirmed even if the webhook never comes. `start_payment()` records a payment only for a live hold of a live account. Test and live Paystack keys never mix. 389 unit, 355 database, 180 function tests. db-reviewer, payments-reviewer (two rounds), ui-reviewer and security-reviewer findings fixed (saved webhook events keep only listed fields; big bodies are refused while reading). Phase 8 owns two docs/11 cases: webhook never arrives (reconcile job) and a refund event before the charge |
-| 8 Trips, cancellations and jobs | Not started | | |
+| 8 Trips, cancellations and jobs | In progress: server side built, screens next | 24 Dec 2026 | `cancel-booking` with a preview from the same SQL as the cancel, `jobs` (reconcile payments, send refunds), refund messages in the webhook, and the schedule. db-reviewer findings fixed. Next: payments-reviewer, trips list, trip page, cancel, offline trips |
 | 9 Messages and notifications | Not started | | |
 | 10 Hosting and stay import | Not started | | |
 | 11 Hardening | Not started | | |
@@ -23,8 +23,10 @@ Claude Code updates this at the end of every working session. Keep it short.
 ## Carry forward
 
 - Account tab parts that come later: photo (needs Storage), notifications (Phase 9), Hosting (Phase 10), and help, terms and privacy (waiting on the owner, below).
-- Phase 8: `cancel-booking` runs with `verify_jwt` off, as `create-booking` (docs/13). Any new write policy also checks `is_live_user()`. When photo uploads arrive, make sure `avatar_path` can only point inside the person's own folder.
-- Phase 8 (from Phase 7): the reconcile job and `send-refunds` reuse `settlePayment()` (`_shared/settle-live.ts`) and answer 500 on any database error. Refund events from the webhook are saved without `processed_at` for them. Confirm the refund `reference` field against the test account (docs/13). The full trip page replaces the payment status view at `trip/[id]` when not coming from a payment.
+- Any new write policy also checks `is_live_user()`. When photo uploads arrive, make sure `avatar_path` can only point inside the person's own folder.
+- Phase 9: registering a phone for push must set `push_tokens.updated_at` each time, or clean-up deletes it after 90 days.
+- Phase 12, hosted project: store `jobs_url` and `jobs_secret` in Supabase Vault, and the same secret as `JOBS_SECRET` for the functions. Until then no refunds are sent there.
+- Phase 8: the full trip page replaces the payment status view at `trip/[id]` when not coming from a payment. With the test account, check that a refund keeps our `merchant_note` and what refund messages contain (docs/13).
 - Later: `search_listings()` could return `is_sample`, so the "Sample stay" label doesn't depend on the photo path (needs a migration and db-reviewer).
 - `npm audit`: 18 high warnings, all in build and test tools pulled in by Expo and Jest, none in the app on the phone. Look again when Expo 58 updates them; never `npm audit fix --force`.
 

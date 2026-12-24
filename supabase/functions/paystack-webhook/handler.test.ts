@@ -31,6 +31,10 @@ function fake(over: Partial<WebhookDeps> = {}, stored: Record<string, boolean> =
       calls.push(`settle:${reference}`);
       return Promise.resolve('confirmed' as SettleResult);
     },
+    refundEvent: (event, data) => {
+      calls.push(`refund:${event}:${data.id}`);
+      return Promise.resolve('updated');
+    },
     ...over,
   };
   return { deps, calls, stored };
@@ -133,12 +137,39 @@ Deno.test('a charge.success without a usable reference is marked done and not se
   }
 });
 
-Deno.test('refund events are saved and left for the refund job to finish (Phase 8)', async () => {
+Deno.test('a refund message updates our refund, then is marked done', async () => {
   for (const event of ['refund.processed', 'refund.failed', 'refund.needs-attention', 'refund.pending']) {
     const { deps, calls } = fake();
-    assertEquals((await send(createHandler(deps), JSON.stringify({ event, data: {} }))).status, 200);
-    assertEquals(calls, [`save:${event}`]);
+    const body = JSON.stringify({ event, data: { id: 900, transaction_reference: 'homely-1' } });
+    assertEquals((await send(createHandler(deps), body)).status, 200);
+    assertEquals(calls, [`save:${event}`, `refund:${event}:900`, 'processed']);
   }
+});
+
+Deno.test('a refund message that matches no refund yet stays saved and unfinished, for the refund job to retry', async () => {
+  const { deps, calls } = fake({
+    refundEvent: (event) => {
+      calls.push(`refund:${event}`);
+      return Promise.resolve('unknown');
+    },
+  });
+  const body = JSON.stringify({ event: 'refund.processed', data: { transaction_reference: 'homely-9' } });
+  assertEquals((await send(createHandler(deps), body)).status, 200);
+  assertEquals(calls, ['save:refund.processed', 'refund:refund.processed']);
+});
+
+Deno.test('a refund message that fails to apply returns 500 so Paystack tries again', async () => {
+  const { deps } = fake({ refundEvent: () => Promise.reject(new Error('db down')) });
+  const body = JSON.stringify({ event: 'refund.processed', data: { id: 900 } });
+  assertEquals((await send(createHandler(deps), body)).status, 500);
+});
+
+Deno.test('the refund fields kept include our merchant note, which carries only our refund id', async () => {
+  let kept: unknown = null;
+  const { deps } = fake({ saveEvent: (_sha, _event, payload) => { kept = payload; return Promise.resolve('new'); } });
+  const body = JSON.stringify({ event: 'refund.processed', data: { id: 900, merchant_note: 'homely-refund:x', customer_note: 'personal' } });
+  await send(createHandler(deps), body);
+  assertEquals(kept, { event: 'refund.processed', data: { id: 900, merchant_note: 'homely-refund:x' } });
 });
 
 Deno.test('other events are accepted and ignored', async () => {

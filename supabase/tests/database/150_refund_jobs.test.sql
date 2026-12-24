@@ -1,7 +1,7 @@
 -- The job functions (docs/05 jobs, docs/08 Refunds): claiming refunds to send, recording what
 -- Paystack says, finding payments to check again, cleaning up, and the schedule itself.
 begin;
-select plan(44);
+select plan(64);
 
 create temp table t as
 select tests.create_user('host-rj@test.homely', 'Host') as host,
@@ -30,17 +30,17 @@ select throws_ok($$ select * from payments_to_reconcile(10) $$, '42501', null,
 select throws_ok($$ select clean_up() $$, '42501', null, 'a signed-in person cannot run the clean-up');
 select tests.as_anon();
 select throws_ok($$ select * from claim_refunds(10) $$, '42501', null, 'signed out cannot claim refunds');
-select throws_ok($$ select find_refund('1', 'x') $$, '42501', null, 'signed out cannot look up refunds');
+select throws_ok($$ select find_refund('1', 'x', 1) $$, '42501', null, 'signed out cannot look up refunds');
 select tests.as_admin();
 select ok(has_function_privilege('service_role', 'claim_refunds(integer)', 'execute')
       and has_function_privilege('service_role', 'refund_sent(uuid, text)', 'execute')
       and has_function_privilege('service_role', 'set_refund_status(uuid, refund_status, text)', 'execute')
-      and has_function_privilege('service_role', 'find_refund(text, text)', 'execute')
+      and has_function_privilege('service_role', 'find_refund(text, text, bigint)', 'execute')
       and has_function_privilege('service_role', 'payments_to_reconcile(integer)', 'execute')
       and has_function_privilege('service_role', 'clean_up()', 'execute'),
   'the jobs function (secret key) can call every job function');
 select ok(not has_function_privilege('authenticated', 'refund_sent(uuid, text)', 'execute')
-      and not has_function_privilege('authenticated', 'find_refund(text, text)', 'execute')
+      and not has_function_privilege('authenticated', 'find_refund(text, text, bigint)', 'execute')
       and not has_function_privilege('anon', 'set_refund_status(uuid, refund_status, text)', 'execute'),
   'nobody in the app can call the others either');
 
@@ -91,13 +91,33 @@ select is(set_refund_status((select refund from b where n = 3), 'failed'), 'upda
 select is(set_refund_status(gen_random_uuid(), 'processed'), 'unknown', 'an unknown refund is reported as unknown');
 
 -- ───────────── Finding a refund from Paystack's message ─────────────
-select is(find_refund('9002', null), (select refund from b where n = 2), 'found by Paystack''s refund id');
+select is(find_refund('9002', null, null), (select refund from b where n = 2), 'found by Paystack''s refund id');
 update refunds set status = 'processing', provider_id = null where id = (select refund from b where n = 3);
-select is(find_refund(null, (select ref from b where n = 3)), (select refund from b where n = 3),
+select is(find_refund(null, (select ref from b where n = 3), 6600000), (select refund from b where n = 3),
   'found by the payment reference when it is the only refund still open for that payment');
-select is(find_refund('777', 'homely-nothing'), null, 'nothing found for a refund we never made');
-select is(find_refund(null, (select ref from b where n = 1)), null,
+select is(find_refund('777', 'homely-nothing', 6600000), null, 'nothing found for a refund we never made');
+select is(find_refund(null, (select ref from b where n = 1), 6600000), null,
   'a finished refund is not matched by payment reference again');
+
+select is(find_refund(null, (select ref from b where n = 3), 3300000), null,
+  'a refund of a different amount, made by hand, is not matched to ours');
+update refunds set status = 'requested', attempts = 0 where id = (select refund from b where n = 3);
+select is(find_refund(null, (select ref from b where n = 3), 6600000), null,
+  'a refund not yet sent is never matched, so a refund made by hand cannot tick it off');
+update refunds set status = 'processing', provider_id = '9003' where id = (select refund from b where n = 3);
+select is(set_refund_status((select refund from b where n = 3), 'failed', '9555'), 'mismatch',
+  'a message about a different Paystack refund is reported');
+select is((select status || ' ' || provider_id from refunds where id = (select refund from b where n = 3)), 'processing 9003',
+  'and changes nothing');
+
+-- A refund whose answer keeps getting lost goes to an operator, not round forever.
+update refunds set provider_id = null, attempts = 8, claimed_at = null, created_at = now() - interval '3 hours'
+ where id = (select refund from b where n = 3);
+create temp table c5 as select * from claim_refunds(10);
+select is((select mode from c5), 'stuck', 'after 8 lost answers the refund is handed to an operator');
+select is((select created_at from c5), now() - interval '3 hours', 'the claim says when the refund was made, to look back that far');
+select is((select status::text from refunds where id = (select refund from b where n = 3)), 'needs_attention', 'it needs attention');
+select is((select count(*)::int from claim_refunds(10)), 0, 'and is not claimed again');
 
 -- ───────────── Payments to check again ─────────────
 create temp table p as select (select id from create_booking((select guest from t), (select listing from t),
@@ -110,7 +130,21 @@ insert into payments (booking_id, reference, amount_kobo, status, created_at) va
 select is(array(select r from payments_to_reconcile(50) r where r like 'homely-rc-%'),
   array['homely-rc-old-enough'], 'only unpaid payments between 10 minutes and 3 days old are checked again');
 
+select is((select count(*)::int from payments_to_reconcile(50) r where r like 'homely-rc-%'), 0,
+  'a payment just checked is not checked again straight away');
+update payments set created_at = now() - interval '5 hours', checked_at = now() - interval '10 minutes'
+ where reference = 'homely-rc-old-enough';
+select is((select count(*)::int from payments_to_reconcile(50) r where r like 'homely-rc-%'), 0,
+  'an older unpaid payment is checked hourly, not every 5 minutes');
+update payments set checked_at = now() - interval '61 minutes' where reference = 'homely-rc-old-enough';
+insert into payments (booking_id, reference, amount_kobo, created_at)
+  values ((select hold from p), 'homely-rc-never', 1, now() - interval '2 days');
+select is(array(select r from payments_to_reconcile(1) r), array['homely-rc-never'],
+  'one never checked goes first, so newer payments cannot hide it');
+
 -- ───────────── Clean-up ─────────────
+insert into cron.job_run_details (jobid, runid, start_time) values
+  (0, -1, now() - interval '8 days'), (0, -2, now() - interval '6 days');
 insert into search_logs (query, created_at) values ('old', now() - interval '91 days'), ('recent', now() - interval '89 days');
 insert into rate_limits (bucket, window_start) values ('test:old', now() - interval '2 days'), ('test:new', now());
 insert into push_tokens (token, user_id, updated_at) values
@@ -122,6 +156,25 @@ select is((select array_agg(bucket) from rate_limits where bucket like 'test:%')
   'rate limit counts over a day old are deleted');
 select is((select array_agg(token) from push_tokens where token like 'test-%'), array['test-new'],
   'push tokens not refreshed for 90 days are deleted');
+
+select is((select array_agg(runid) from cron.job_run_details where runid < 0), array[-2]::bigint[],
+  'the scheduler''s own history over 7 days old is deleted');
+
+-- ───────────── Calling the jobs function ─────────────
+select ok(not has_function_privilege(r, 'call_jobs_function(text)', 'execute'), r || ' cannot call call_jobs_function')
+  from unnest(array['anon', 'authenticated', 'service_role']) r;
+select ok(not has_function_privilege('anon', f, 'execute'), 'signed out cannot call ' || f)
+  from unnest(array['refund_sent(uuid, text)', 'payments_to_reconcile(integer)', 'clean_up()']) f;
+delete from vault.secrets where name in ('jobs_url', 'jobs_secret');
+create temp table queued as select count(*) as n from net.http_request_queue;
+select call_jobs_function('send-refunds');
+select is((select count(*) from net.http_request_queue), (select n from queued), 'with no address and key stored, nothing is called');
+select vault.create_secret('http://jobs.invalid/jobs', 'jobs_url');
+select vault.create_secret('test-key', 'jobs_secret');
+select call_jobs_function('send-refunds');
+select is((select count(*) from net.http_request_queue where url = 'http://jobs.invalid/jobs'
+             and headers ->> 'x-jobs-key' = 'test-key' and convert_from(body, 'utf8')::jsonb = '{"job": "send-refunds"}'), 1::bigint,
+  'with both stored, the job is called once with its key');
 
 -- ───────────── The schedule ─────────────
 select is((select schedule from cron.job where jobname = 'expire-holds'), '* * * * *',

@@ -79,8 +79,8 @@ When a guest cancels late and gets less than a full refund, `cancel_booking()` m
 ## Refunds
 
 1. The SQL function adds a `requested` row.
-2. The `send-refunds` job claims it by setting `processing` in the database, then calls `POST https://api.paystack.co/refund` with `transaction` (our payment reference), `amount` in kobo, and `reference` set to our refund's id.
-3. If the call times out, **don't send it again blindly**. Look it up with `GET /refund?reference=…` first. Paystack requires refund references to be unique, which also guards against sending one twice.
+2. The `send-refunds` job claims it by setting `processing` in the database, then calls `POST https://api.paystack.co/refund` with `transaction` (our payment reference), `amount` in kobo, and our refund id in `merchant_note`. Paystack takes no refund reference of ours (docs/13).
+3. If the answer is lost, **don't send it again blindly**. Read the list with `GET /refund?from=…` first and look for our note. Send again only when the full list shows no refund of that payment.
 4. The webhook sets `processed`, `failed` or `needs_attention`. The last two alert an operator. "Needs attention" means Paystack wants the guest's bank details, which an operator handles in the Paystack dashboard, never in our app.
 
 Tell guests that the money can take up to 10 business days after Paystack processes it.

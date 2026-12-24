@@ -115,8 +115,7 @@ export async function verify(deps: PaystackDeps, reference: string): Promise<Tra
     throw new PaystackError('bad_reply');
   }
   // A test payment never counts for a live key, nor a live one for a test key.
-  const mode = deps.secretKey.startsWith('sk_live_') ? 'live' : 'test';
-  if (d.domain !== mode) throw new PaystackError('wrong_mode');
+  if (d.domain !== keyMode(deps)) throw new PaystackError('wrong_mode');
   return {
     status: d.status,
     amountKobo: d.amount,
@@ -126,6 +125,107 @@ export async function verify(deps: PaystackDeps, reference: string): Promise<Tra
     channel: typeof d.channel === 'string' ? d.channel : null,
     paidAt: typeof d.paid_at === 'string' ? d.paid_at : null,
   };
+}
+
+// ───────────── Refunds (docs/08, docs/13) ─────────────
+// Paystack's refund API takes no reference of ours, so our refund id goes in merchant_note.
+// After a lost answer, findRefund() looks for that note before anything is sent again.
+
+export type OurRefundStatus = 'processing' | 'processed' | 'failed' | 'needs_attention';
+export type RefundState = { providerId: string; status: OurRefundStatus };
+
+/** Paystack's refund states, mapped onto ours. Anything else is still in progress. */
+export function refundStatus(paystack: string): OurRefundStatus {
+  if (paystack === 'processed') return 'processed';
+  if (paystack === 'failed') return 'failed';
+  if (paystack === 'needs-attention') return 'needs_attention';
+  return 'processing';
+}
+
+export function refundNote(refundId: string): string {
+  return `homely-refund:${refundId}`;
+}
+
+function keyMode(deps: PaystackDeps): 'live' | 'test' {
+  return deps.secretKey.startsWith('sk_live_') ? 'live' : 'test';
+}
+
+function refundState(deps: PaystackDeps, d: Record<string, unknown> | null): RefundState {
+  if (!d || (typeof d.id !== 'number' && typeof d.id !== 'string') || typeof d.status !== 'string') {
+    throw new PaystackError('bad_reply');
+  }
+  if (d.domain !== undefined && d.domain !== keyMode(deps)) throw new PaystackError('wrong_mode');
+  return { providerId: String(d.id), status: refundStatus(d.status) };
+}
+
+export type RefundInput = { transactionReference: string; amountKobo: number; refundId: string };
+
+/**
+ * Asks Paystack to refund. 'refused' means Paystack said no. 'unavailable' or 'bad_reply' mean
+ * the outcome is unknown: the refund may exist, so it must be looked up, never resent blindly.
+ */
+export async function createRefund(deps: PaystackDeps, input: RefundInput): Promise<RefundState> {
+  if (!wholeKobo(input.amountKobo)) throw new PaystackError('bad_amount');
+  if (!REFERENCE.test(input.transactionReference)) throw new PaystackError('bad_reference');
+  const r = await call(deps, '/refund', {
+    method: 'POST',
+    body: {
+      transaction: input.transactionReference,
+      amount: input.amountKobo,
+      currency: 'NGN',
+      merchant_note: refundNote(input.refundId),
+    },
+  });
+  const body = record(r.body);
+  if ([400, 404, 422].includes(r.httpStatus)) throw new PaystackError('refused');
+  // Anything else (a bad key, too many requests, a server error) is not Paystack's word on this refund.
+  if (r.httpStatus !== 200 && r.httpStatus !== 201) throw new PaystackError('unavailable');
+  if (body?.status !== true) throw new PaystackError('bad_reply');
+  return refundState(deps, record(body.data));
+}
+
+const MOST_PAGES = 10;
+
+export type RefundLookup = { refundId: string; transactionReference: string };
+
+/**
+ * Looks through refunds made since `since` for one carrying our refund id. Null only when
+ * Paystack's full list shows no refund of this payment; any doubt throws, so nothing is resent.
+ */
+export async function findRefund(deps: PaystackDeps, look: RefundLookup, since: string): Promise<RefundState | null> {
+  const note = refundNote(look.refundId);
+  let samePayment = false;
+  for (let page = 1; page <= MOST_PAGES; page++) {
+    const query = new URLSearchParams({ from: since, perPage: '100', page: String(page) });
+    const r = await call(deps, `/refund?${query}`, { method: 'GET' });
+    if (r.httpStatus !== 200) throw new PaystackError('unavailable');
+    const body = record(r.body);
+    const pageCount = record(body?.meta)?.pageCount;
+    if (body?.status !== true || !Array.isArray(body.data) || typeof pageCount !== 'number') {
+      throw new PaystackError('bad_reply');
+    }
+    for (const item of body.data) {
+      const d = record(item);
+      if (d?.merchant_note === note) return refundState(deps, d);
+      if (d?.transaction_reference === look.transactionReference) samePayment = true;
+    }
+    if (page >= pageCount) {
+      // A refund of this payment without our note: made by hand, or the note was lost.
+      if (samePayment) throw new PaystackError('bad_reply');
+      return null;
+    }
+  }
+  throw new PaystackError('unavailable'); // more pages than we read
+}
+
+/** Reads one refund by Paystack's id. */
+export async function fetchRefund(deps: PaystackDeps, providerId: string): Promise<RefundState> {
+  if (!/^[0-9]{1,20}$/.test(providerId)) throw new PaystackError('bad_reference');
+  const r = await call(deps, `/refund/${providerId}`, { method: 'GET' });
+  if (r.httpStatus >= 500) throw new PaystackError('unavailable');
+  const body = record(r.body);
+  if (r.httpStatus !== 200 || body?.status !== true) throw new PaystackError('refused');
+  return refundState(deps, record(body.data));
 }
 
 /**

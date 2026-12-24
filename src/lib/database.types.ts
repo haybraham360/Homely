@@ -550,6 +550,7 @@ export type Database = {
           amount_kobo: number;
           booking_id: string;
           channel: string | null;
+          checked_at: string | null;
           created_at: string;
           id: string;
           paid_at: string | null;
@@ -562,6 +563,7 @@ export type Database = {
           amount_kobo: number;
           booking_id: string;
           channel?: string | null;
+          checked_at?: string | null;
           created_at?: string;
           id?: string;
           paid_at?: string | null;
@@ -573,6 +575,7 @@ export type Database = {
           amount_kobo?: number;
           booking_id?: string;
           channel?: string | null;
+          checked_at?: string | null;
           created_at?: string;
           id?: string;
           paid_at?: string | null;
@@ -1119,6 +1122,7 @@ export type Database = {
         Args: { p_limit: number };
         Returns: {
           amount_kobo: number;
+          created_at: string;
           mode: string;
           provider_id: string;
           refund_id: string;
@@ -1172,7 +1176,7 @@ export type Database = {
       delete_account_data: { Args: { p_user: string }; Returns: undefined };
       expire_holds: { Args: Record<PropertyKey, never>; Returns: number };
       find_refund: {
-        Args: { p_provider_id: string; p_transaction_reference: string };
+        Args: { p_amount_kobo: number; p_provider_id: string; p_transaction_reference: string };
         Returns: string;
       };
       hit_rate_limit: {

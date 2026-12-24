@@ -9,7 +9,7 @@ All are Supabase Edge Functions. Each checks its input with Zod.
 | `search` | Anyone | off, checks the publishable key itself |
 | `create-booking` | Signed in | off, checks the publishable key and reads the person from their session itself (docs/13) |
 | `check-payment` | Signed in | off, as `create-booking` (docs/13) |
-| `cancel-booking` | Signed in | on |
+| `cancel-booking` | Signed in | off, as `create-booking` (docs/13) |
 | `delete-account` | Signed in | off, checks the publishable key and reads the person from their session itself (docs/13) |
 | `payment-return` | Browser, after Paystack | off, public |
 | `paystack-webhook` | Paystack | off, checks the signature |
@@ -45,13 +45,14 @@ Sends the browser to `homely://trip/{booking_id}?from=payment` with a redirect a
 
 ## cancel-booking
 **In:** `{ booking_id, preview: boolean }`. With `preview`, return the refund without cancelling. Put that calculation in one SQL function that `cancel_booking()` also uses, so the two can't disagree.
-**Out:** `{ refund_kobo, status }`. **Errors:** `cannot_cancel`, `booking_not_found`
+Only the guest or an operator. Rate limit: 30 per hour per person.
+**Out:** `{ refund_kobo, status }`. **Errors:** `cannot_cancel`, `booking_not_found` (also someone else's), `rate_limited`, `not_signed_in`, `invalid_request`, `unavailable`
 
 ## delete-account
 See docs/10. **Errors:** `has_upcoming_booking`, `host_contact_support`
 
 ## jobs
-Called with `{ job }` by `pg_cron` and `pg_net`, with the key kept in Supabase Vault.
+Called with `{ job }` by `pg_cron` and `pg_net`, with the key kept in Supabase Vault (`jobs_url`, `jobs_secret`) and sent as `x-jobs-key`; the function compares it with `JOBS_SECRET`. The jobs that are only SQL are scheduled directly in the database (docs/13).
 
 | Job | How often | What it does |
 |---|---|---|

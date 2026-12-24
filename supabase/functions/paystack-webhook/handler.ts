@@ -17,6 +17,8 @@ export type WebhookDeps = {
   saveEvent: (sha256: string, event: string, payload: unknown) => Promise<'new' | 'pending' | 'processed'>;
   markProcessed: (sha256: string) => Promise<void>;
   settle: (reference: string) => Promise<SettleResult>;
+  /** Applies a refund message to our refund. 'unknown' when it matches none yet. */
+  refundEvent: (event: string, data: Record<string, unknown>) => Promise<'updated' | 'unchanged' | 'unknown'>;
 };
 
 function status(code: number): Response {
@@ -30,7 +32,7 @@ function log(event: string) {
 // Kept events hold only what settling and refunds need (docs/10 "Collect only", docs/13):
 // never the card token, customer details, IP address, page log, metadata or bank details.
 const CHARGE_FIELDS = ['id', 'reference', 'status', 'amount', 'currency', 'paid_at', 'channel', 'domain'];
-const REFUND_FIELDS = ['id', 'status', 'transaction_reference', 'refund_reference', 'amount', 'currency', 'domain'];
+const REFUND_FIELDS = ['id', 'status', 'transaction_reference', 'refund_reference', 'amount', 'currency', 'domain', 'merchant_note'];
 
 function pick(data: Record<string, unknown>, fields: string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -122,8 +124,20 @@ export function createHandler(deps: WebhookDeps) {
         return status(200);
       }
 
-      // Refund events stay saved and unfinished for the refund job to handle (Phase 8, docs/13).
-      if (event.startsWith('refund.')) return status(200);
+      // A refund message for a refund we can't match yet stays unfinished; the send-refunds job
+      // tries saved, unfinished refund messages again (docs/13). Out of order is fine: a processed
+      // or failed refund never moves back.
+      if (event.startsWith('refund.')) {
+        const data = body.data !== null && typeof body.data === 'object' && !Array.isArray(body.data)
+          ? (body.data as Record<string, unknown>)
+          : {};
+        if ((await deps.refundEvent(event, data)) === 'unknown') {
+          log('webhook_refund_not_matched');
+          return status(200);
+        }
+        await deps.markProcessed(sha);
+        return status(200);
+      }
 
       await deps.markProcessed(sha);
       return status(200);
