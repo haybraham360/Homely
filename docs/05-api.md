@@ -59,6 +59,8 @@ Called with `{ job }` by `pg_cron` and `pg_net`, with the key kept in Supabase V
 | `expire-holds` | 1 minute | `expire_holds()`. Can run directly in SQL |
 | `reconcile-payments` | 5 minutes | Verify payments still `initialized` after 10 minutes, for up to 3 days |
 | `send-refunds` | 5 minutes | Send refunds still `requested` |
+| `send-notifications` | 1 minute, and at once when something is queued | Send queued pushes and emails (docs/09) |
+| `queue-checkins` | Daily, 10:00 Lagos | Queue "check-in tomorrow". Runs directly in SQL |
 | `complete-stays` | Daily, 12:00 Lagos | `complete_stays()` |
 | `clean-up` | Daily | Delete search logs over 90 days, old rate limits, stale push tokens |
 

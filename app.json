@@ -32,7 +32,14 @@
           "imageWidth": 76
         }
       ],
-      "@react-native-vector-icons/feather"
+      "@react-native-vector-icons/feather",
+      [
+        "expo-notifications",
+        {
+          "color": "#17255A",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

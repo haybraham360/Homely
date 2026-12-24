@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
+import { PushSetting } from '@/features/notifications/push-offer';
 import { useUnsent } from '@/features/messages/unsent';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
@@ -201,6 +202,8 @@ function SignedIn({ session }: { session: Session }) {
           </Text>
         </View>
       ) : null}
+
+      <PushSetting userId={userId} />
 
       {leave.error ? <Notice tone="error" messages={signOutWords(leave.error)} /> : null}
       <Button

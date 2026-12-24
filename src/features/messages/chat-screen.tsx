@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
+import { PushOffer } from '@/features/notifications/push-offer';
 import { useOnline } from '@/lib/query';
 import { colors, hairline, minTouch, radius, screenMargin, space, textStyles } from '@/theme';
 import { Button } from '@/ui/button';
@@ -370,6 +371,9 @@ function Chat({ chat, userId }: { chat: Conversation; userId: string }) {
             />
           ) : null}
           {remind ? <Notice tone="warning" messages={KEEP_PAYMENT_HERE} /> : null}
+          {sent.some((m) => m.sender_id === userId) ? (
+            <PushOffer userId={userId} why={`Get a notification when ${name} replies.`} />
+          ) : null}
           {closed ? (
             <>
               <Text color="soft">{closed}</Text>

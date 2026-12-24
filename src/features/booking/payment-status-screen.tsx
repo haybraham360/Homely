@@ -11,6 +11,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
 import { useSession } from '@/features/account/session';
+import { PushOffer } from '@/features/notifications/push-offer';
 import { tripKeys } from '@/features/trips/keys';
 import { formatDateRange, todayInLagos } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
@@ -80,10 +81,10 @@ export function PaymentStatusScreen() {
       </Screen>
     );
   }
-  return <Status id={id} />;
+  return <Status id={id} userId={session.user.id} />;
 }
 
-function Status({ id }: { id: string }) {
+function Status({ id, userId }: { id: string; userId: string }) {
   // Each round checks for a minute. "Try again" and "Check again" start a new round.
   const [round, setRound] = useState(0);
   const [checking, setChecking] = useState(true);
@@ -254,6 +255,13 @@ function Status({ id }: { id: string }) {
         />
       ) : null}
       {problem ? <Notice tone="error" messages={bookErrorWords(problem)} /> : null}
+
+      {state === 'confirmed' ? (
+        <PushOffer
+          userId={userId}
+          why="Get a notification the day before your stay, and if anything changes."
+        />
+      ) : null}
 
       <View style={styles.actions}>
         {state === 'waiting' && !checking ? (

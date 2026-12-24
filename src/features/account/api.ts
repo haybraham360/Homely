@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
 
 import { getEnv } from '@/lib/env';
+import { leavePush } from '@/features/notifications/push';
 import { AUTH_STORAGE_KEY, supabase } from '@/lib/supabase';
 
 import type { DeleteErrorCode } from './account';
@@ -48,6 +49,7 @@ export async function saveFirstName(userId: string, firstName: string): Promise<
  * the phone first and tells the server second, so with no network it is an error that worked.
  */
 export async function signOut(): Promise<void> {
+  await leavePush();
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error && (await AsyncStorage.getItem(AUTH_STORAGE_KEY)) !== null) throw error;
 }

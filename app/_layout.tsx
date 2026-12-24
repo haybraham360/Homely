@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ForgetOnSignOut } from '@/features/account/forget';
 import { MessagesLive } from '@/features/messages/hooks';
+import { PushSetup } from '@/features/notifications/push-setup';
 import { QueryProvider } from '@/lib/query';
 import { fontFiles } from '@/theme';
 
@@ -33,6 +34,7 @@ export default function RootLayout() {
           {/* A sheet over whatever the person was doing (docs/07, Sign in). */}
           <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         </Stack>
+        <PushSetup />
       </QueryProvider>
     </GestureHandlerRootView>
   );

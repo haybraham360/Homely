@@ -311,7 +311,8 @@ describe('when the network is bad', () => {
     expect(screen.queryByText('Trip not found')).toBeNull();
     await view.unmount();
     await render(wrap(<TripsScreen />));
-    expect(await screen.findByLabelText('Loading your trips')).toBeOnTheScreen();
+    // The placeholder is drawn again once the phone's own copy is read.
+    await waitFor(() => expect(screen.getByLabelText('Loading your trips')).toBeOnTheScreen());
     expect(screen.queryByText('No trips yet')).toBeNull();
   });
 
