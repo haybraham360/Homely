@@ -73,7 +73,7 @@ Built by plain code from `ResolvedFilters`, never by Claude, so it always matche
 
 ## When Claude is unavailable
 
-Use a simple parser: place names and aliases, "N bed(room)", "under/max/no pass N", "N guests", "tonight" and "tomorrow", and tag synonyms. Set `used_fallback`, and show: "We kept this search simple. Tap any part to correct it." Search must never be down because Claude is.
+Use a simple parser: place names and aliases, "N bed(room)", "under/max/no pass N", "N guests", "N days" or nights, "tonight" and "tomorrow", pets, parties and smoking, and tag synonyms. When the text has dates it can't read, it says so: "We couldn't read the dates. Tap to add them." Set `used_fallback`, and show: "We kept this search simple. Tap any part to correct it." Search must never be down because Claude is.
 
 ## Safety and limits
 

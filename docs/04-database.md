@@ -41,7 +41,7 @@ Functions that create, confirm or cancel bookings can be called only by Edge Fun
 
 | Function | Called by | Purpose |
 |---|---|---|
-| `search_listings` | search function | Filter and rank |
+| `search_listings` | search function only, never the app | Filter and rank |
 | `quote_booking` | app, search | The only place prices are worked out |
 | `tax_rate_bps` | the two above | Active tax for an area |
 | `is_available` | app, search | Check dates |

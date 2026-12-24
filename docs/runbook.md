@@ -92,23 +92,26 @@ One named person does this each day, after check-in time.
 | What happened | What to do |
 |---|---|
 | `payout_already_started` | Look for the booking code in Paystack's transfers. **Never send it again before looking.** If the money went, do step 5. If there is no transfer, reopen it |
-| The transfer failed, came back or was never sent | `select reopen_payout('A1B2C3D4', 'transfer failed');`, then start again |
+| The transfer failed or was never sent | `select reopen_payout('A1B2C3D4', 'transfer failed');` If it answers `due`, start again. If it answers `withheld`, the booking was cancelled or refunded meanwhile: decide the share first ("A guest cancelled late") |
+| The host sent the money back to us | Don't reopen it unless the host should be paid again. Write it down |
+| `guest_was_refunded` | The guest got money back, so this amount is now too much. Hold it, then release the right amount |
 | A dispute | `select hold_payout('A1B2C3D4', 'why');` The host sees "On hold" |
-| The dispute is settled | `select release_payout('A1B2C3D4', 11000000, 'why');` with the amount in **kobo** (naira with two zeros added) |
+| The dispute is settled, the host gets something | `select release_payout('A1B2C3D4', 11000000, 'why');` with the amount in **kobo** (naira with two zeros added). It can't be more than the guest paid less what they got back |
+| The dispute is settled, the host gets nothing | `select close_payout('A1B2C3D4', 'why');` A payout that is only held keeps warning us until it is released or closed |
 
 **A host asks to change their bank account:** call them on the phone number we already have before changing it. Never act on a message alone.
 
 ### A guest cancelled late
 
-The payout says `withheld` until someone decides the host's share. The rule is still the owner's to decide (docs/13), so ask each time. To see them:
+The payout says `withheld` until someone decides the host's share. The rule is still the owner's to decide (docs/13), so ask each time. To see them, with any disputes still open:
 
 ```sql
-select b.code, b.check_in, b.cancelled_at, round(b.total_kobo / 100.0, 2) as guest_paid
+select b.code, b.check_in, b.cancelled_at, p.note, round(b.total_kobo / 100.0, 2) as guest_paid
   from payouts p join bookings b on b.id = p.booking_id
- where p.status = 'withheld' and p.note = 'booking cancelled' and p.started_at is null order by b.cancelled_at;
+ where p.status = 'withheld' and p.decided_at is null and p.started_at is null order by b.check_in;
 ```
 
-A share is agreed: `release_payout` with that amount, then pay as above. Nothing is owed: `select hold_payout('A1B2C3D4', 'no share: ...');` takes it off the list.
+A share is agreed: `release_payout` with that amount, then pay as above. Nothing is owed: `select close_payout('A1B2C3D4', 'no share: ...');` takes it off the list.
 
 ## Cancel for a host
 
@@ -133,24 +136,30 @@ select hold_payout('A1B2C3D4', 'why');
 select refund_completed_stay('A1B2C3D4', 5000000);
 ```
 
-This works once for each booking. Then release what the host should get, if anything.
+**If the host was already paid**, skip the first line and only refund. Agree with the host how their part comes back.
+
+This works once for each booking. If you held the payout, then release what the host should get, or close it if that is nothing.
 
 ## When a warning says `operator_needed`
 
-The database log gets this every hour while something is wrong. It holds counts only.
+The database log gets this every 15 minutes while something is wrong. It holds counts only.
 
 | Name | What it means | What to do |
 |---|---|---|
 | `refunds_not_sent` | A refund has waited over 30 minutes | Check that the scheduled jobs run and Paystack works. Don't refund by hand yet: it could go twice |
-| `refunds_needing_attention` | Paystack wants the guest's bank details, or we couldn't tell whether a refund went out | Open the payment in the Paystack dashboard. Look for the refund before doing anything |
+| `refunds_needing_attention` | Paystack wants the guest's bank details, or we couldn't tell whether a refund went out | Open the payment in the Paystack dashboard. Look for the refund before doing anything. Once the guest has their money, record it: `select settle_refund_by_hand('<refund id>', 'TRF_...');` |
 | `refunds_unfinished` | Sent over 14 days ago and not finished | Ask Paystack support, with the payment reference |
 | `refunds_failed` | Paystack said it failed | Look in the dashboard for a later refund or transfer to this guest. If there is none, arrange it with them. Then record it: `select settle_refund_by_hand('<refund id>', 'TRF_...');` |
 | `paid_out_then_cancelled` | A booking was cancelled after its host was paid | See "Cancel for a host" |
 | `payouts_not_recorded` | A payout was started over a day ago and never recorded | See `payout_already_started` above |
-| `app_crashes` | A new kind of crash in the last day | `select * from app_crashes order by last_seen desc;` and pass it to whoever looks after the code |
-| `payouts_to_decide` | A guest cancelled late and nobody has decided the host's share | See "A guest cancelled late" |
+| `payouts_to_decide` | A guest cancelled late, or a payout is held, and nobody has decided the host's share | See "A guest cancelled late" |
+| `payments_stuck` | **Someone may have paid and have no booking.** Paystack told us about a payment over 30 minutes ago, and we have no paid record of it | The same day: see "A stuck payment" below |
+| `payments_not_checked` | The job that reads payments back from Paystack isn't running | Check that the scheduled jobs run and Paystack works |
+| `jobs_not_set_up` | The database doesn't know our server's address or key, so no refund is sent and no payment is checked | Add `jobs_url` and `jobs_secret` to Supabase Vault |
 
-To find the bookings:
+New kinds of crash are reported on their own, once a day at 08:00, as `app_crashes`: run `select * from app_crashes order by last_seen desc;` and pass it to whoever looks after the code.
+
+To find the bookings behind a refund warning:
 
 ```sql
 select r.id, b.code, r.status, round(r.amount_kobo / 100.0, 2) as naira, r.created_at, p.reference
@@ -158,7 +167,21 @@ select r.id, b.code, r.status, round(r.amount_kobo / 100.0, 2) as naira, r.creat
  where r.status in ('requested', 'processing', 'needs_attention', 'failed') order by r.created_at;
 ```
 
-Two more warnings show only in the Edge Function logs. Both can mean **someone paid and has no booking**, so act the same day:
+### A stuck payment
+
+```sql
+select distinct e.payload #>> '{data,reference}' as reference, e.created_at
+  from payment_events e
+ where e.event = 'charge.success' and e.handled_note is null
+   and not exists (select 1 from payments p where p.reference = e.payload #>> '{data,reference}' and p.status = 'succeeded')
+ order by e.created_at;
+```
+
+1. Find the payment in Paystack by its reference. The Edge Function logs say why it is stuck (the table below).
+2. Refund it from the Paystack dashboard if the guest has no booking for it.
+3. Record what you did, which stops the warning: `select settle_payment_by_hand('homely-...', 'refunded from the dashboard');` This only writes a note. It doesn't move money or confirm a booking.
+
+The Edge Function logs use these names:
 
 | Name | What to do |
 |---|---|

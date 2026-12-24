@@ -9,7 +9,7 @@
    ▼                              ▼ cancel
  expired ── late payment, dates   cancelled ──► refund by the rules
              still free ► confirmed
-          └─ dates taken ► full refund
+          └─ dates taken, or check-in day passed ► full refund
 ```
 
 `held` and `confirmed` block the dates. All changes happen inside the SQL functions.

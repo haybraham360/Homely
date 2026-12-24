@@ -2,7 +2,7 @@
 
 Claude Code updates this at the end of every working session. Keep it short.
 
-**Current phase:** 11, hardening: built, reviews under way. Phase 10, hosting and stay import, is built and reviewed, waiting for phone checks. Phase 9, messages and notifications, is built and reviewed (emails are off until there is a domain; push needs a development build). Phase 8, trips, cancellations and jobs, is built and reviewed. Phase 7, booking and payment, is built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
+**Current phase:** 11, hardening: built, reviewed and fixed; what is left needs a phone, a budget or the hosted project. Phase 10, hosting and stay import, is built and reviewed, waiting for phone checks. Phase 9, messages and notifications, is built and reviewed (emails are off until there is a domain; push needs a development build). Phase 8, trips, cancellations and jobs, is built and reviewed. Phase 7, booking and payment, is built and reviewed on this computer, waiting for the owner's Paystack test keys and a real-phone test payment. Phase 6 is done except Google and Apple sign-in (waiting on the owner) and the phone checks. Phase 5 is built and reviewed, waiting for phone checks. Phase 4 waits for phone checks. Phase 3 is done except the paid eval run, on hold until the owner has budget (docs/13). Phase 2 still waits for phone checks
 
 | Phase | Status | Date | Notes |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 8 Trips, cancellations and jobs | Built and reviewed; waiting for Paystack test keys and phone checks | 24 Dec 2026 | Trips list (upcoming, past, cancelled), trip page with address, Maps, call host, price paid and offline copy, and cancelling that shows the exact refund first. `cancel-booking` and `jobs` functions, refunds sent once and read back from Paystack, and the schedule. 445 unit, 481 database, 238 function tests. db-reviewer, payments-reviewer, ui-reviewer and security-reviewer findings fixed |
 | 9 Messages and notifications | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Messages list, chat with live updates, unread count, report and block, "Message host" on stay and trip pages, messages kept while offline. Push and booking emails are queued by the database and sent by the `send-notifications` job. Emails stay off until the owner has a domain. `npm run test:live` passes: a third person receives nothing. 488 unit, 570 database, 252 function tests |
 | 10 Hosting and stay import | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Hosting screen for hosts only (bookings, calendar, money, messages), blocking and opening nights, real photos on every stay card and page. `npm run import:stays` with a dry run, tried end to end on the local database: bad rows refused, the second run says unchanged. `docs/runbook.md` for operators. db-reviewer, payments-reviewer, ui-reviewer and security-reviewer findings fixed: payouts in two steps, a pin that stays put, old photos removed. 521 unit, 640 database, 252 function tests |
-| 11 Hardening | Built; reviews under way | 24 Dec 2026 | Crash reports with nothing personal, a screen for when one breaks, a time limit on every request, whole journeys (`npm run test:journeys`), a load test with a stand-in for Claude (`npm run test:load`), and a release check for secrets. Targets measured in docs/11, with what is still open |
+| 11 Hardening | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Crash reports with nothing personal, a screen for when one breaks, a time limit on every request, whole journeys (`npm run test:journeys`), a load test with a stand-in for Claude (`npm run test:load`), and a release check for secrets. Targets in docs/11, with what is still open. All five reviewers' findings fixed, except those listed in docs/13 and below. 535 unit (also in three time zones), 684 database, 255 function tests |
 | 12 Launch | Not started | | |
 
 ## Carry forward
@@ -30,7 +30,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 - Later: a small photo on each trip row (docs/13, 24 Dec).
 - Phase 8: with the test account, check that a refund keeps our `merchant_note` and what refund messages contain (docs/13).
 - Later: `search_listings()` could return `is_sample`, so the "Sample stay" label doesn't depend on the photo path (needs a migration and db-reviewer).
-- `npm audit`: 18 high warnings, all in build and test tools pulled in by Expo and Jest, none in the app on the phone. Look again when Expo 58 updates them; never `npm audit fix --force`.
+- `npm audit` (24 Dec): nothing high or critical, 20 moderate, all in build and test tools, none in the app on the phone (docs/11). Look again when Expo updates; never `npm audit fix --force`, which would move Expo off SDK 58.
 
 ## Waiting on the owner
 
@@ -72,6 +72,14 @@ Claude Code updates this at the end of every working session. Keep it short.
 - **Phase 9 push:** can't work in Expo Go. When you are ready: a free Expo account (for a project id), then a development build. Android also needs a free Firebase project; iPhone needs a paid Apple Developer account. Then check: the question comes only after a first message or booking, a tap opens the right chat (also with the app fully closed), and nothing arrives after signing out. Also sign out in airplane mode, reopen the app with a connection, and check nothing more arrives. Turn on Expo's "enhanced push security" (`EXPO_ACCESS_TOKEN`) before launch.
 - **Phase 9 emails:** built and turned off (owner, 24 Dec: no domain yet). To turn on: a web domain and a free Resend account, then `RESEND_API_KEY` and `EMAIL_FROM` in the Edge Function secrets, never in the chat.
 - **Phase 11 checks that need you:** app start time on a mid-range Android phone (needs a development build), the paid search test (needs budget), and the load test on the hosted project once it exists.
+- **Phase 11 phone checks:**
+  1. Largest text size on Results, Trips, Saved and Hosting: the stays can still be reached.
+  2. Airplane mode: tap a heart, save your name, block a night, change a search, and tap "Try again" on Explore. Each says you're offline.
+  3. Lose the connection while scrolling Results: the stays stay, and "Try again" is under them. Photos that failed come back with the connection.
+  4. On a slow connection, the stay page says "Getting the total" before the price.
+  5. On a small phone, the map's pins can be tapped and don't flicker.
+  6. Force a crash in a development build: the crash screen shows and is read out.
+- **Phase 11 question for you:** should people on the same mobile network, who can share one address, get simple searches after 20 an hour instead of a refusal? (docs/13)
 - **Phase 10 phone checks:** sign in with an account that has the host role (docs/runbook.md, "Add a host"): Hosting shows on Account; block two nights, see them crossed out on the stay page, and open them again; VoiceOver or TalkBack says booked and blocked; the largest text size on the calendar.
 - **Support contact:** the app says "Contact support" from check-in day, and "Contact us" on Hosting. It needs a real phone, WhatsApp or email to show.
 - **Phase 7 phone checks** (after the test keys): pay with a test card and see "Payment received"; close the Paystack page without paying and see "Not paid yet" after a minute; turn on airplane mode on the status screen; on Android, check the return from Paystack opens the status screen once, not twice; with VoiceOver or TalkBack, hear a price change and a phone number error; the largest text size on check-and-pay.
@@ -99,4 +107,3 @@ Claude Code updates this at the end of every working session. Keep it short.
 - Phase 4: the app shows its own wording for `used_fallback`, `search_unavailable` and the covered-city buttons for `place_not_covered` (docs/13, 23 Dec).
 - Before the hosted search goes live (Phase 5): check which `x-forwarded-for` entry the hosted gateway adds, so the per-address limit can't be dodged.
 - App icon and splash image are still the Expo starter pictures.
-- `npm audit` lists denial-of-service issues in build tools that Expo depends on. Not used at runtime. Recheck in Phase 11. Do not run `npm audit fix --force`, which would move Expo off SDK 58.
