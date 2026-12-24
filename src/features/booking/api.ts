@@ -40,7 +40,7 @@ const Ok = z.object({
   booking_id: z.uuid(),
   hold_expires_at: z.string(),
   total_kobo: z.number().int().positive(),
-  authorization_url: z.url().startsWith('https://'),
+  authorization_url: z.url(),
 });
 const Refusal = z.object({
   error: z.object({ code: z.string(), total_kobo: z.number().int().positive().optional() }),
@@ -59,6 +59,16 @@ const PASSED_ON: readonly BookErrorCode[] = [
   'rate_limited',
   'not_signed_in',
 ];
+
+/**
+ * Paystack's page is always https. In development only, `npm run demo` shows its own page from the
+ * computer the app already talks to. `__DEV__` is false in every release build.
+ */
+export function isPayPage(page: string, server: string, dev = __DEV__): boolean {
+  const { protocol, hostname } = new URL(page);
+  if (protocol === 'https:') return true;
+  return dev && protocol === 'http:' && hostname === new URL(server).hostname;
+}
 
 type Deps = { fetchFn?: typeof fetch; url?: string; publishableKey?: string };
 
@@ -101,7 +111,7 @@ export async function startBooking(input: BookInput, deps: Deps = {}): Promise<S
     // Read as unavailable below.
   }
   const ok = Ok.safeParse(body);
-  if (response.ok && ok.success) return ok.data;
+  if (response.ok && ok.success && isPayPage(ok.data.authorization_url, url)) return ok.data;
   const refusal = Refusal.safeParse(body);
   const code = PASSED_ON.find((c) => refusal.success && c === refusal.data.error.code);
   if (!code) throw new BookError('payment_unavailable');

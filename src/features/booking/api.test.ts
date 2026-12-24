@@ -1,4 +1,4 @@
-import { BookError, checkPayment, startBooking, type BookInput } from './api';
+import { BookError, checkPayment, startBooking, type BookInput, isPayPage } from './api';
 
 jest.mock('@/lib/supabase', () => ({
   supabase: { auth: { getSession: () => mockSession() } },
@@ -108,4 +108,12 @@ describe('checkPayment', () => {
     await checkPayment(OK.booking_id, deps(notCalled));
     expect(notCalled).not.toHaveBeenCalled();
   });
+});
+
+it('opens only a secure payment page, except the demo page in development', () => {
+  const server = 'http://192.168.0.2:54321';
+  expect(isPayPage('https://checkout.paystack.com/x', server, false)).toBe(true);
+  expect(isPayPage('http://192.168.0.2:8792/pay/x', server, true)).toBe(true);
+  expect(isPayPage('http://192.168.0.2:8792/pay/x', server, false)).toBe(false);
+  expect(isPayPage('http://example.com/pay/x', server, true)).toBe(false);
 });

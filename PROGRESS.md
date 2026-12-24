@@ -18,7 +18,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 | 9 Messages and notifications | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Messages list, chat with live updates, unread count, report and block, "Message host" on stay and trip pages, messages kept while offline. Push and booking emails are queued by the database and sent by the `send-notifications` job. Emails stay off until the owner has a domain. `npm run test:live` passes: a third person receives nothing. 488 unit, 570 database, 252 function tests |
 | 10 Hosting and stay import | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Hosting screen for hosts only (bookings, calendar, money, messages), blocking and opening nights, real photos on every stay card and page. `npm run import:stays` with a dry run, tried end to end on the local database: bad rows refused, the second run says unchanged. `docs/runbook.md` for operators. db-reviewer, payments-reviewer, ui-reviewer and security-reviewer findings fixed: payouts in two steps, a pin that stays put, old photos removed. 521 unit, 640 database, 252 function tests |
 | 11 Hardening | Built and reviewed; waiting for phone checks | 24 Dec 2026 | Crash reports with nothing personal, a screen for when one breaks, a time limit on every request, whole journeys (`npm run test:journeys`), a load test with a stand-in for Claude (`npm run test:load`), and a release check for secrets. Targets in docs/11, with what is still open. All five reviewers' findings fixed, except those listed in docs/13 and below. 538 unit (also in three time zones), 695 database, 257 function tests |
-| 12 Launch | Started; most of it waits on the owner | 24 Dec 2026 | Alerts reach operators by push and email, `npm run setup:project`, `npm run check:launch`, support, terms and privacy links (hidden until set). Drafts for the lawyer, the store listing and a step-by-step guide in docs/launch. 571 unit, 729 database, 259 function tests |
+| 12 Launch | Started; most of it waits on the owner | 24 Dec 2026 | Alerts reach operators by push and email, `npm run setup:project`, `npm run check:launch`, support, terms and privacy links (hidden until set). Drafts for the lawyer, the store listing and a step-by-step guide in docs/launch. 578 unit, 729 database, 262 function tests |
 
 ## Carry forward
 
@@ -36,6 +36,7 @@ Claude Code updates this at the end of every working session. Keep it short.
 
 - **Phase 12: start with [docs/launch/README.md](docs/launch/README.md), step 1.** Those are the slow ones: business, Paystack, lawyer, accountant, name.
 - **Phase 12 phone check:** as a host with a paid booking, Hosting shows "Call" and the guest's name, and it opens the phone's dialler. On iPhone, tap Cancel when it asks: no "We couldn't start a call" should show (the same on a trip's Call button).
+- **Try the whole app now: `npm run demo`** (Docker running, phone on the same Wi-Fi). Pretend payments, no accounts needed. Many phone checks below can be done this way. The Paystack test key is still needed before launch.
 - **Phase 12, for the stores:** before each review, open the reviewer's account and pay for its booking; after, cancel it and close the account (docs/launch/store-listing.md, "For the reviewer").
 
 - **Phase 2 phone checks** (Account tab, then Component gallery, on an Android phone and an iPhone):

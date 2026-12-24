@@ -110,6 +110,7 @@ To sign in, enter any email address. No real email is sent: the code shows up at
 | Command | What it does |
 |---|---|
 | `npm start` | Starts the app |
+| `npm run demo` | Starts everything at once, with pretend payments, so you can try booking and cancelling on your phone |
 | `npm run db:start` and `npm run db:stop` | Starts and stops the test database |
 | `npm run seed` | Puts the sample stays back |
 | `npm test` | Runs the app's tests |
