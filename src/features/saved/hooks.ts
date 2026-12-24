@@ -1,9 +1,9 @@
 // Saved stays through TanStack Query. The heart changes at once and changes back if saving fails.
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
+import { Alert } from '@/ui/alert';
 import { useSession } from '@/features/account/session';
 
 import { fetchSavedIds, fetchSavedStays, saveStay, SavedError, unsaveStay } from './api';

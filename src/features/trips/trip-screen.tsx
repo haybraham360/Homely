@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, StyleSheet, View, type ScrollView } from 'react-native';
+import { StyleSheet, View, type ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { askToSignIn } from '@/features/account/after-sign-in';
@@ -16,6 +16,7 @@ import { clock } from '@/features/stay/present';
 import { formatDateRange, nightsBetween, todayInLagos } from '@/lib/dates';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
+import { focusForReaders } from '@/ui/focus-for-readers';
 import { EmptyState } from '@/ui/empty-state';
 import { FeatureRow } from '@/ui/feature-row';
 import { IconButton } from '@/ui/icon-button';
@@ -361,7 +362,7 @@ function Cancel({
   const body = offer?.body;
   useEffect(() => {
     if (body && question.current) {
-      AccessibilityInfo.sendAccessibilityEvent(question.current, 'focus');
+      focusForReaders(question.current);
     }
   }, [body]);
 

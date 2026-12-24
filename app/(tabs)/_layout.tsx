@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
-import type { ColorValue } from 'react-native';
+import { Platform, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CrashScreen } from '@/features/crash/crash-screen';
 import { useUnreadTotal } from '@/features/messages/hooks';
@@ -34,19 +35,27 @@ function tabLabel(title: string) {
   );
 }
 
+const TAB_BAR = 58;
+
 function tab(title: string, icon: IconName) {
   return { title, tabBarIcon: tabIcon(icon), tabBarLabel: tabLabel(title) };
 }
 
 export default function TabsLayout() {
   const unread = useUnreadTotal();
+  const { bottom } = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.indigo,
         tabBarInactiveTintColor: colors.soft,
-        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.pale },
+        tabBarStyle: {
+          backgroundColor: colors.white,
+          borderTopColor: colors.pale,
+          // The usual 49 cuts the labels off where there is no space below the bar to spill into.
+          ...(Platform.OS === 'ios' ? null : { height: TAB_BAR + bottom }),
+        },
       }}
     >
       <Tabs.Screen name="(explore)" options={tab('Explore', 'search')} />

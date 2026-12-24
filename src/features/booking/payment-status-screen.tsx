@@ -3,9 +3,7 @@
 // payment back from Paystack (check-payment), so it ends right even if the webhook never comes.
 // Then it says it's safe to leave. The app itself never decides that a payment happened.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
@@ -29,6 +27,7 @@ import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
 import { BookError, checkPayment, startBooking, type BookingView } from './api';
+import { openPayPage } from './open-pay-page';
 import { useBooking } from './hooks';
 import {
   bookErrorWords,
@@ -141,7 +140,7 @@ function Status({ id, userId }: { id: string; userId: string }) {
         guests: b.guests,
         expected_total_kobo: b.total_kobo,
       });
-      await WebBrowser.openAuthSessionAsync(started.authorization_url, Linking.createURL('/trip'));
+      await openPayPage(started.authorization_url);
       return started.booking_id;
     },
   });

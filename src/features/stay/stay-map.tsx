@@ -1,9 +1,9 @@
 // "Where you'll be": a still map with a circle, never a pin on the house. The point is the
 // stay's public, moved location (docs/04); the exact address is shown only after booking.
 import { StyleSheet, View } from 'react-native';
-import MapView, { Circle } from 'react-native-maps';
 
 import { colors, mapAreaFill, radius, space } from '@/theme';
+import MapView, { Circle } from '@/ui/map';
 import { Text } from '@/ui/text';
 
 const APPROXIMATE = 'Locations are approximate until you book.';

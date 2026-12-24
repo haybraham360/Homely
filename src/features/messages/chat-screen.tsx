@@ -5,7 +5,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   AppState,
   FlatList,
   KeyboardAvoidingView,
@@ -24,6 +23,7 @@ import { useSession } from '@/features/account/session';
 import { PushOffer } from '@/features/notifications/push-offer';
 import { useOnline } from '@/lib/query';
 import { colors, hairline, minTouch, radius, screenMargin, space, textStyles } from '@/theme';
+import { Alert } from '@/ui/alert';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Icon } from '@/ui/icon';

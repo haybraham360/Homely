@@ -14,6 +14,7 @@ import { PushSetup } from '@/features/notifications/push-setup';
 import { showingScreen, startCrashReports } from '@/lib/crash';
 import { QueryProvider } from '@/lib/query';
 import { fontFiles } from '@/theme';
+import { AlertHost } from '@/ui/alert';
 import { Opening } from '@/ui/opening';
 
 SplashScreen.preventAutoHideAsync();
@@ -48,6 +49,7 @@ export default function RootLayout() {
         </Stack>
         <PushSetup />
         <WhichScreen />
+        <AlertHost />
         {opening ? <Opening onDone={opened} /> : null}
       </QueryProvider>
     </GestureHandlerRootView>

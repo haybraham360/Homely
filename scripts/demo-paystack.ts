@@ -14,6 +14,8 @@ type Payment = {
   amount: number;
   booking: string;
   status: 'abandoned' | 'success' | 'failed';
+  /** Paid from the web version. Missing on payments kept from before it. */
+  web?: boolean;
 };
 type Refund = { id: number; reference: string; amount: number; note: string };
 export type Books = { payments: Record<string, Payment>; refunds: Refund[] };
@@ -22,8 +24,8 @@ type Settings = {
   key: string;
   /** Where a phone reaches this. */
   address: string;
-  /** The app's own address for a booking. */
-  appLink: (bookingId: string) => string;
+  /** The app's own address for a booking, or the web version's. */
+  appLink: (bookingId: string, web: boolean) => string;
   books: Books;
   save: (books: Books) => void;
 };
@@ -72,7 +74,7 @@ export function demoPaystack(s: Settings): (ask: Ask) => Answer {
       s.save(s.books);
     }
     if (p.status === 'success') {
-      const link = attr(s.appLink(p.booking));
+      const link = attr(s.appLink(p.booking, p.web === true));
       return {
         status: 200,
         html: page(
@@ -116,6 +118,7 @@ export function demoPaystack(s: Settings): (ask: Ask) => Answer {
         amount,
         booking: String(body.metadata?.booking_id),
         status: 'abandoned',
+        web: /[?&]from=web(&|$)/.test(String(body.callback_url)),
       };
       s.save(s.books);
       return ok({

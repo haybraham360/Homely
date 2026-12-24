@@ -1,6 +1,7 @@
 // What to finish once the person has signed in, such as saving the stay they hearted.
 // Kept in memory only: if the app closes mid sign-in, nothing is done without them.
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 
 let pending: (() => void) | null = null;
 let openedAt = 0;
@@ -30,8 +31,22 @@ export function finishSignIn() {
   // Close first: closing after a new page opened would close that page instead.
   const then = pending;
   pending = null;
+  if (then && Platform.OS === 'web') afterGoingBack(then);
   closeSheet();
-  then?.();
+  if (Platform.OS !== 'web') then?.();
+}
+
+/** A browser goes back a moment later, and would take a page opened before then with it. */
+function afterGoingBack(then: () => void) {
+  const run = () => {
+    clearTimeout(late);
+    removeEventListener('popstate', run);
+    // The router hears about it first, then this.
+    setTimeout(then, 0);
+  };
+  // There is no "gone back" when the sheet was the first page.
+  const late = setTimeout(run, 1000);
+  addEventListener('popstate', run);
 }
 
 /** Closed without signing in: nothing is done on their behalf. */

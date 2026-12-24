@@ -5,13 +5,14 @@ import type { Session } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
 import { PushSetting } from '@/features/notifications/push-offer';
 import { HostingLink } from '@/features/hosting/hosting-link';
 import { useUnsent } from '@/features/messages/unsent';
 import { getLinks } from '@/lib/links';
 import { space } from '@/theme';
+import { Alert } from '@/ui/alert';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
 import { Field, type FieldHandle } from '@/ui/field';

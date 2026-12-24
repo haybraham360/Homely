@@ -10,20 +10,21 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
-import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { formatNaira } from '@/lib/money';
 import type { ResolvedFilters } from '@/lib/search-contract';
 import { colors, floatShadow, pin, radius, screenMargin, space } from '@/theme';
 import { Button } from '@/ui/button';
+import MapView, { Marker, type MapPressEvent } from '@/ui/map';
 import { Notice } from '@/ui/notice';
 import { PricePin } from '@/ui/price-pin';
 import { ResultsSheet, type SheetHeight } from '@/ui/results-sheet';
 import { isSaved, useSaveToggle } from '@/features/saved/hooks';
 import { StayCard } from '@/ui/stay-card';
 import { Text } from '@/ui/text';
+import { useAppWidth } from '@/ui/use-app-width';
 
 import type { ListingRow } from './api';
 import {
@@ -145,7 +146,7 @@ export function ResultsMap({
   moreLine: moreProblem,
   onRetryMore,
 }: Props) {
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
   const moveMs = useReducedMotion() ? 0 : 500;
   const mapRef = useRef<MapView>(null);
   const pagerRef = useRef<FlatList<ListingRow>>(null);

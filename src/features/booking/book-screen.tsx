@@ -2,9 +2,7 @@
 // pay button. The hold starts on tapping pay, not before. A phone number is asked for at first
 // booking. Nothing about money is worked out here.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
@@ -31,6 +29,7 @@ import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
 import { BookError, savePhone, startBooking } from './api';
+import { openPayPage } from './open-pay-page';
 import {
   bookErrorWords,
   checkPhone,
@@ -150,7 +149,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
         expected_total_kobo: expectedTotalKobo,
       });
       // However the browser closes (paid, cancelled or sent back), the status screen asks Paystack.
-      await WebBrowser.openAuthSessionAsync(started.authorization_url, Linking.createURL('/trip'));
+      await openPayPage(started.authorization_url);
       return started.booking_id;
     },
   });

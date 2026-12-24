@@ -1,12 +1,5 @@
 import { useCallback, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-  type ListViewToken,
-} from 'react-native';
+import { FlatList, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
 
 import { screenMargin, space } from '@/theme';
 
@@ -14,6 +7,7 @@ import { IconButton } from './icon-button';
 import { StayCardSkeleton } from './skeleton';
 import { StayCard, type StayCardData } from './stay-card';
 import { Text } from './text';
+import { useAppWidth } from './use-app-width';
 
 type Props = {
   title: string;
@@ -36,7 +30,7 @@ export function StayShelf({
   onPressStay,
   onToggleSave,
 }: Props) {
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
   const cardWidth = Math.round((width - screenMargin) * 0.62);
   // Cards load their photo only once they have been on screen.
   const [onScreen, setOnScreen] = useState<ReadonlySet<string>>(new Set());

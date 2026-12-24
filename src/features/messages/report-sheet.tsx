@@ -1,9 +1,10 @@
 // Report a stay or a chat with a reason (docs/09). Operators see it; the other person doesn't.
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { minTouch, space } from '@/theme';
+import { Alert } from '@/ui/alert';
 import { EditorSheet } from '@/ui/editor-sheet';
 import { Field } from '@/ui/field';
 import { Icon } from '@/ui/icon';

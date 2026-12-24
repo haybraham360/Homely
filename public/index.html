@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <title>%WEB_TITLE%</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Find a short stay in Nigeria by saying what you want. A portfolio project with made-up stays."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #dce6f5;
+      }
+      /* A phone-wide column in a wide window. The same number is in src/ui/use-app-width.ts. */
+      #root {
+        display: flex;
+        position: relative;
+        height: 100%;
+        max-width: 480px;
+        margin: 0 auto;
+        overflow: hidden;
+        background: #fff;
+      }
+      /* The app draws its own thick border on a chosen text box. */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>Homely needs JavaScript to run.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

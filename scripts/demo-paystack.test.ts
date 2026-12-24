@@ -8,7 +8,8 @@ beforeEach(() => {
   ask = demoPaystack({
     key: KEY,
     address: 'http://192.168.0.2:8792',
-    appLink: (id) => `exp://192.168.0.2:8081/--/trip/${id}?from=payment`,
+    appLink: (id, web) =>
+      `${web ? 'http://192.168.0.2:8081' : 'exp://192.168.0.2:8081/--'}/trip/${id}?from=payment`,
     books,
     save: () => {},
   });
@@ -72,3 +73,21 @@ it.each(['__proto__', 'constructor', 'toString'])(
     expect(({} as { status?: string }).status).toBeUndefined();
   },
 );
+
+it('sends someone who paid in a browser back there, and a phone back to the app', () => {
+  const paid = (reference: string) =>
+    ask({ method: 'POST', path: `/pay/${reference}/yes` }).html as string;
+  ask({
+    method: 'POST',
+    path: '/transaction/initialize',
+    key: KEY,
+    body: {
+      reference: 'homely-2',
+      amount: '100',
+      metadata: { booking_id: 'b2' },
+      callback_url: 'http://x/payment-return?booking_id=b2&from=web',
+    },
+  });
+  expect(paid('homely-2')).toContain('href="http://192.168.0.2:8081/trip/b2?from=payment"');
+  expect(paid('homely-1')).toContain('href="exp://192.168.0.2:8081/--/trip/b1?from=payment"');
+});

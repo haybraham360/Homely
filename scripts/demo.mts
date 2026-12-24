@@ -88,7 +88,8 @@ async function start(ip: string) {
   const answer = demoPaystack({
     key: KEY,
     address: `http://${ip}:${PORT}`,
-    appLink: (id) => `exp://${ip}:${EXPO_PORT}/--/trip/${encodeURIComponent(id)}?from=payment`,
+    appLink: (id, web) =>
+      `${web ? 'http' : 'exp'}://${ip}:${EXPO_PORT}${web ? '' : '/--'}/trip/${encodeURIComponent(id)}?from=payment`,
     books,
     save: (now) => {
       mkdirSync(new URL('.', FILE), { recursive: true });
@@ -134,6 +135,7 @@ async function start(ip: string) {
       PAYSTACK_SECRET_KEY: KEY,
       PAYSTACK_DEMO_URL: `http://host.docker.internal:${PORT}`,
       PUBLIC_FUNCTIONS_URL: `http://${ip}:54321/functions/v1`,
+      WEB_APP_URL: `http://${ip}:${EXPO_PORT}`,
       JOBS_SECRET: jobsKey,
     }),
   );

@@ -18,7 +18,8 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "single",
+      "name": "Homely",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

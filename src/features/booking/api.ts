@@ -1,5 +1,6 @@
 // Calls for booking and paying (docs/05 create-booking, docs/08 Paying).
 // The app sends the total it showed; the server holds the dates and charges what the database says.
+import { Platform } from 'react-native';
 import { z } from 'zod';
 
 import type { IsoDate } from '@/lib/dates';
@@ -94,7 +95,8 @@ export async function startBooking(input: BookInput, deps: Deps = {}): Promise<S
         apikey: key,
         authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(input),
+      // Paid in a browser: go back to the browser afterwards, not to the phone app.
+      body: JSON.stringify(Platform.OS === 'web' ? { ...input, web: true } : input),
       signal: controller.signal,
     });
   } catch {

@@ -4,12 +4,13 @@
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { compareDates, todayInLagos } from '@/lib/dates';
 import { toPhoto } from '@/lib/photos';
 import { colors, hairline, minTouch, screenMargin, space } from '@/theme';
+import { Alert } from '@/ui/alert';
 import { Avatar } from '@/ui/avatar';
 import { BookingBar } from '@/ui/booking-bar';
 import { Button } from '@/ui/button';
@@ -234,8 +235,19 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
     else askToSignIn(() => router.push(href));
   }
 
+  const saved = Boolean(isSaved(heart.savedIds, stay.id));
+
   async function share() {
     const url = Linking.createURL(`/stay/${stay.id}`);
+    // Browsers without a share menu, such as Chrome on a Mac: copy the link instead.
+    if (Platform.OS === 'web' && !navigator.share) {
+      const copied = await navigator.clipboard?.writeText(url).then(
+        () => true,
+        () => false,
+      );
+      Alert.alert(copied ? 'Link copied' : 'Link to this stay', copied ? undefined : url);
+      return;
+    }
     try {
       await Share.share({ message: `${stay.title} on Homely\n${url}` });
     } catch {
@@ -247,15 +259,24 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View>
-          {/* Back and Share come first for screen readers, and are drawn over the photos. */}
+          {/* Back, Share and Save come first for screen readers, and are drawn over the photos. */}
           <SafeAreaView edges={['top']} style={styles.photoBar} pointerEvents="box-none">
             <IconButton icon="chevron-left" label="Back" variant="floating" onPress={goBack} />
-            <IconButton
-              icon="share"
-              label="Share this stay"
-              variant="floating"
-              onPress={() => void share()}
-            />
+            <View style={styles.photoActions}>
+              <IconButton
+                icon="share"
+                label="Share this stay"
+                variant="floating"
+                onPress={() => void share()}
+              />
+              <IconButton
+                icon="heart"
+                label={saved ? `Remove ${stay.title} from saved` : `Save ${stay.title}`}
+                variant="floating"
+                selected={saved}
+                onPress={() => heart.toggle(stay.id, !saved)}
+              />
+            </View>
           </SafeAreaView>
           <PhotoSwiper
             photos={photos}
@@ -263,8 +284,6 @@ function StayPage({ stay, rawFilters }: { stay: Stay; rawFilters: string | undef
             title={stay.title}
             aspectRatio={4 / 3}
             onPress={setPhotosOpen}
-            saved={isSaved(heart.savedIds, stay.id)}
-            onToggleSave={() => heart.toggle(stay.id, !isSaved(heart.savedIds, stay.id))}
           />
         </View>
 
@@ -530,6 +549,7 @@ const styles = StyleSheet.create({
     paddingTop: space.s,
     zIndex: 1,
   },
+  photoActions: { flexDirection: 'row' },
   body: { paddingHorizontal: screenMargin, paddingTop: space.xl, gap: space.xxl },
   head: { gap: space.xs },
   matches: {

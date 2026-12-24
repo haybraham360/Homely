@@ -33,6 +33,15 @@ await sharp(draw(inColour, 0.68)).png().toFile(`${OUT}android-icon-foreground.pn
 await sharp(draw(cutOut, 0.68)).png().toFile(`${OUT}android-icon-monochrome.png`);
 await sharp(draw(inColour, 1.4)).png().toFile(`${OUT}splash-icon.png`);
 await sharp(draw(cutOut, 1.35)).resize(96, 96).png().toFile(`${OUT}notification-icon.png`);
+// The web version's, for a phone's home screen. Android cuts the maskable one to its own shape.
+const WEB = new URL('../public/', import.meta.url).pathname;
+for (const size of [192, 512]) {
+  await sharp(icon).resize(size, size).png().toFile(`${WEB}icon-${size}.png`);
+}
+await sharp(draw(inColour, 0.8, plain))
+  .resize(512, 512)
+  .png()
+  .toFile(`${WEB}icon-maskable-512.png`);
 // The readme's, with round corners.
 const round = Buffer.from(
   '<svg width="256" height="256"><rect width="256" height="256" rx="58"/></svg>',
@@ -42,4 +51,4 @@ await sharp(icon)
   .composite([{ input: round, blend: 'dest-in' }])
   .png()
   .toFile(new URL('../docs/design/icon.png', import.meta.url).pathname);
-console.log('Icons made in assets/images');
+console.log('Icons made in assets/images and public');
