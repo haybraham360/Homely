@@ -4,6 +4,8 @@ const ready: Project = {
   allowSamples: false,
   bookingsEnabled: true,
   sampleStays: 0,
+  demoPayments: false,
+  demoGuests: false,
   publishedStays: 20,
   missingLists: 0,
   holidaysUntil: '2028-01-02',
@@ -25,6 +27,8 @@ it('a ready project has nothing against it', () => {
 it.each([
   [{ allowSamples: true }, /turned ON/],
   [{ sampleStays: 26 }, /26 sample stays/],
+  [{ demoPayments: true }, /Pretend payments/],
+  [{ demoGuests: true }, /Anonymous/],
   [{ publishedStays: 0 }, /No stays/],
   [{ missingLists: 3 }, /setup:project/],
   [{ holidaysUntil: '2027-12-23' }, /only until 2027-12-23/],

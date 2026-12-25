@@ -7,16 +7,25 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
 import { getEnv } from '@/lib/env';
+import { isOnlineDemo } from '@/lib/online-demo';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
+import { Notice } from '@/ui/notice';
 import { Screen } from '@/ui/screen';
 import { Text } from '@/ui/text';
 import { useAnnounce } from '@/ui/use-announce';
 
 import { cancelSignIn, finishSignIn, settleSignIn } from './after-sign-in';
-import { fetchFirstName, saveFirstName, sendCode, signInWithPassword, verifyCode } from './api';
+import {
+  fetchFirstName,
+  saveFirstName,
+  sendCode,
+  signInAsGuest,
+  signInWithPassword,
+  verifyCode,
+} from './api';
 import { useSession } from './session';
 import {
   checkCode,
@@ -87,6 +96,7 @@ export function SignInScreen() {
       saveFirstName(input.userId, input.firstName),
     networkMode: 'always',
   });
+  const guest = useMutation({ mutationFn: signInAsGuest, networkMode: 'always' });
   const [sentNote, setSentNote] = useState<string | undefined>();
   useAnnounce(sentNote);
 
@@ -174,7 +184,23 @@ export function SignInScreen() {
   return (
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <Screen title="Sign in" header={<View style={styles.header}>{close}</View>}>
-        {step.step === 'email' ? (
+        {step.step === 'email' && isOnlineDemo() ? (
+          <>
+            <Text variant="body">
+              This is a demo with sample stays and pretend payments. There&apos;s no need for an
+              email: you get a guest account of your own, on this device only.
+            </Text>
+            {guest.error ? <Notice tone="error" messages={wordsFor(guest.error)!} /> : null}
+            <Button
+              label="Try it as a guest"
+              loading={guest.isPending}
+              onPress={() => guest.mutate(undefined, { onSuccess: () => finishSignIn() })}
+              fullWidth
+            />
+          </>
+        ) : null}
+
+        {step.step === 'email' && !isOnlineDemo() ? (
           <>
             <Text variant="body" color="soft">
               We&apos;ll email you a 6-digit code. No password needed.

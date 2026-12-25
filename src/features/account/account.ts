@@ -47,5 +47,9 @@ export function nameSaveWords(offline: boolean): string {
     : "Your name isn't saving right now. Try again in a minute.";
 }
 
+/** A guest of the online demo has no email to sign in with again. */
+export const GUEST_NO_EMAIL =
+  "None. You're trying Homely as a guest, so signing out ends this account and its trips.";
+
 export const NO_PHONE =
   "Not added yet. We ask when you first book. Your host uses this if you can't find the place.";

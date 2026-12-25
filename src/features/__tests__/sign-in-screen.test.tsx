@@ -10,6 +10,7 @@ import {
   fetchFirstName,
   saveFirstName,
   sendCode,
+  signInAsGuest,
   signInWithPassword,
   verifyCode,
 } from '../account/api';
@@ -17,6 +18,7 @@ import { SignInScreen } from '../account/sign-in-screen';
 
 jest.mock('../account/api', () => ({
   sendCode: jest.fn(),
+  signInAsGuest: jest.fn(),
   verifyCode: jest.fn(),
   signInWithPassword: jest.fn(),
   fetchFirstName: jest.fn(),
@@ -261,4 +263,34 @@ it('in the demo, says no real email was sent and opens the test inbox', async ()
 it('with a real server, the test inbox is never mentioned', async () => {
   await reachCodeStep();
   expect(screen.queryByText(/test inbox/)).toBeNull();
+});
+
+describe('the online demo', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_ONLINE_DEMO = 'true';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_ONLINE_DEMO;
+  });
+
+  it('lets a visitor in as a guest, with no email to give', async () => {
+    jest.mocked(signInAsGuest).mockResolvedValue('guest-1');
+    await render(<SignInScreen />, { wrapper: wrap });
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try it as a guest' }));
+    await waitFor(() => expect(finishSignIn).toHaveBeenCalledTimes(1));
+  });
+
+  it('says so when it does not work, and stays open', async () => {
+    jest.mocked(signInAsGuest).mockRejectedValue({ code: 'anonymous_provider_disabled' });
+    await render(<SignInScreen />, { wrapper: wrap });
+    await fireEvent.press(screen.getByRole('button', { name: 'Try it as a guest' }));
+    expect(await screen.findByText(/Signing in isn't working right now/)).toBeTruthy();
+    expect(finishSignIn).not.toHaveBeenCalled();
+  });
+});
+
+it('everywhere else, nobody is offered a guest account', async () => {
+  await render(<SignInScreen />, { wrapper: wrap });
+  expect(screen.queryByRole('button', { name: 'Try it as a guest' })).toBeNull();
 });

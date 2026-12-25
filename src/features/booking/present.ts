@@ -25,6 +25,8 @@ export function checkPhone(text: string): Checked {
 
 export const PHONE_WHY = "Your host uses this if you can't find the place.";
 
+export const PHONE_IN_DEMO = 'This is a demo, so a made-up number is fine, such as 0801 234 5678.';
+
 export type BookingSnapshot = {
   status: 'held' | 'confirmed' | 'completed' | 'expired' | 'cancelled';
   hold_expires_at: string;

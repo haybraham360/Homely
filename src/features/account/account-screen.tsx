@@ -26,6 +26,7 @@ import { useAnnounce } from '@/ui/use-announce';
 import {
   checkLastName,
   DELETE_CONFIRM,
+  GUEST_NO_EMAIL,
   deleteWords,
   detailsWords,
   nameSaveWords,
@@ -208,7 +209,13 @@ function SignedIn({ session }: { session: Session }) {
         <Text variant="heading" accessibilityRole="header">
           Email
         </Text>
-        <Text variant="body">{session.user.email}</Text>
+        {session.user.is_anonymous ? (
+          <Text variant="body" color="soft">
+            {GUEST_NO_EMAIL}
+          </Text>
+        ) : (
+          <Text variant="body">{session.user.email}</Text>
+        )}
       </View>
 
       {profile.data ? (

@@ -82,6 +82,7 @@
     "import:stays": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-stays.mts",
     "seed": "node scripts/seed.mts",
     "setup:project": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/setup-project.mts",
+    "online:demo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/online-demo.mts",
     "reviewer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/reviewer.mts",
     "check:launch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-launch.mts",
     "evals": "deno run --config supabase/functions/search/deno.json --env-file=supabase/functions/.env --allow-env=ANTHROPIC_* --allow-read=data,evals --allow-net=api.anthropic.com scripts/run-evals.ts",

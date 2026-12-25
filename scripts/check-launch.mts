@@ -8,7 +8,7 @@ import type { Database } from '../src/lib/database.types.ts';
 import { todayInLagos } from '../supabase/functions/_shared/dates.ts';
 import { forYou, launchLines, type Project } from './launch-checks.ts';
 import { checkTarget } from './stays-file.ts';
-import { target } from './target.mts';
+import { anonymousSignIns, target } from './target.mts';
 
 const FUNCTIONS = [
   'search',
@@ -38,10 +38,25 @@ async function missing(url: string): Promise<string[]> {
   return answers.filter((name) => name !== null);
 }
 
+/** demo-pay says 404 wherever pretend payments are off. No answer at all is not a no. */
+async function takesDemoPayments(url: string): Promise<boolean> {
+  const answer = await fetch(`${url}/functions/v1/demo-pay`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+  if (!answer) throw new Error('The demo-pay function did not answer. Try again.');
+  await answer.body?.cancel();
+  return answer.status !== 404;
+}
+
 async function look(url: string, key: string): Promise<Project> {
   const db = createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const [demoPayments, demoGuests] = await Promise.all([
+    takesDemoPayments(url),
+    anonymousSignIns(url, key),
+  ]);
   const [settings, stays, places, tags, events, roles, phones, taxes, functionsMissing] =
     await Promise.all([
       db.from('app_settings').select('allow_sample_listings, bookings_enabled').single(),
@@ -67,6 +82,8 @@ async function look(url: string, key: string): Promise<Project> {
     allowSamples: settings.data!.allow_sample_listings,
     bookingsEnabled: settings.data!.bookings_enabled,
     sampleStays: stays.data!.filter((s) => s.is_sample).length,
+    demoPayments,
+    demoGuests,
     publishedStays: stays.data!.filter((s) => s.status === 'published' && !s.is_sample).length,
     missingLists:
       read<{ slug: string }>('places.json').filter((p) => !placeSlugs.has(p.slug)).length +

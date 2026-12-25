@@ -34,6 +34,16 @@ export async function signInWithPassword(email: string, password: string): Promi
   return data.user.id;
 }
 
+/** Only in the online demo: a new account with no email, so visitors never share one (docs/13). */
+export async function signInAsGuest(): Promise<string> {
+  const { data, error } = await supabase.auth.signInAnonymously({
+    options: { data: { first_name: 'Guest' } },
+  });
+  if (error) throw error;
+  if (!data.user) throw new Error('no_user');
+  return data.user.id;
+}
+
 export async function fetchFirstName(userId: string): Promise<string> {
   const { data, error } = await supabase
     .from('profiles')

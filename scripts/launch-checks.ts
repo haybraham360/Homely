@@ -4,6 +4,9 @@ export type Project = {
   allowSamples: boolean;
   bookingsEnabled: boolean;
   sampleStays: number;
+  /** Left over from an online demo (docs/13). */
+  demoPayments: boolean;
+  demoGuests: boolean;
   publishedStays: number;
   /** How many of our places, tags and holidays are missing from the project. */
   missingLists: number;
@@ -29,6 +32,12 @@ export function launchLines(p: Project, today: string): Line[] {
       p.sampleStays === 0,
       'No sample stays',
       `${p.sampleStays} sample stays are in this project`,
+    ),
+    line(!p.demoPayments, 'Payments are real', 'Pretend payments are turned ON (DEMO_PAYMENTS)'),
+    line(
+      !p.demoGuests,
+      'Everyone signs in with an email',
+      'Anonymous sign-ins are turned ON (Supabase, Authentication, Sign In / Providers)',
     ),
     line(
       p.publishedStays > 0,

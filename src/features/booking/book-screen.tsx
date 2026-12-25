@@ -14,6 +14,7 @@ import { useQuote, useRefundRules, useStay } from '@/features/stay/hooks';
 import { StayError, type QuoteErrorCode } from '@/features/stay/api';
 import { quoteNote, refundLines, type StayFacts } from '@/features/stay/present';
 import { formatDateRange, isIsoDate, todayInLagos, type IsoDate } from '@/lib/dates';
+import { isOnlineDemo } from '@/lib/online-demo';
 import { space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
@@ -34,6 +35,7 @@ import {
   bookErrorWords,
   checkPhone,
   payLabel,
+  PHONE_IN_DEMO,
   PHONE_WHY,
   priceLines,
   type BookErrorCode,
@@ -273,7 +275,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
             <Field
               ref={phoneField}
               label="Phone number"
-              hint={PHONE_WHY}
+              hint={isOnlineDemo() ? PHONE_IN_DEMO : PHONE_WHY}
               value={phone}
               onChangeText={setPhone}
               error={phoneError}

@@ -248,3 +248,12 @@ describe('help, terms and privacy', () => {
     expect(await screen.findByText(/Our number is \+2348012345678\./)).toBeOnTheScreen();
   });
 });
+
+it('a guest of the online demo is told what signing out does', async () => {
+  jest.mocked(useSession).mockReturnValue({
+    ready: true,
+    session: { user: { id: 'user-1', email: '', is_anonymous: true } },
+  } as unknown as ReturnType<typeof useSession>);
+  await render(wrap(<AccountScreen />));
+  expect(screen.getByText(/signing out ends this account/)).toBeOnTheScreen();
+});
