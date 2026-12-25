@@ -295,6 +295,75 @@ export type Database = {
           },
         ];
       };
+      demo_payments: {
+        Row: {
+          amount_kobo: number;
+          callback_url: string;
+          created_at: string;
+          id: number;
+          reference: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_kobo: number;
+          callback_url: string;
+          created_at?: string;
+          id?: never;
+          reference: string;
+          status?: string;
+        };
+        Update: {
+          amount_kobo?: number;
+          callback_url?: string;
+          created_at?: string;
+          id?: never;
+          reference?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'demo_payments_reference_fkey';
+            columns: ['reference'];
+            isOneToOne: true;
+            referencedRelation: 'payments';
+            referencedColumns: ['reference'];
+          },
+        ];
+      };
+      demo_refunds: {
+        Row: {
+          amount_kobo: number;
+          created_at: string;
+          id: number;
+          note: string;
+          reference: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_kobo: number;
+          created_at?: string;
+          id?: never;
+          note: string;
+          reference: string;
+        };
+        Update: {
+          amount_kobo?: number;
+          created_at?: string;
+          id?: never;
+          note?: string;
+          reference?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'demo_refunds_reference_fkey';
+            columns: ['reference'];
+            isOneToOne: false;
+            referencedRelation: 'demo_payments';
+            referencedColumns: ['reference'];
+          },
+        ];
+      };
       listing_blocks: {
         Row: {
           blocked: unknown;
@@ -1288,6 +1357,7 @@ export type Database = {
       };
     };
     Functions: {
+      answer_demo_payment: { Args: { p_paid: boolean; p_reference: string }; Returns: string };
       block_dates: {
         Args: { p_from: string; p_listing: string; p_note?: string; p_to: string };
         Returns: string;
@@ -1524,6 +1594,10 @@ export type Database = {
         }[];
       };
       refund_completed_stay: { Args: { p_amount_kobo: number; p_code: string }; Returns: string };
+      refund_demo_payment: {
+        Args: { p_amount_kobo: number; p_note: string; p_reference: string };
+        Returns: number;
+      };
       refund_rules: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1618,6 +1692,10 @@ export type Database = {
       };
       settle_refund_by_hand: { Args: { p_refund: string; p_transfer: string }; Returns: undefined };
       start_conversation: { Args: { p_listing: string }; Returns: string };
+      start_demo_payment: {
+        Args: { p_amount_kobo: number; p_callback_url: string; p_reference: string };
+        Returns: undefined;
+      };
       start_payment: {
         Args: { p_booking: string; p_guest: string; p_reference: string };
         Returns: number;

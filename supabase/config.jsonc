@@ -490,6 +490,11 @@
     "jobs": {
       "verify_jwt": false,
       "import_map": "./functions/jobs/deno.json"
+    },
+    // The online demo's pretend payment page. Answers 404 unless DEMO_PAYMENTS is on (docs/13).
+    "demo-pay": {
+      "verify_jwt": false,
+      "import_map": "./functions/demo-pay/deno.json"
     }
   },
 

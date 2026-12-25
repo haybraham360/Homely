@@ -38,7 +38,7 @@ const HERE = {
   SUPABASE_URL: 'http://kong:8000',
 };
 function demo(change: Record<string, string | null>): string {
-  const names = [...Object.keys(HERE), 'ALLOW_LIVE_PAYMENTS'];
+  const names = [...new Set([...Object.keys(HERE), 'ALLOW_LIVE_PAYMENTS', ...Object.keys(change)])];
   const before = names.map((n) => [n, Deno.env.get(n)] as const);
   for (const [n, v] of Object.entries({ ...HERE, ...change })) v === null ? Deno.env.delete(n) : Deno.env.set(n, v);
   try {
@@ -66,4 +66,27 @@ Deno.test('and nowhere else: any sign of a real project stops payments', () => {
 
 Deno.test('without it, an ordinary test key talks to Paystack', () => {
   assertEquals(demo({ PAYSTACK_SECRET_KEY: 'sk_test_abc', PAYSTACK_DEMO_URL: null }), 'real');
+});
+
+const ONLINE = {
+  PAYSTACK_DEMO_URL: null,
+  DEMO_PAYMENTS: 'true',
+  WEB_APP_URL: 'https://homely.example',
+  SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
+  SUPABASE_SECRET_KEY: 'sb_secret_test',
+};
+
+Deno.test('the online demo pretends to take payments only when every setting says so', () => {
+  assertEquals(demo(ONLINE), 'demo');
+  assertEquals(demo({ ...ONLINE, DEMO_PAYMENTS: null }), 'refused');
+  assertEquals(demo({ ...ONLINE, DEMO_PAYMENTS: 'yes' }), 'refused');
+  assertEquals(demo({ ...ONLINE, WEB_APP_URL: null }), 'refused');
+  assertEquals(demo({ ...ONLINE, WEB_APP_URL: 'http://homely.example' }), 'refused');
+  assertEquals(demo({ ...ONLINE, ALLOW_LIVE_PAYMENTS: 'true' }), 'refused');
+  assertEquals(demo({ ...ONLINE, PAYSTACK_DEMO_URL: HERE.PAYSTACK_DEMO_URL }), 'refused');
+});
+
+Deno.test('a real Paystack key and pretend payments never mix', () => {
+  assertEquals(demo({ ...ONLINE, PAYSTACK_SECRET_KEY: 'sk_test_abc' }), 'refused');
+  assertEquals(demo({ ...ONLINE, PAYSTACK_SECRET_KEY: 'sk_live_abc', ALLOW_LIVE_PAYMENTS: 'true' }), 'refused');
 });

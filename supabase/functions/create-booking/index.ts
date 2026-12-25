@@ -2,7 +2,7 @@
 // verify_jwt is off (supabase/config.jsonc), as for delete-account: handler.ts checks the
 // publishable key and reads the person from their session itself. Secrets never leave the server.
 import { createClient } from '@supabase/supabase-js';
-import { paystackDeps, paystackSecret } from '../_shared/paystack-env.ts';
+import { onlineDemo, paystackDeps, paystackSecret } from '../_shared/paystack-env.ts';
 import { initialize } from '../_shared/paystack.ts';
 import { keys } from '../_shared/supabase-keys.ts';
 import { forWebApp } from '../_shared/web-app.ts';
@@ -38,12 +38,24 @@ function refusalOr(error: { message: string }, what: string): Error {
   return REFUSALS.has(error.message) ? new BookingRefusal(error.message) : new Error(`${what} failed`);
 }
 
+function pretending(): boolean {
+  try {
+    return onlineDemo() !== null;
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(
   forWebApp(createHandler({
     publishableKeys,
     readUser: async (token) => {
       const { data, error } = await admin.auth.getUser(token);
-      return error || !data.user ? null : { id: data.user.id, email: data.user.email ?? null };
+      if (error || !data.user) return null;
+      const { id, email, is_anonymous } = data.user;
+      // Guests of the online demo have no email. Paystack never hears of them, so any will do.
+      const standIn = is_anonymous && pretending() ? `${id}@guest.homely.test` : null;
+      return { id, email: email || standIn };
     },
     hitRateLimit: async (bucket, windowSeconds, max) => {
       const { data, error } = await admin.rpc('hit_rate_limit', {

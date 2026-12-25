@@ -11,7 +11,7 @@ export type PaystackDeps = {
   fetch: typeof fetch;
   /** Every call is given up on after this long. */
   timeoutMs: number;
-  /** `npm run demo` only: its payment page is on the home network, so it isn't https. */
+  /** Pretend payments only: with `npm run demo` the page is on the home network, so it isn't https. */
   demo?: boolean;
 };
 
@@ -95,7 +95,7 @@ export async function initialize(deps: PaystackDeps, input: StartInput): Promise
   const body = record(r.body);
   if (r.httpStatus !== 200 || body?.status !== true) throw new PaystackError('refused');
   const url = record(body.data)?.authorization_url;
-  if (typeof url !== 'string' || !url.startsWith(deps.demo ? 'http://' : 'https://')) throw new PaystackError('bad_reply');
+  if (typeof url !== 'string' || !(deps.demo ? /^https?:\/\// : /^https:\/\//).test(url)) throw new PaystackError('bad_reply');
   return { authorizationUrl: url };
 }
 
