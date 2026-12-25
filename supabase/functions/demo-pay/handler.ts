@@ -7,7 +7,7 @@ export type PretendPayment = { status: string; amountKobo: number; callbackUrl: 
 
 export type DemoPayDeps = {
   publishableKeys: string[];
-  /** Whether this project takes pretend payments. */
+  /** Whether this project takes pretend payments. Throws when its settings contradict each other. */
   on: () => boolean;
   read: (reference: string) => Promise<PretendPayment | null>;
   answer: (reference: string, paid: boolean) => Promise<void>;
@@ -30,7 +30,11 @@ const error = (status: number, code: string) => reply(status, { error: { code } 
 export function createHandler(deps: DemoPayDeps) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') return error(405, 'invalid_request');
-    if (!deps.on()) return error(404, 'demo_off');
+    try {
+      if (!deps.on()) return error(404, 'demo_off');
+    } catch {
+      return error(503, 'unavailable');
+    }
     const apikey = req.headers.get('apikey') ?? '';
     if (!apikey || !deps.publishableKeys.includes(apikey)) return error(401, 'invalid_request');
     const parsed = Input.safeParse(await req.json().catch(() => null));

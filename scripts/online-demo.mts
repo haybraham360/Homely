@@ -16,6 +16,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/database.types.ts';
 import {
   functionSettings,
+  isMarkedDemo,
   pickKeys,
   pickProject,
   vaultSql,
@@ -49,7 +50,7 @@ function run(what: string, args: string[]): void {
   }
 }
 
-async function contents(url: string, key: string): Promise<Contents> {
+async function contents(url: string, key: string): Promise<Omit<Contents, 'markedDemo'>> {
   const answer = await fetch(`${url}/rest/v1/`, {
     headers: { apikey: key },
     signal: AbortSignal.timeout(20_000),
@@ -89,7 +90,8 @@ async function main() {
   const keys = pickKeys(ask('the project’s keys', ['projects', 'api-keys', there, '--reveal']));
   const url = `https://${ref}.supabase.co`;
   console.log(`HOSTED project "${name}" (${ref}), for the website ${web}`);
-  const problem = whyNot(await contents(url, keys.secret));
+  const markedDemo = isMarkedDemo(ask('its settings', ['secrets', 'list', there]));
+  const problem = whyNot({ ...(await contents(url, keys.secret)), markedDemo });
   if (problem) throw new Error(problem);
   if (!values.yes) {
     console.log(

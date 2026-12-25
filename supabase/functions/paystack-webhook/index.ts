@@ -1,7 +1,7 @@
 // The paystack-webhook Edge Function: real connections for handler.ts.
 // verify_jwt is off: Paystack has no Supabase key. The signature on the raw body is the check.
 import { createClient } from '@supabase/supabase-js';
-import { paystackSecret } from '../_shared/paystack-env.ts';
+import { onlineDemo, paystackSecret } from '../_shared/paystack-env.ts';
 import { liveRefundEvent } from '../_shared/refunds-live.ts';
 import { liveSettle } from '../_shared/settle-live.ts';
 import { keys } from '../_shared/supabase-keys.ts';
@@ -24,7 +24,8 @@ Deno.serve(
   createHandler({
     secret: () => {
       try {
-        return paystackSecret();
+        // In the online demo anyone can read the pretend key, and nothing is ever sent here.
+        return onlineDemo() ? null : paystackSecret();
       } catch {
         return null;
       }

@@ -47,6 +47,8 @@ export type Contents = {
   tables: string[];
   people: number;
   realStays: number;
+  /** Its functions were already told to pretend: only an earlier run of this does that. */
+  markedDemo: boolean;
 };
 
 /** Null when it is safe to load the demo: an empty project, or one that is already the demo. */
@@ -55,10 +57,19 @@ export function whyNot(c: Contents): string | null {
   if (!ours && (c.tables.length > 0 || c.people > 0)) {
     return 'That project already holds something else. Make a new, empty one for the demo.';
   }
+  // A real project looks just like this before its first stays are loaded.
+  if (ours && !c.markedDemo) {
+    return 'That project is a Homely project, but not the demo. Make a new, empty one for the demo.';
+  }
   if (c.realStays > 0) {
     return `That project has ${c.realStays} stays that aren't samples, so it isn't a demo.`;
   }
   return null;
+}
+
+/** Whether the functions' settings, listed by name, say this is already the demo. */
+export function isMarkedDemo(settings: unknown): boolean {
+  return /"DEMO_PAYMENTS"/.test(JSON.stringify(settings) ?? '');
 }
 
 /** What the server functions are told. The Paystack key is a made-up word, not a key. */

@@ -1711,6 +1711,7 @@ export type Database = {
       };
       tax_rate_bps: { Args: { p_area: string }; Returns: number };
       tell_operators: { Args: { p_counts: Json }; Returns: undefined };
+      tidy_demo_guests: { Args: Record<PropertyKey, never>; Returns: number };
       unavailable_nights: {
         Args: { p_from: string; p_listing: string; p_to: string };
         Returns: {

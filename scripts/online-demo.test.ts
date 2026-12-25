@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   functionSettings,
+  isMarkedDemo,
   pickKeys,
   pickProject,
   vaultSql,
@@ -48,13 +49,21 @@ it('wants a plain https address for the web version', () => {
 });
 
 it('loads only into an empty project or the demo itself', () => {
-  expect(whyNot({ tables: [], people: 0, realStays: 0 })).toBeNull();
-  expect(whyNot({ tables: ['listings', 'app_settings'], people: 9, realStays: 0 })).toBeNull();
-  expect(whyNot({ tables: ['orders'], people: 0, realStays: 0 })).toMatch(/something else/);
-  expect(whyNot({ tables: [], people: 2, realStays: 0 })).toMatch(/something else/);
-  expect(whyNot({ tables: ['listings', 'app_settings'], people: 9, realStays: 1 })).toMatch(
-    /aren't samples/,
-  );
+  const empty = { tables: [], people: 0, realStays: 0, markedDemo: false };
+  const homely = { ...empty, tables: ['listings', 'app_settings'], people: 9 };
+  expect(whyNot(empty)).toBeNull();
+  expect(whyNot({ ...homely, markedDemo: true })).toBeNull();
+  expect(whyNot({ ...empty, tables: ['orders'] })).toMatch(/something else/);
+  expect(whyNot({ ...empty, people: 2 })).toMatch(/something else/);
+  expect(whyNot({ ...homely, markedDemo: true, realStays: 1 })).toMatch(/aren't samples/);
+  // A real Homely project before its first stays are loaded.
+  expect(whyNot(homely)).toMatch(/not the demo/);
+});
+
+it('knows the demo by the setting only this command makes', () => {
+  expect(isMarkedDemo([{ name: 'DEMO_PAYMENTS', value: 'a1b2' }])).toBe(true);
+  expect(isMarkedDemo([{ name: 'PAYSTACK_SECRET_KEY', value: 'a1b2' }])).toBe(false);
+  expect(isMarkedDemo([])).toBe(false);
 });
 
 it('never turns live payments on, and writes only plain values to the vault', () => {

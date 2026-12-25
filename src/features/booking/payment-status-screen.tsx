@@ -13,6 +13,7 @@ import { PushOffer } from '@/features/notifications/push-offer';
 import { tripKeys } from '@/features/trips/keys';
 import { formatDateRange, todayInLagos } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
+import { isOnlineDemo } from '@/lib/online-demo';
 import { colors, space } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/empty-state';
@@ -33,6 +34,7 @@ import {
   bookErrorWords,
   holdLine,
   holdMinutesLeft,
+  payHint,
   paymentState,
   statusWords,
   type BookErrorCode,
@@ -240,7 +242,9 @@ function Status({ id, userId }: { id: string; userId: string }) {
         {checking && asking ? (
           <View style={styles.row}>
             <ActivityIndicator color={colors.indigo} accessibilityLabel="Checking" />
-            <Text color="soft">Checking with Paystack</Text>
+            <Text color="soft">
+              {isOnlineDemo() ? 'Checking your payment' : 'Checking with Paystack'}
+            </Text>
           </View>
         ) : null}
         <Text>{words.body}</Text>
@@ -280,7 +284,7 @@ function Status({ id, userId }: { id: string; userId: string }) {
                 label="Try again"
                 onPress={() => tryAgain(b)}
                 loading={retry.isPending}
-                hint="Opens Paystack to pay for the same dates"
+                hint={`${payHint()} for the same dates`}
                 fullWidth
               />
             ) : null}

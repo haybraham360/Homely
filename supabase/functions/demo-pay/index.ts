@@ -13,13 +13,7 @@ const db = demoDatabase();
 Deno.serve(
   forWebApp(createHandler({
     publishableKeys,
-    on: () => {
-      try {
-        return onlineDemo() !== null;
-      } catch {
-        return false;
-      }
-    },
+    on: () => onlineDemo() !== null,
     read: async (reference) => {
       const { data, error } = await db.from('demo_payments')
         .select('status, amount_kobo, callback_url').eq('reference', reference).maybeSingle();

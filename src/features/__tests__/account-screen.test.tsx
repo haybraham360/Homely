@@ -256,4 +256,9 @@ it('a guest of the online demo is told what signing out does', async () => {
   } as unknown as ReturnType<typeof useSession>);
   await render(wrap(<AccountScreen />));
   expect(screen.getByText(/signing out ends this account/)).toBeOnTheScreen();
+  // Unlike everyone else, a guest can't sign back in, so one tap must not be enough.
+  const asked = answerAlert('Stay signed in');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+  expect(asked.mock.calls[0]![1]).toMatch(/can't sign back in/);
+  expect(signOut).not.toHaveBeenCalled();
 });

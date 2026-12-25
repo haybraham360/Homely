@@ -49,7 +49,10 @@ export function nameSaveWords(offline: boolean): string {
 
 /** A guest of the online demo has no email to sign in with again. */
 export const GUEST_NO_EMAIL =
-  "None. You're trying Homely as a guest, so signing out ends this account and its trips.";
+  "None. You're trying Homely as a guest, so signing out ends this account and its trips. Guest accounts are removed after two days.";
+
+export const GUEST_SIGN_OUT =
+  "You're a guest, so you can't sign back in to this account or see its trips again.";
 
 export const NO_PHONE =
   "Not added yet. We ask when you first book. Your host uses this if you can't find the place.";

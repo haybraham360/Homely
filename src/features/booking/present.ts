@@ -1,13 +1,19 @@
 // Rules and wording for check-and-pay and payment status (docs/07, docs/08; words from docs/06).
 // Money is only shown here, never worked out: totals come from quote_booking() and the booking row.
 import { formatNaira } from '@/lib/money';
+import { isOnlineDemo } from '@/lib/online-demo';
 
 import { TAKEN_NOTE } from '../stay/present';
 
 type Checked = { ok: true; value: string } | { ok: false; error: string };
 
 export function payLabel(totalKobo: number): string {
-  return `Pay ${formatNaira(totalKobo)} with Paystack`;
+  return `Pay ${formatNaira(totalKobo)} ${isOnlineDemo() ? '(pretend)' : 'with Paystack'}`;
+}
+
+/** What screen readers say the pay button does. */
+export function payHint(): string {
+  return isOnlineDemo() ? 'Opens a pretend payment page' : 'Opens Paystack to pay';
 }
 
 /**

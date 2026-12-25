@@ -75,6 +75,14 @@ it('where the demo is off there is nothing to pay', async () => {
   expect(await screen.findByText('Nothing to pay here')).toBeTruthy();
 });
 
+it('a payment that has gone by the time it is answered offers a way out too', async () => {
+  answer(200, page('abandoned'));
+  await open();
+  answer(404, { error: { code: 'not_found' } });
+  await fireEvent.press(await screen.findByRole('button', { name: /^Pay / }));
+  expect(await screen.findByRole('button', { name: 'Go to Trips' })).toBeTruthy();
+});
+
 it('a server fault can be tried again', async () => {
   answer(503, {});
   await open();

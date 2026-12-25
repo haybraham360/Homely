@@ -43,6 +43,9 @@ See docs/08. Returns 200 once the event is handled or was already handled, 401 f
 ## payment-return
 Sends the browser to `homely://trip/{booking_id}?from=payment` with a redirect and a one-line text fallback (no HTML page on Supabase's default domain, docs/13). It changes nothing. `verify_jwt` off.
 
+## demo-pay
+The online demo only; answers `demo_off` everywhere else (docs/13). **In:** `{ reference, answer? }`, where `answer` is `yes` or `no`; without it, only looks. A payment can be answered for a day. **Out:** `{ status, amount_kobo, callback_url }`. It confirms nothing. `verify_jwt` off; it checks the publishable key.
+
 ## cancel-booking
 **In:** `{ booking_id, preview: true }`, or `{ booking_id, preview: false, expected_refund_kobo }` to cancel. If the refund is no longer the one shown, `refund_changed` and nothing is cancelled. With `preview`, return the refund without cancelling. Put that calculation in one SQL function that `cancel_booking()` also uses, so the two can't disagree.
 Only the guest or an operator. Rate limit: 30 per hour per person.

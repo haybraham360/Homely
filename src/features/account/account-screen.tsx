@@ -27,6 +27,7 @@ import {
   checkLastName,
   DELETE_CONFIRM,
   GUEST_NO_EMAIL,
+  GUEST_SIGN_OUT,
   deleteWords,
   detailsWords,
   nameSaveWords,
@@ -93,16 +94,18 @@ function Help() {
   );
 }
 
-/** Asks first when signing out would delete messages that haven't been sent. */
-function useSignOutPress(signOutNow: () => void) {
+/** Asks first when signing out would lose something: unsent messages, or a guest's whole account. */
+function useSignOutPress(signOutNow: () => void, guest = false) {
   const waiting = useUnsent().length;
   return () => {
-    if (waiting === 0) return signOutNow();
-    Alert.alert(
-      'Sign out and delete unsent messages?',
+    if (waiting === 0 && !guest) return signOutNow();
+    const unsent =
       waiting === 1
         ? "1 message hasn't been sent yet. Signing out deletes it."
-        : `${waiting} messages haven't been sent yet. Signing out deletes them.`,
+        : `${waiting} messages haven't been sent yet. Signing out deletes them.`;
+    Alert.alert(
+      guest ? 'Sign out and lose this account?' : 'Sign out and delete unsent messages?',
+      [guest ? GUEST_SIGN_OUT : '', waiting > 0 ? unsent : ''].filter(Boolean).join(' '),
       [
         { text: 'Stay signed in', style: 'cancel' },
         { text: 'Sign out', style: 'destructive', onPress: signOutNow },
@@ -155,7 +158,7 @@ function SignedIn({ session }: { session: Session }) {
     networkMode: 'always',
     onSuccess: () => forgetThisPhone(queryClient),
   });
-  const pressSignOut = useSignOutPress(() => leave.mutate());
+  const pressSignOut = useSignOutPress(() => leave.mutate(), session.user.is_anonymous);
   const remove = useMutation({
     mutationFn: () => deleteAccount(),
     networkMode: 'always',
@@ -237,6 +240,7 @@ function SignedIn({ session }: { session: Session }) {
         label="Sign out"
         variant="quiet"
         icon="log-out"
+        hint={session.user.is_anonymous ? 'Asks you to confirm first' : undefined}
         loading={leave.isPending}
         disabled={remove.isPending}
         onPress={pressSignOut}

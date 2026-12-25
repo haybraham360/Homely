@@ -93,6 +93,14 @@ export function passwordWords(error: unknown): string {
     : signInWords(known);
 }
 
+/** A guest of the online demo has no code or email to be told about. */
+export function guestWords(error: unknown): string {
+  const known = signInErrorCode(error);
+  return known === 'too_many'
+    ? 'Too many people have tried this from your network. Try again in an hour.'
+    : signInWords(known);
+}
+
 /** Seconds until another code may be sent. */
 export function resendWait(sentAt: number | null, now: number): number {
   if (sentAt === null) return 0;

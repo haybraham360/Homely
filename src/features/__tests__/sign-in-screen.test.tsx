@@ -281,6 +281,13 @@ describe('the online demo', () => {
     await waitFor(() => expect(finishSignIn).toHaveBeenCalledTimes(1));
   });
 
+  it('a busy network hears nothing about codes or emails', async () => {
+    jest.mocked(signInAsGuest).mockRejectedValue({ code: 'over_request_rate_limit' });
+    await render(<SignInScreen />, { wrapper: wrap });
+    await fireEvent.press(screen.getByRole('button', { name: 'Try it as a guest' }));
+    expect(await screen.findByText(/from your network. Try again in an hour/)).toBeTruthy();
+  });
+
   it('says so when it does not work, and stays open', async () => {
     jest.mocked(signInAsGuest).mockRejectedValue({ code: 'anonymous_provider_disabled' });
     await render(<SignInScreen />, { wrapper: wrap });

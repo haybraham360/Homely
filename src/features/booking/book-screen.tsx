@@ -34,6 +34,7 @@ import { openPayPage } from './open-pay-page';
 import {
   bookErrorWords,
   checkPhone,
+  payHint,
   payLabel,
   PHONE_IN_DEMO,
   PHONE_WHY,
@@ -296,7 +297,10 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
         ) : null}
 
         {blocked ? null : (
-          <Text color="soft">When you tap pay, we hold these dates for you while you pay.</Text>
+          <Text color="soft">
+            {isOnlineDemo() ? 'This is a demo, so no real money moves. ' : ''}When you tap pay, we
+            hold these dates for you while you pay.
+          </Text>
         )}
         {blocked ? null : (
           <Button
@@ -304,7 +308,7 @@ function CheckAndPay({ id, checkIn, checkOut, guests, userId }: Props) {
             onPress={() => onPay(total)}
             loading={pay.isPending}
             disabled={quote.isFetching}
-            hint="Opens Paystack to pay"
+            hint={payHint()}
             fullWidth
           />
         )}

@@ -44,6 +44,13 @@ Deno.test('where the demo is off it does nothing at all', async () => {
   assertEquals([status, body.error.code, answers.length], [404, 'demo_off', 0]);
 });
 
+Deno.test('settings that contradict each other are a fault, not "off", so the launch check sees them', async () => {
+  const on = () => {
+    throw new Error('refused');
+  };
+  assertEquals((await ask({ reference: REF, answer: 'yes' }, { on })).status, 503);
+});
+
 Deno.test('a wrong key, a wrong reference and an odd answer are refused', async () => {
   assertEquals((await ask({ reference: REF }, {}, { apikey: 'nope' })).status, 401);
   assertEquals((await ask({ reference: 'homely-1' })).status, 400);

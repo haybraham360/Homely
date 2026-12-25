@@ -166,6 +166,7 @@ You can sign in with any email address. No real email is sent: the code shows up
 | `npm run seed`                                       | Puts the sample stays back                                 |
 | `npm test`                                           | Runs the app's tests                                       |
 | `npm run check`                                      | Runs every check. Do this before sharing a change          |
+| `npm run online:demo`                                | Puts the demo online ([guide](docs/online-demo.md))        |
 | `npm run import:stays -- --file stays.csv --dry-run` | Checks a spreadsheet of real stays without saving anything |
 
 ## Find your way around

@@ -27,6 +27,9 @@ function snap(over: Partial<BookingSnapshot> = {}): BookingSnapshot {
 describe('payLabel', () => {
   it('names the amount and Paystack, as docs/06 says', () => {
     expect(payLabel(31_350_000)).toBe('Pay ₦313,500 with Paystack');
+    process.env.EXPO_PUBLIC_ONLINE_DEMO = 'true';
+    expect(payLabel(31_350_000)).toBe('Pay ₦313,500 (pretend)');
+    delete process.env.EXPO_PUBLIC_ONLINE_DEMO;
   });
 });
 

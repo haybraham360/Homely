@@ -45,7 +45,8 @@ export function PretendPaymentScreen() {
   useAnnounce(refused ? REFUSED : undefined);
 
   const code = payment.error instanceof PretendError ? payment.error.code : null;
-  if (reference === '' || code === 'not_found') {
+  const gone = answer.error instanceof PretendError && answer.error.code === 'not_found';
+  if (reference === '' || code === 'not_found' || gone) {
     return (
       <Screen>
         <EmptyState

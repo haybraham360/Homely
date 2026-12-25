@@ -42,6 +42,14 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **25 December 2026 (owner): the online demo uses pretend payments, and Paystack is not needed.** Signing up with Paystack wasn't working out, and this is a portfolio project. How it is kept away from real money:
+  - It runs in a hosted project of its own, which is not production. `allow_sample_listings` is on there and stays off in production.
+  - Our own functions answer in Paystack's place (`_shared/demo-paystack.ts`), and only when `DEMO_PAYMENTS` is "true", the Paystack key is the made-up demo one, live payments are off and `WEB_APP_URL` is set. Any other mix stops payments. The database also refuses a pretend payment for a stay that isn't a sample.
+  - A booking is still confirmed only by `confirm_payment()` after the payment is read back.
+  - The payment page is part of the web app (`/pretend-payment`), as Supabase won't show web pages from functions on its own address. It goes by the payment's random reference, as Paystack's page does (`demo-pay` function).
+- **25 December 2026: visitors to the online demo are guests with an account each.** Supabase's own email reaches only team members, and one shared account would show visitors each other's phone numbers and messages. So the demo uses Supabase's anonymous sign-in, with the first name "Guest". It is off in `supabase/config.jsonc`, and `npm run check:launch` warns if it, or pretend payments, are on.
+- **25 December 2026 (online demo reviews): what was fixed.** The setup command refuses a Homely project that isn't already marked as the demo, because a real one looks the same before its first stays. The Paystack webhook is closed in the demo, as its key is public. A guest can book at most 3 stays, a payment page works for a day, and `tidy_demo_guests()` removes guests and all they left after two days. It does nothing where sample stays are off, and skips anyone with a real stay or payment. Accepted: a determined person could still fill the calendar with many guest accounts; it empties again after two days, and Supabase limits new guests per address.
+- **25 December 2026: the website's rules are in `vercel.json`**: only our own scripts run, only our Supabase and the map's pictures are reached, and nobody may show the site inside another.
 - **24 December 2026 (owner): there is a web version, which Android can install to the home screen.** It is the same app, so a visitor can try it from a link with no store account. Choices made for it:
   - `output: "single"`: one page that draws itself in the browser. Hosting must send unknown addresses such as `/trip/ID` to `index.html`.
   - Maps use `leaflet` with OpenStreetMap pictures, because `react-native-maps` can't draw in a browser and Google's web map needs a billing account. Its credit line must stay visible, and its free pictures are for light use only.

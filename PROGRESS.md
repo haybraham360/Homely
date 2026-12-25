@@ -22,7 +22,7 @@ Updated at the end of every working session. Keep it short.
 
 ## Carry forward
 
-- **Web version (24 Dec):** works on the owner's computer from search to booking, paying (pretend) and cancelling, and Chrome says it can be installed. Not online yet. To go online it needs a free Supabase project, Paystack test keys, `WEB_APP_URL` set, hosting that sends unknown addresses to `index.html`, and a way for visitors to sign in, as Supabase's own email reaches only team members.
+- **Online demo (25 Dec):** built, and walked through in Chrome on the owner's computer with the website's real security headers: guest sign-in, booking, a refused card, paying, Back, cancelling with a refund, deleting the account. Not online yet: it needs the owner's Supabase sign-in, a Vercel project and their go-ahead (docs/online-demo.md). `npm run online:demo` has not yet run against a hosted project.
 - `npm run test:db` counts rows, so bookings made in the demo make some tests fail. Run it on a fresh database (`npm run db:reset`, then `npm run seed`; this deletes demo bookings).
 - Account tab parts that come later: photo (needs its own private Storage rules), and help, terms and privacy (waiting on the owner, below).
 - Any new write policy also checks `is_live_user()`. When photo uploads arrive, make sure `avatar_path` can only point inside the person's own folder.

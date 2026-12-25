@@ -33,6 +33,7 @@ import {
   checkFirstName,
   checkPassword,
   FIRST_NAME_MAX,
+  guestWords,
   isReviewEmail,
   passwordWords,
   resendWait,
@@ -190,7 +191,7 @@ export function SignInScreen() {
               This is a demo with sample stays and pretend payments. There&apos;s no need for an
               email: you get a guest account of your own, on this device only.
             </Text>
-            {guest.error ? <Notice tone="error" messages={wordsFor(guest.error)!} /> : null}
+            {guest.error ? <Notice tone="error" messages={guestWords(guest.error)} /> : null}
             <Button
               label="Try it as a guest"
               loading={guest.isPending}
