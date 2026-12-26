@@ -6,6 +6,8 @@
 
 **Find a short stay in Nigeria by saying what you want.**
 
+**[Try the live demo](https://homely-demo.vercel.app)**: tap "Try it as a guest" when it asks you to sign in. No email, no card, no real money. The live demo searches with the simpler reader, not Claude, so plain requests work best.
+
 Most booking apps make you tick boxes. With Homely you type a sentence, the way you would text a friend:
 
 > I wan stay for Lekki, 2 room, make e no pass 100k
