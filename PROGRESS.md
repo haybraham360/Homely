@@ -22,7 +22,7 @@ Updated at the end of every working session. Keep it short.
 
 ## Carry forward
 
-- **Online demo (25 Dec):** built, and walked through in Chrome on the owner's computer with the website's real security headers: guest sign-in, booking, a refused card, paying, Back, cancelling with a refund, deleting the account. The website is not online yet (docs/online-demo.md). 26 Dec: set up in the owner's Supabase project (`ejlghyluhywogbvnpocf`): 38 migrations, 9 functions, jobs running, 26 sample stays. Still to do: turn on anonymous sign-ins there (still off when checked), then the website on Vercel, then a walk through as a guest.
+- **Online demo (25 Dec):** built, and walked through in Chrome on the owner's computer with the website's real security headers: guest sign-in, booking, a refused card, paying, Back, cancelling with a refund, deleting the account. The website is online at https://homely-demo.vercel.app (Vercel project `homely-demo`, updates on every push to `main`). 26 Dec: set up in the owner's Supabase project (`ejlghyluhywogbvnpocf`): 38 migrations, 9 functions, jobs running, 26 sample stays. Still to do: turn on anonymous sign-ins there (still off when checked), then walk through the live site as a guest.
 - `npm run test:db` counts rows, so bookings made in the demo make some tests fail. Run it on a fresh database (`npm run db:reset`, then `npm run seed`; this deletes demo bookings).
 - Account tab parts that come later: photo (needs its own private Storage rules), and help, terms and privacy (waiting on the owner, below).
 - Any new write policy also checks `is_live_user()`. When photo uploads arrive, make sure `avatar_path` can only point inside the person's own folder.
