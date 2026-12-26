@@ -22,7 +22,7 @@ Updated at the end of every working session. Keep it short.
 
 ## Carry forward
 
-- **Online demo (25 Dec):** built, and walked through in Chrome on the owner's computer with the website's real security headers: guest sign-in, booking, a refused card, paying, Back, cancelling with a refund, deleting the account. Not online yet: it needs the owner's Supabase sign-in, a Vercel project and their go-ahead (docs/online-demo.md). `npm run online:demo` has not yet run against a hosted project.
+- **Online demo (25 Dec):** built, and walked through in Chrome on the owner's computer with the website's real security headers: guest sign-in, booking, a refused card, paying, Back, cancelling with a refund, deleting the account. Not online yet: it needs the owner's Supabase sign-in, a Vercel project and their go-ahead (docs/online-demo.md). 26 Dec: Supabase is signed in, and the look-only run of `npm run online:demo` says the owner's empty project is safe to use (it first failed on a project with no tables; fixed). Setting it up waits for the owner's go-ahead and for anonymous sign-ins to be turned on.
 - `npm run test:db` counts rows, so bookings made in the demo make some tests fail. Run it on a fresh database (`npm run db:reset`, then `npm run seed`; this deletes demo bookings).
 - Account tab parts that come later: photo (needs its own private Storage rules), and help, terms and privacy (waiting on the owner, below).
 - Any new write policy also checks `is_live_user()`. When photo uploads arrive, make sure `avatar_path` can only point inside the person's own folder.

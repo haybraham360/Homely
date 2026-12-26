@@ -42,6 +42,19 @@ export function webAddress(value: string | undefined): string {
   return url.origin;
 }
 
+/** The tables in Supabase's description of a project. It leaves the list out when there are none. */
+export function tableNames(answer: unknown): string[] {
+  const { swagger, paths, definitions } = (answer ?? {}) as {
+    swagger?: string;
+    paths?: object;
+    definitions?: object;
+  };
+  if (definitions) return Object.keys(definitions);
+  const empty = swagger && paths && Object.keys(paths).every((path) => path === '/');
+  if (!empty) throw new Error("The project's tables could not be read.");
+  return [];
+}
+
 export type Contents = {
   /** Tables the project shows to its secret key. */
   tables: string[];

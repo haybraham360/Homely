@@ -5,6 +5,7 @@ import {
   isMarkedDemo,
   pickKeys,
   pickProject,
+  tableNames,
   vaultSql,
   webAddress,
   whyNot,
@@ -46,6 +47,18 @@ it('wants a plain https address for the web version', () => {
   for (const bad of [undefined, 'homely', 'http://homely.vercel.app', 'https://a.test/b']) {
     expect(() => webAddress(bad)).toThrow(/--web/);
   }
+});
+
+it('reads the tables, and knows an empty project from an answer it cannot read', () => {
+  expect(tableNames({ swagger: '2.0', paths: {}, definitions: { orders: {} } })).toEqual([
+    'orders',
+  ]);
+  // Supabase leaves the list out when there are no tables.
+  expect(tableNames({ swagger: '2.0', paths: { '/': {} } })).toEqual([]);
+  // Something is there, so a missing list isn't an empty project.
+  expect(() => tableNames({ swagger: '2.0', paths: { '/': {}, '/orders': {} } })).toThrow(/read/);
+  expect(() => tableNames({ message: 'no' })).toThrow(/read/);
+  expect(() => tableNames(null)).toThrow(/read/);
 });
 
 it('loads only into an empty project or the demo itself', () => {

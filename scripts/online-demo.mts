@@ -19,6 +19,7 @@ import {
   isMarkedDemo,
   pickKeys,
   pickProject,
+  tableNames,
   vaultSql,
   webAddress,
   whyNot,
@@ -56,9 +57,7 @@ async function contents(url: string, key: string): Promise<Omit<Contents, 'marke
     signal: AbortSignal.timeout(20_000),
   });
   if (!answer.ok) throw new Error('The project did not answer. Is it still starting, or paused?');
-  const { definitions } = (await answer.json()) as { definitions?: object };
-  if (!definitions) throw new Error("The project's tables could not be read.");
-  const tables = Object.keys(definitions);
+  const tables = tableNames(await answer.json());
   const db = createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
