@@ -7,12 +7,13 @@ import { Platform } from 'react-native';
 import { z } from 'zod';
 
 import { readStored, removeStored, writeStored } from '@/lib/device-store';
+import { isOnlineDemo } from '@/lib/online-demo';
 import { supabase } from '@/lib/supabase';
 
 type Library = typeof import('expo-notifications');
 
 /**
- * `unavailable`: Expo Go, the web, or no Expo project id yet: nothing is offered.
+ * `unavailable`: Expo Go, the web, the online demo, or no Expo project id yet: nothing is offered.
  * `blocked`: only the phone's own settings can turn it on now.
  */
 export type PushState = 'unknown' | 'unavailable' | 'ask' | 'on' | 'blocked';
@@ -39,7 +40,7 @@ function projectId(): string | undefined {
 
 /** Loaded only where it works: in Expo Go on Android even loading it is an error. */
 export function pushLibrary(): Library | null {
-  if (Platform.OS === 'web' || isRunningInExpoGo() || !projectId()) return null;
+  if (Platform.OS === 'web' || isRunningInExpoGo() || isOnlineDemo() || !projectId()) return null;
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- only here, never at the start
   return require('expo-notifications') as Library;
 }

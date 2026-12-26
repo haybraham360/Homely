@@ -65,6 +65,17 @@ it('does nothing in Expo Go or before there is an Expo project', async () => {
   expect(mockLib.requestPermissionsAsync).not.toHaveBeenCalled();
 });
 
+it('is not offered in the online demo, which has no push service to send with', async () => {
+  process.env.EXPO_PUBLIC_ONLINE_DEMO = 'true';
+  try {
+    await refreshPush('u1');
+    await expect(turnOnPush('u1')).resolves.toBe('unavailable');
+  } finally {
+    delete process.env.EXPO_PUBLIC_ONLINE_DEMO;
+  }
+  expect(mockLib.requestPermissionsAsync).not.toHaveBeenCalled();
+});
+
 it('signing out removes this phone from the server and quietens it', async () => {
   await refreshPush('u1');
   await leavePush();

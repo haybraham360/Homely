@@ -6,6 +6,7 @@
     "@expo-google-fonts/anybody": "~0.4.2",
     "@expo-google-fonts/reddit-sans": "~0.4.2",
     "@expo/ui": "~58.2.0",
+    "@maplibre/maplibre-react-native": "~11.5.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-vector-icons/common": "~14.0.2",
     "@react-native-vector-icons/feather": "~14.0.2",
