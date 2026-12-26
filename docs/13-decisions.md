@@ -42,6 +42,8 @@ The owner can change any of these. Cheapest to change before the phase shown.
 
 ## Changes during the build
 
+- **26 December 2026: the installed Android app draws its map with MapLibre and OpenFreeMap, not Google Maps.** Google's Android map stops the app when it has no key, and Google asks for a payment card to make one. OpenFreeMap needs no key, account or fee, and allows any use. This adds `@maplibre/maplibre-react-native` and `src/ui/map.android.tsx`; the screens didn't change. iPhones, Expo Go and the website keep the maps they had. Replaces the Android half of the 23 December entry about Google keys.
+- **26 December 2026: the Android demo is an APK built by Expo's servers** (`eas.json`, profile `demo`), for downloading rather than the Play Store. It asks for no location, storage or draw-over-other-apps permission, though the libraries list them, and offers no notifications, because the demo has no push service.
 - **25 December 2026 (owner): the online demo uses pretend payments, and Paystack is not needed.** Signing up with Paystack wasn't working out, and this is a portfolio project. How it is kept away from real money:
   - It runs in a hosted project of its own, which is not production. `allow_sample_listings` is on there and stays off in production.
   - Our own functions answer in Paystack's place (`_shared/demo-paystack.ts`), and only when `DEMO_PAYMENTS` is "true", the Paystack key is the made-up demo one, live payments are off and `WEB_APP_URL` is set. Any other mix stops payments. The database also refuses a pretend payment for a stay that isn't a sample.

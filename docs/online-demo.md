@@ -32,6 +32,17 @@ If it says the project is safe to use, run the same line again with `--yes` at t
 
 If Vercel gives you a different address from the one you chose, run step 2 again with the real one. The server only answers that address.
 
+## 4. The Android app
+
+The same demo as an app to download and install. Expo builds it on its own computers, with a free account.
+
+```bash
+npx eas-cli login
+npx eas-cli build --platform android --profile demo
+```
+
+When it finishes, Expo gives a link to the `.apk` file. `eas.json` holds its settings, the same three as the website's. It isn't updated by a push: build it again after changing the app.
+
 ## Good to know
 
 - Supabase pauses a free project after about a week without visitors. Open the dashboard and press **Restore**.
