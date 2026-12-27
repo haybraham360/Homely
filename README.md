@@ -20,7 +20,7 @@ Homely works out the place, dates, budget and must-haves, shows you what it unde
 
 _The app itself, running on a computer with the sample stays. [See the designs it was built from](docs/design/screens.png)._
 
-Homely is a portfolio project. It has 26 made-up stays and pretend payments, so you can search, book and cancel without an account or a card. It's built for iPhone and Android, and has been tried on an iPhone so far.
+Homely is a portfolio project. It has 26 made-up stays and pretend payments, so you can search, book and cancel without an account or a card. It's built for iPhone and Android, and has been tried on an iPhone and a Samsung Galaxy S21 Ultra.
 
 ## What you can do in it
 
