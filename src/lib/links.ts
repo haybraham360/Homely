@@ -1,11 +1,12 @@
 // How to reach us, and our terms and privacy pages. Each is hidden until it is set, so nobody
 // taps a link that leads nowhere. EXPO_PUBLIC_ values are built into the app: nothing secret here.
+import { parseUrl } from './urls.ts';
 
 export type Links = { terms: string | null; privacy: string | null; whatsApp: string | null };
 
 function page(value: string | undefined): string | null {
   const url = value?.trim();
-  return url && URL.canParse(url) && new URL(url).protocol === 'https:' ? url : null;
+  return url && parseUrl(url)?.protocol === 'https:' ? url : null;
 }
 
 /** An international number, such as +234 801 234 5678, as a link that opens a chat with us. */

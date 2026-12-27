@@ -8,7 +8,7 @@
 
 **[Try the live demo](https://homely-demo.vercel.app)**: tap "Try it as a guest" when it asks you to sign in. No email, no card, no real money. The live demo searches with the simpler reader, not Claude, so plain requests work best.
 
-**[Download the Android app](https://github.com/haybraham360/Homely/releases/download/android-demo-1/homely-demo.apk)** (APK, 151 MB, Android 7 or newer): the same demo as an app. It's a first test version and isn't in the Play Store, so Android will ask you to allow the install.
+**[Download the Android app](https://github.com/haybraham360/Homely/releases/download/android-demo-2/homely-demo.apk)** (APK, 89 MB, Android 7 or newer): the same demo as an app. It's a first test version and isn't in the Play Store, so Android will ask you to allow the install.
 
 Most booking apps make you tick boxes. With Homely you type a sentence, the way you would text a friend:
 
